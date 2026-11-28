@@ -220,7 +220,7 @@ export interface CommunityBoard { // 论坛板块
   post_min_level: number; // 发帖最低等级
   followed: number; // 是否已关注
   is_moderator: number; // 是否版主 / 创建者
-}
+} // 类型结束
 
 export type ThreadKind = 'text' | 'video' | 'gallery' | 'series' | 'qa' | 'poll'; // 帖子形态
 
@@ -238,7 +238,7 @@ export interface CommunityThreadMedia { // 帖子媒体
   width?: number; // 宽度
   height?: number; // 高度
   created_at?: string; // 上传时间
-}
+} // 类型结束
 
 export interface ThreadAttachmentMeta { // 帖子附件（可下载文件）：与已上线的详情返回字段同名同形
   id: string; // 附件主键
@@ -246,20 +246,20 @@ export interface ThreadAttachmentMeta { // 帖子附件（可下载文件）：�
   mime: string; // 文件 MIME
   size_bytes: number; // 文件大小（字节），0 表示未知
   sort_order: number; // 排序
-}
+} // 类型结束
 
 export interface CommunityPollOption { // 投票选项
   id: string; // 选项主键
   label: string; // 选项文案
   votes: number; // 票数
   mine: number; // 我是否投了该选项
-}
+} // 类型结束
 
 export interface CommunityPoll { // 投票聚合
   options: CommunityPollOption[]; // 选项
   total: number; // 总票数
   my_option: string | null; // 我的选项
-}
+} // 类型结束
 
 export interface CommunityThread { // 帖子列表项
   id: string; // 主键
@@ -286,7 +286,7 @@ export interface CommunityThread { // 帖子列表项
   rating_avg?: number | null; // 平均评分
   rating_count?: number; // 评分数
   locked: boolean; // 是否锁定
-}
+} // 类型结束
 
 export interface CommunityEpisode { // 剧集
   id: string; // 主键
@@ -294,7 +294,7 @@ export interface CommunityEpisode { // 剧集
   media_url: string; // 播放地址
   poster_url: string | null; // 封面
   sort_order: number; // 顺序
-}
+} // 类型结束
 
 export interface CommunityThreadDetail extends Omit<CommunityThread, 'locked'> { // 帖子详情
   body: string; // 正文（未解锁为空）
@@ -312,7 +312,7 @@ export interface CommunityThreadDetail extends Omit<CommunityThread, 'locked'> {
   episodes?: CommunityEpisode[]; // 剧集目录
   poll?: CommunityPoll | null; // 投票
   my_rating?: number | null; // 我的评分
-}
+} // 类型结束
 
 export interface CommunityPost { // 回复
   id: string; // 主键
@@ -320,7 +320,7 @@ export interface CommunityPost { // 回复
   created_at: string; // 时间
   author_name: string | null; // 作者昵称
   author_member_no: string | null; // Mim ID
-}
+} // 类型结束
 
 // ---------- 圈子（circles）共享类型，与 routes/circles.ts 响应一一对应 ----------
 
@@ -341,7 +341,7 @@ export interface CircleSummary { // 圈子列表项 / 详情投影
   member_count: number; // active 成员数
   i_am_member: boolean; // 当前用户是否已加入
   my_role: CircleRole | null; // 当前用户角色
-}
+} // 类型结束
 
 export interface CircleMember { // 成员名单项
   user_id: string; // 用户 ID
@@ -350,7 +350,7 @@ export interface CircleMember { // 成员名单项
   joined_at: string; // 加入时间
   name: string | null; // 展示名
   member_no: string | null; // Mim ID
-}
+} // 类型结束
 
 export interface CirclePost { // 圈内动态
   id: string; // 主键
@@ -360,7 +360,7 @@ export interface CirclePost { // 圈内动态
   created_at: string; // 时间
   author_name: string | null; // 作者昵称
   author_member_no: string | null; // 作者 Mim ID
-}
+} // 类型结束
 
 export interface CircleNotice { // 圈内公告
   id: string; // 主键
@@ -369,7 +369,7 @@ export interface CircleNotice { // 圈内公告
   created_at: string; // 时间
   author_name: string | null; // 发布者昵称
   author_member_no: string | null; // 发布者 Mim ID
-}
+} // 类型结束
 
 export interface CircleCreatePayload { // 创建圈子入参
   slug: string; // 标识
@@ -380,7 +380,7 @@ export interface CircleCreatePayload { // 创建圈子入参
   join_mode?: CircleJoinMode; // 加入方式
   member_limit?: number; // 成员上限
   category?: string | null; // 分类
-}
+} // 类型结束
 
 export interface VipPlan { // 会员套餐
   code: string; // 套餐编码
@@ -389,13 +389,13 @@ export interface VipPlan { // 会员套餐
   price_cents: number; // 价格（分）
   duration_days: number; // 有效天数
   perks: string[]; // 权益
-}
+} // 类型结束
 
 export interface WalletSnapshot { // 钱包快照
   user_id: string; // 所属用户
   balance_cents: number; // 余额（分）
   points: number; // 积分
-}
+} // 类型结束
 
 export interface WalletTransaction { // 钱包流水
   id: string; // 主键
@@ -404,7 +404,7 @@ export interface WalletTransaction { // 钱包流水
   points: number; // 积分变化
   note: string; // 备注
   created_at: string; // 时间
-}
+} // 类型结束
 
 export interface ShopProduct { // 独立商品
   code: string; // 编码
@@ -416,7 +416,7 @@ export interface ShopProduct { // 独立商品
   stock: number; // 标称库存
   available: number; // 可售库存（自动发卡按卡密数）
   delivery_note: string; // 发货说明
-}
+} // 类型结束
 
 export interface ShopOrder { // 商城订单
   id: string; // 订单号
@@ -432,7 +432,7 @@ export interface ShopOrder { // 商城订单
   product_code: string; // 商品编码
   product_name: string; // 商品名称
   cover_url: string | null; // 封面
-}
+} // 类型结束
 
 // ---------- 统一交易域（commerce/orders）只读视图，与服务端 commerce/unified.ts 一一对应 ----------
 
@@ -446,13 +446,13 @@ export interface UnifiedOrderItem { // 统一订单明细行
   title: string; // 下单时商品名快照
   quantity: number; // 数量
   unit_price_cents: number; // 下单时单价（分）
-}
+} // 类型结束
 
 /** 订单状态时间线节点：node 为状态机取值，at 为到达时间，缺时间戳为 null */
 export interface OrderTimelineNode { // 时间线节点
   node: 'pending' | 'paid' | 'delivered' | 'refunded' | 'cancelled'; // 订单状态节点
   at: string | null; // 到达时间（ISO），未到达 / 无记录时为 null
-}
+} // 类型结束
 
 /** 订单回显的优惠码信息：券型、面值与本单实减 */
 export interface OrderCouponInfo { // 券信息
@@ -460,7 +460,7 @@ export interface OrderCouponInfo { // 券信息
   kind: 'fixed' | 'percent'; // fixed 立减 / percent 折扣
   value: number; // 面值：fixed 为分，percent 为百分比
   discount_cents: number; // 本单实减金额（分）
-}
+} // 类型结束
 
 /** 退款记录条目：商城订单退款与扩展渠道退款统一回显形状 */
 export interface OrderRefundRecord { // 退款记录
@@ -469,7 +469,7 @@ export interface OrderRefundRecord { // 退款记录
   created_at: string | null; // 退款发生时间，无记录时为 null
   source: 'shop_order' | 'ext_refund'; // 来源：商城订单 / 扩展渠道退款表
   reason: string | null; // 退款原因
-}
+} // 类型结束
 
 export interface UnifiedOrder { // 统一订单视图
   id: string; // 统一订单主键（uo_<source>_<source_id>）
@@ -495,7 +495,7 @@ export interface UnifiedOrder { // 统一订单视图
   status_timeline: OrderTimelineNode[]; // 状态时间线，未到达节点时间为 null
   coupon: OrderCouponInfo | null; // 下单使用的优惠码，无券为 null
   refunds: OrderRefundRecord[]; // 退款记录，无退款为空数组
-}
+} // 类型结束
 
 /** 我的优惠码清单条目：核验字段 + 本人是否已用 + 失效原因 */
 export interface MyCouponItem { // 本人优惠码
@@ -510,7 +510,7 @@ export interface MyCouponItem { // 本人优惠码
   redeemed_by_me: boolean; // 本人是否已核销过
   valid: boolean; // 当前是否对本人生效
   invalid_reason: 'inactive' | 'not_started' | 'expired' | 'exhausted' | 'already_used' | 'min_amount' | null; // 失效原因，可用为 null
-}
+} // 类型结束
 
 /** 售后申请：用户对已付款订单发起，后台可同意（退款入余额）或驳回 */
 export interface AfterSalesRequest { // 售后申请视图
@@ -523,7 +523,7 @@ export interface AfterSalesRequest { // 售后申请视图
   handled_at: string | null; // 处理时间
   created_at: string; // 申请时间
   product_name?: string; // 商品名（列表接口会联表带出）
-}
+} // 类型结束
 
 export interface UnifiedOrderSummary { // 统一订单汇总口径
   total: number; // 订单总数
@@ -531,7 +531,7 @@ export interface UnifiedOrderSummary { // 统一订单汇总口径
   pending: number; // 待支付
   refunded: number; // 已退款
   payable_cents: number; // 实付合计（分）
-}
+} // 类型结束
 // ---------- 商业化中台共享类型，与 services/mim-api 新路由响应一一对应 ----------
 
 
@@ -542,7 +542,7 @@ export interface PaymentChannel { // 渠道状态
   label: string; // 展示名
   configured: boolean; // 是否配置
   note: string; // 说明
-}
+} // 类型结束
 
 export interface PaymentIntent { // 支付意图
   id: string; // 主键
@@ -554,7 +554,7 @@ export interface PaymentIntent { // 支付意图
   pay_url: string | null; // 支付链接
   qr_text: string | null; // 二维码内容
   created_at: string; // 创建时间
-}
+} // 类型结束
 
 export interface ThemeSettings { // 主题
   accent?: string; // 主色
@@ -565,14 +565,14 @@ export interface ThemeSettings { // 主题
   mode?: string; // 站点默认明暗：light / dark（访客可在前台自行覆盖）
   font?: string; // 字体族（CSS font-family 取值）
   nav_items?: Array<{ view: string; label: string; icon?: string; visible?: boolean }>; // 后台配置的导航项（可选，缺省回落内置导航）
-}
+} // 类型结束
 
 export interface I18nSettings { // 语言配置
   front: 'zh-CN' | 'en-US'; // 前台语言
   admin: 'zh-CN' | 'en-US'; // 后台语言
   supported: string[]; // 支持语言
   machine_translation: boolean; // 是否启用机器翻译
-}
+} // 类型结束
 
 export interface PageBlock { // 页面区块
   id: string; // 主键
@@ -582,7 +582,7 @@ export interface PageBlock { // 页面区块
   config_json: string; // 原始配置
   config: Record<string, unknown>; // 解析后配置
   updated_at: string; // 更新时间
-}
+} // 类型结束
 
 // ---------- 内容运营共享类型：公告 / 更新日志 / 推广计划，与冻结响应契约一一对应 ----------
 
@@ -714,7 +714,7 @@ export interface GrowthSnapshot { // 成长快照
   next_points: number; // 下一级所需积分
   stats: { points: number; orders: number; assets: number; checkins: number; vip_level: number }; // 统计
   badges: GrowthBadge[]; // 徽章
-}
+} // 类型结束
 
 // ---------- 成长（等级 / 徽章）用户侧视图，与 routes/growth.ts 响应一一对应 ----------
 
@@ -723,7 +723,7 @@ export interface GrowthLevelInfo { // 等级项：当前等级与下一级共用
   name: string; // 等级名称
   min_points: number; // 升级门槛累计积分
   perks: string[]; // 等级权益文案
-}
+} // 类型结束
 
 export interface GrowthLevelProgress { // GET /growth/level 等级进度响应
   ok: boolean; // 接口成功标识
@@ -732,7 +732,7 @@ export interface GrowthLevelProgress { // GET /growth/level 等级进度响应
   lifetime_points: number; // 累计积分
   points_to_next: number; // 距下一级还差的积分
   progress_percent: number; // 当前等级内进度 0-100
-}
+} // 类型结束
 
 export interface MyGrowthBadge { // GET /growth/badges 我的徽章项（含未获得徽章的条件进度）
   code: string; // 徽章编码
@@ -745,13 +745,13 @@ export interface MyGrowthBadge { // GET /growth/badges 我的徽章项（含未�
   awarded_at: string | null; // 获得时间
   source: 'auto' | 'admin' | null; // 授予来源
   progress: { current: number; target: number }; // 条件进度：当前值 / 目标值
-}
+} // 类型结束
 
 // ---------- 个人聚合：我的收藏 / 我的举报 ----------
 
 export interface FavoriteThreadItem extends CommunityThread { // 收藏列表项：在帖子摘要上补收藏时间
   favorited_at: string; // 收藏时间
-}
+} // 类型结束
 
 export interface MyReportItem { // GET /community/reports/mine 本人举报项
   id: string; // 举报主键

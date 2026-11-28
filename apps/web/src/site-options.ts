@@ -40,36 +40,36 @@ export interface SiteOptions {
 
 /** 默认取值：与后端注册表 defaultValue 保持同口径，接口不可达时行为等同「未配置」 */
 export const DEFAULT_SITE_OPTIONS: SiteOptions = {
-  layoutWidth: 1200,
-  showRightSidebar: true,
-  showFooter: true,
-  stickyHeader: true,
-  cardRadius: 'md',
-  mobileTabEnabled: true,
-  mobileTabItemsMax: 4,
-  floatingEnabled: true,
-  floatingPosition: 'right',
-  floatingBackToTop: true,
-  floatingJumpToBottom: true,
-  floatingContact: false,
-  floatingContactUrl: '',
-  shareEnabled: true,
-  sharePlatforms: ['copy'],
-  searchPlaceholder: '搜索帖子、版块、标签',
-  searchHotWords: ['漫剧', 'AI 绘画', '前端'],
-  searchDefaultSort: 'relevance',
-  searchDiversifyDefault: true,
-  siteIconUrl: '',
-  desktopIconUrl: '',
-  logoLightUrl: '',
-  logoDarkUrl: '',
-  seoTitle: 'Mim',
-  seoDescription: 'Mim —— 社区、内容与交易一体的站点',
-  seoOgImage: '',
-  customCss: '',
-  defaultLocale: 'zh',
-  beianIcp: '苏ICP备2025161175号-1',
-  beianPolice: '苏公网安备32072202010512号',
+  layoutWidth: 1200, // 内容区默认宽度（px）
+  showRightSidebar: true, // 默认渲染右栏
+  showFooter: true, // 默认渲染页脚
+  stickyHeader: true, // 默认吸顶导航
+  cardRadius: 'md', // 默认中等圆角
+  mobileTabEnabled: true, // 移动底部 Tab 默认开启
+  mobileTabItemsMax: 4, // 移动 Tab 默认最多 4 项
+  floatingEnabled: true, // 悬浮按钮总开关默认开
+  floatingPosition: 'right', // 悬浮按钮默认右下
+  floatingBackToTop: true, // 回到顶部默认显示
+  floatingJumpToBottom: true, // 拉到底部默认显示
+  floatingContact: false, // 联系入口默认关闭
+  floatingContactUrl: '', // 联系链接默认空串，回落社区
+  shareEnabled: true, // 分享总开关默认开
+  sharePlatforms: ['copy'], // 默认仅复制链接渠道
+  searchPlaceholder: '搜索帖子、版块、标签', // 搜索框默认占位文案
+  searchHotWords: ['漫剧', 'AI 绘画', '前端'], // 默认热门搜索词
+  searchDefaultSort: 'relevance', // 默认相关度排序
+  searchDiversifyDefault: true, // 默认开启去同质
+  siteIconUrl: '', // 站点图标默认空，回落内置 favicon
+  desktopIconUrl: '', // 主屏图标默认空
+  logoLightUrl: '', // 浅色 Logo 默认空，回落文字品牌名
+  logoDarkUrl: '', // 深色 Logo 默认空
+  seoTitle: 'Mim', // 默认站点标题
+  seoDescription: 'Mim —— 社区、内容与交易一体的站点', // 默认站点描述
+  seoOgImage: '', // 分享大图默认空
+  customCss: '', // 自定义 CSS 默认空
+  defaultLocale: 'zh', // 默认简体中文
+  beianIcp: '苏ICP备2025161175号-1', // 页脚 ICP 备案号默认值
+  beianPolice: '苏公网安备32072202010512号', // 页脚公安备案号默认值
 }; // 默认结束
 
 /** 取字符串：类型不符一律回落默认，防止脏配置把渲染打崩 */
@@ -105,37 +105,37 @@ export function normalizeSiteOptions(raw: Record<string, unknown> | null | undef
   if (bool(source, 'share_qq', false)) platforms.push('qq'); // QQ
   if (bool(source, 'share_x', false)) platforms.push('x'); // X
   if (bool(source, 'share_copy', true)) platforms.push('copy'); // 复制链接
-  return {
-    layoutWidth: num(source, 'layout_width', DEFAULT_SITE_OPTIONS.layoutWidth, 960, 1600),
-    showRightSidebar: bool(source, 'show_right_sidebar', DEFAULT_SITE_OPTIONS.showRightSidebar),
-    showFooter: bool(source, 'show_footer', DEFAULT_SITE_OPTIONS.showFooter),
-    stickyHeader: bool(source, 'sticky_header', DEFAULT_SITE_OPTIONS.stickyHeader),
-    cardRadius: radius === 'sm' || radius === 'lg' ? radius : 'md',
-    mobileTabEnabled: bool(source, 'mobile_tab_enabled', DEFAULT_SITE_OPTIONS.mobileTabEnabled),
-    mobileTabItemsMax: num(source, 'mobile_tab_items_max', DEFAULT_SITE_OPTIONS.mobileTabItemsMax, 1, 6),
-    floatingEnabled: bool(source, 'floating_enabled', DEFAULT_SITE_OPTIONS.floatingEnabled),
-    floatingPosition: position === 'left' ? 'left' : 'right',
-    floatingBackToTop: bool(source, 'floating_back_to_top', DEFAULT_SITE_OPTIONS.floatingBackToTop),
-    floatingJumpToBottom: bool(source, 'floating_jump_to_bottom', DEFAULT_SITE_OPTIONS.floatingJumpToBottom),
-    floatingContact: bool(source, 'floating_contact', DEFAULT_SITE_OPTIONS.floatingContact),
-    floatingContactUrl: str(source, 'floating_contact_url', ''),
-    shareEnabled: bool(source, 'share_enabled', DEFAULT_SITE_OPTIONS.shareEnabled),
-    sharePlatforms: platforms,
-    searchPlaceholder: str(source, 'search_placeholder', DEFAULT_SITE_OPTIONS.searchPlaceholder),
-    searchHotWords: hotWords.length > 0 ? hotWords : DEFAULT_SITE_OPTIONS.searchHotWords,
-    searchDefaultSort: sort === 'latest' ? 'latest' : 'relevance',
-    searchDiversifyDefault: bool(source, 'search_diversify_default', DEFAULT_SITE_OPTIONS.searchDiversifyDefault),
-    siteIconUrl: str(source, 'site_icon_url', ''),
-    desktopIconUrl: str(source, 'desktop_icon_url', ''),
-    logoLightUrl: str(source, 'logo_light_url', ''),
-    logoDarkUrl: str(source, 'logo_dark_url', ''),
-    seoTitle: str(source, 'seo_title', DEFAULT_SITE_OPTIONS.seoTitle),
-    seoDescription: str(source, 'seo_description', DEFAULT_SITE_OPTIONS.seoDescription),
-    seoOgImage: str(source, 'seo_og_image', ''),
-    customCss: str(source, 'custom_css', ''),
-    defaultLocale: str(source, 'default_locale', DEFAULT_SITE_OPTIONS.defaultLocale) === 'en' ? 'en' : 'zh',
-    beianIcp: str(source, 'beian_icp', DEFAULT_SITE_OPTIONS.beianIcp),
-    beianPolice: str(source, 'beian_police', DEFAULT_SITE_OPTIONS.beianPolice),
+  return { // 组装规范化后的外壳选项对象
+    layoutWidth: num(source, 'layout_width', DEFAULT_SITE_OPTIONS.layoutWidth, 960, 1600), // 内容区宽度并夹到区间
+    showRightSidebar: bool(source, 'show_right_sidebar', DEFAULT_SITE_OPTIONS.showRightSidebar), // 右栏开关
+    showFooter: bool(source, 'show_footer', DEFAULT_SITE_OPTIONS.showFooter), // 页脚开关
+    stickyHeader: bool(source, 'sticky_header', DEFAULT_SITE_OPTIONS.stickyHeader), // 吸顶开关
+    cardRadius: radius === 'sm' || radius === 'lg' ? radius : 'md', // 圆角档位非法值回落中等
+    mobileTabEnabled: bool(source, 'mobile_tab_enabled', DEFAULT_SITE_OPTIONS.mobileTabEnabled), // 移动 Tab 开关
+    mobileTabItemsMax: num(source, 'mobile_tab_items_max', DEFAULT_SITE_OPTIONS.mobileTabItemsMax, 1, 6), // 移动 Tab 项数夹到 1–6
+    floatingEnabled: bool(source, 'floating_enabled', DEFAULT_SITE_OPTIONS.floatingEnabled), // 悬浮总开关
+    floatingPosition: position === 'left' ? 'left' : 'right', // 悬浮位置非法值回落右侧
+    floatingBackToTop: bool(source, 'floating_back_to_top', DEFAULT_SITE_OPTIONS.floatingBackToTop), // 回到顶部开关
+    floatingJumpToBottom: bool(source, 'floating_jump_to_bottom', DEFAULT_SITE_OPTIONS.floatingJumpToBottom), // 拉到底部开关
+    floatingContact: bool(source, 'floating_contact', DEFAULT_SITE_OPTIONS.floatingContact), // 联系入口开关
+    floatingContactUrl: str(source, 'floating_contact_url', ''), // 联系链接
+    shareEnabled: bool(source, 'share_enabled', DEFAULT_SITE_OPTIONS.shareEnabled), // 分享总开关
+    sharePlatforms: platforms, // 已启用分享渠道列表
+    searchPlaceholder: str(source, 'search_placeholder', DEFAULT_SITE_OPTIONS.searchPlaceholder), // 搜索占位文案
+    searchHotWords: hotWords.length > 0 ? hotWords : DEFAULT_SITE_OPTIONS.searchHotWords, // 热词清洗后为空则回落默认
+    searchDefaultSort: sort === 'latest' ? 'latest' : 'relevance', // 默认排序非法值回落相关度
+    searchDiversifyDefault: bool(source, 'search_diversify_default', DEFAULT_SITE_OPTIONS.searchDiversifyDefault), // 去同质开关
+    siteIconUrl: str(source, 'site_icon_url', ''), // 站点图标地址
+    desktopIconUrl: str(source, 'desktop_icon_url', ''), // 主屏图标地址
+    logoLightUrl: str(source, 'logo_light_url', ''), // 浅色 Logo 地址
+    logoDarkUrl: str(source, 'logo_dark_url', ''), // 深色 Logo 地址
+    seoTitle: str(source, 'seo_title', DEFAULT_SITE_OPTIONS.seoTitle), // 站点标题
+    seoDescription: str(source, 'seo_description', DEFAULT_SITE_OPTIONS.seoDescription), // 站点描述
+    seoOgImage: str(source, 'seo_og_image', ''), // 分享大图地址
+    customCss: str(source, 'custom_css', ''), // 运营自定义 CSS
+    defaultLocale: str(source, 'default_locale', DEFAULT_SITE_OPTIONS.defaultLocale) === 'en' ? 'en' : 'zh', // 默认语言非法值回落中文
+    beianIcp: str(source, 'beian_icp', DEFAULT_SITE_OPTIONS.beianIcp), // 页脚 ICP 备案号
+    beianPolice: str(source, 'beian_police', DEFAULT_SITE_OPTIONS.beianPolice), // 页脚公安备案号
   }; // 返回规范化结果
 } // normalizeSiteOptions 结束
 
@@ -143,11 +143,11 @@ export function normalizeSiteOptions(raw: Record<string, unknown> | null | undef
 function upsertMeta(attr: 'name' | 'property', key: string, content: string): void {
   if (!content) return; // 空值不写入，避免覆盖默认文案
   let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`); // 查找既有标签
-  if (!tag) {
+  if (!tag) { // 既有 meta 标签缺失则新建
     tag = document.createElement('meta'); // 缺失则新建
     tag.setAttribute(attr, key); // 设置识别属性
     document.head.appendChild(tag); // 挂到 head
-  }
+  } // 新建分支结束
   tag.setAttribute('content', content); // 写入内容
 } // upsertMeta 结束
 
@@ -155,11 +155,11 @@ function upsertMeta(attr: 'name' | 'property', key: string, content: string): vo
 function upsertLink(rel: string, href: string, extra?: Record<string, string>): void {
   if (!href) return; // 空值不写入
   let tag = document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`); // 查找既有标签
-  if (!tag) {
+  if (!tag) { // 既有 link 标签缺失则新建
     tag = document.createElement('link'); // 缺失则新建
     tag.setAttribute('rel', rel); // 设置关系
     document.head.appendChild(tag); // 挂到 head
-  }
+  } // 新建分支结束
   tag.setAttribute('href', href); // 写入地址
   for (const [name, value] of Object.entries(extra ?? {})) tag.setAttribute(name, value); // 附加属性（如 sizes）
 } // upsertLink 结束
@@ -178,11 +178,11 @@ export function applySiteChrome(options: SiteOptions): void {
   root.style.setProperty('--page-max', `${options.layoutWidth}px`); // 内容区宽度令牌：外壳与顶栏共用同一变量
   root.dataset.siteRadius = options.cardRadius; // 卡片圆角档位（样式表按 data 属性切换）
   let style = document.getElementById('mim-site-custom-css') as HTMLStyleElement | null; // 自定义样式容器
-  if (!style) {
+  if (!style) { // 自定义样式容器缺失则新建
     style = document.createElement('style'); // 缺失则新建
     style.id = 'mim-site-custom-css'; // 固定 id，重复加载只替换内容
     document.head.appendChild(style); // 挂到 head
-  }
+  } // 新建分支结束
   style.textContent = options.customCss; // 写入运营配置的 CSS
 } // applySiteChrome 结束
 
@@ -199,19 +199,19 @@ export function currentSiteOptions(): SiteOptions {
 export function subscribeSiteOptions(listener: (options: SiteOptions) => void): () => void {
   listeners.add(listener); // 登记
   if (cached) listener(cached); // 已有缓存立即回调，避免订阅者错过首轮
-  return () => {
+  return () => { // 取消订阅清理函数
     listeners.delete(listener); // 取消登记
-  }; // 返回清理函数
+  }; // 清理函数结束
 } // subscribeSiteOptions 结束
 
 /** 拉取公开选项并应用：失败时保持默认值，不阻断前台启动 */
 export async function loadSiteOptions(): Promise<SiteOptions> {
-  try {
+  try { // 拉取公开选项
     const payload = await request<{ values: Record<string, unknown> }>('/site/options', { idempotency: false }); // 公开只读
     cached = normalizeSiteOptions(payload.values); // 规范化
-  } catch {
+  } catch { // 拉取失败兜底：保留上一次取值或回默认
     cached = cached ?? DEFAULT_SITE_OPTIONS; // 接口失败保留上一次或默认
-  }
+  } // 兜底分支结束
   applySiteChrome(cached); // 应用到文档头与样式
   for (const listener of listeners) listener(cached); // 通知订阅者
   return cached; // 返回最终取值

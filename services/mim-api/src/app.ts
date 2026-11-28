@@ -98,18 +98,18 @@ export function createApp(deps: ApiDeps): Express { // 应用工厂：测试可�
   // 必须早于强制登录门禁注册，否则只允许访问 /api 前缀的外部探针会被 401 拦掉。
   // 对外只回报 ready / unavailable，不列举依赖项与错误原因；失败明细写服务日志供运维定位。
   const readyHandler = (_req: Request, res: Response) => {
-    const checks: Record<string, boolean> = {};
+    const checks: Record<string, boolean> = {}; // 各依赖项就绪标记表
     try { // 数据库可能因文件损坏、锁冲突或磁盘满而不可读
       resolved.db.prepare('SELECT 1 AS ok').get(); // 最轻量的一次真实查询
-      checks.database = true;
+      checks.database = true; // 数据库探测通过
     } catch { // 探针不应把异常抛给调用方，直接降级为未就绪
-      checks.database = false;
-    }
+      checks.database = false; // 探测失败记为未就绪
+    } // 数据库探测分支结束
     checks.storage = storage.configured; // 存储缺凭证时上传链路必失败，故未配置即未就绪
     const ready = Object.values(checks).every(Boolean); // 全部依赖就绪才算 ready
     if (!ready) console.error('[ready] 依赖未就绪', checks); // 明细只进服务日志，不进公网响应
     res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'unavailable' }); // 未就绪用 503 让编排器摘除实例
-  };
+  }; // readyHandler 结束
   app.get('/api/v1/ready', readyHandler); // /api 前缀别名：与根路径共用同一判定
   app.use('/api/v1', createForceLoginMiddleware()); // 未认证一律 401，不签发任何临时身份
 

@@ -6,7 +6,7 @@
  */
 
 import { ApiError, BASE, current, request, requestBlob } from './request.js'; // 所有端点的唯一出口：鉴权、幂等、错误信封与 401 重试；requestBlob 供附件下载
-import type { Locale } from '@mim/i18n';
+import type { Locale } from '@mim/i18n'; // 语言标识类型：端点文案分流用到
 import type { Region, Provider, CaptchaScene, CaptchaIssue, SecurityStatus, CaptchaTicket, UserInfo, OAuthProviderInfo, OAuthBinding, RealnameRecord, LoginResult, MeResponse, DeletionStatus, AssetType, PresignedUrl, ImConversationType, ImMessageContentType, ImMessage, ImConversation, ImMember, ImUser, CommunityBoard, CommunityThreadMedia, CommunityThread, CommunityThreadDetail, ThreadAttachmentMeta, CommunityPost, CircleRole, CircleSummary, CircleMember, CirclePost, CircleNotice, CircleCreatePayload, VipPlan, WalletSnapshot, WalletTransaction, ShopProduct, ShopOrder, UnifiedOrder, UnifiedOrderSummary, UnifiedOrderSource, AfterSalesRequest, PaymentProvider, PaymentChannel, PaymentIntent, ThemeSettings, I18nSettings, PageBlock, PointsDeductionConfig, ContentFeedItem, AnnouncementItem, ChangelogItem, PromotionItem, AnnouncementUpsertPayload, ChangelogUpsertPayload, PromotionUpsertPayload, BoardTab, BoardTabInput, GrowthLevelProgress, MyGrowthBadge, FavoriteThreadItem, MyReportItem, MyCouponItem } from './types.js'; // 端点签名用到的类型仍定义在 types.ts，仅类型引用
 
 export const api = { // 接口集合：按业务域分组，调用方按 api.xxx.yyy 使用
@@ -596,14 +596,14 @@ export function summarizeOrderAmount(order: { amount_cents: number; discount_cen
   discount_cents: number; // 优惠合计（分）
   payable_cents: number; // 实付金额（分）
   service_fee_cents: number; // 平台服务费（分），固定 0
-} {
-  return {
+} { // 返回金额汇总结构
+  return { // 组装金额汇总对象
     amount_cents: order.amount_cents, // 原价
     discount_cents: order.discount_cents, // 优惠
     payable_cents: order.payable_cents, // 实付
     service_fee_cents: 0, // 平台服务费 0（与 REFUND_POLICY.platform_service_fee_cents 对齐）
-  };
-}
+  }; // 汇总对象结束
+} // summarizeOrderAmount 结束
 
 /**
  * 优惠码命中预估（纯函数）：按券型与订单金额计算实减金额。
@@ -614,4 +614,4 @@ export function previewCouponDiscount(kind: 'fixed' | 'percent', value: number, 
   if (!Number.isFinite(amountCents) || amountCents <= 0) return 0; // 0 元单不产生优惠
   if (kind === 'fixed') return Math.min(Math.max(value, 0), amountCents); // 立减封顶为订单金额
   return Math.min(Math.round((amountCents * Math.max(value, 0)) / 100), amountCents); // 折扣封顶为订单金额
-}
+} // previewCouponDiscount 结束
