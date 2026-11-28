@@ -24,7 +24,7 @@ const DEFAULT_HOME_BLOCKS: PageBlock[] = [
   }, // features 结束
   { // 公告入口
     id: 'default-home-announce', page: 'home', kind: 'announcements', sort_order: 3, config_json: '', updated_at: '', // 固定兜底标识
-    config: { title: '社区公告', href: '/community', link_label: '查看社区公告' }, // 默认入口
+    config: { title: '社区公告', href: '/community?ctab=1', link_label: '查看社区公告' }, // 默认入口：直达公告页签，避免同页跳转像没反应
   }, // announcements 结束
 ]; // DEFAULT_HOME_BLOCKS 结束
 
@@ -35,6 +35,14 @@ function hrefOf(raw: unknown): string {
   if (/^https?:\/\//i.test(value)) return value; // 外链不改写
   return baseOf() + value.replace(/^\//, ''); // 站内路径补 /mim/ 等前缀
 } // 代码块结束
+
+/** 公告入口链接：指向社区本身时补 ctab=1 直达公告页签，避免点击后仍停在原地、看起来没反应。 */
+function announcementHref(raw: unknown): string {
+  const value = typeof raw === 'string' ? raw.trim() : ''; // 配置里的原始链接
+  if (!value) return hrefOf('/community?ctab=1'); // 未配置时落到公告页签
+  const samePage = /^(?:https?:\/\/[^/]+)?\/community\/?(?:\?.*)?$/.test(value); // 站内 /community 或同源绝对地址
+  return hrefOf(samePage ? '/community?ctab=1' : value); // 同页链接改投公告页签，其余原样
+} // announcementHref 结束
 
 /** catalog 封面 2x 档 srcset：与 hrefOf 同一前缀口径；非 catalog 图片返回空串。 */
 function coverSrcset(raw: unknown): string {
@@ -87,7 +95,7 @@ function Block({ block }: { block: PageBlock }) {
       <section className="page-block notice">{/* 执行当前业务步骤 */}
         <div className="panel-head"><h3>{String(config.title ?? (block.kind === 'notice' ? '公告' : '最新公告'))}</h3></div>
         <p className="muted">{String(config.text ?? config.subtitle ?? '新版本、活动与站点通知都会在这里更新。')}</p>
-        <a className="link" href={hrefOf(config.href ?? '/community')}>{String(config.link_label ?? '查看社区公告')}</a>
+        <a className="link" href={announcementHref(config.href)}>{String(config.link_label ?? '查看社区公告')}</a>
       </section>
     ); // 执行当前业务步骤
   } // 代码块结束
@@ -152,7 +160,7 @@ function ProductGrid() {
     <section className="page-block">{/* 商品区块容器 */}
       <div className="commerce-grid">{/* 商品栅格 */}
         {products.map((product) => (
-          <a className="panel product" key={product.code} href={hrefOf('/products')}>{/* 单件商品：整卡可点进商品列表 */}
+          <a className="panel product" key={product.code} href={hrefOf('/community?tab=shop')}>{/* 单件商品：整卡可点进社区商城页签（/products 不是已登记路由，旧地址会落 404） */}
             {product.cover_url ? (
               <img
                 src={hrefOf(product.cover_url)} // 1x 封面

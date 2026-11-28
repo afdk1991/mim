@@ -66,8 +66,6 @@ function TabIcon({ view }: { view: string }) {
       {view === 'chat' && <path d="M4 5.5h16v11H8.5L4 20z" />}
       {/* 个人中心：头像轮廓 */}
       {view === 'account' && <><circle cx="12" cy="8" r="3.4" /><path d="M5 20c0-3.2 3.1-5.2 7-5.2s7 2 7 5.2" /></>}
-      {/* 目录：四宫格轮廓 */}
-      {view === 'directory' && <><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></>}
       {/* 圈子：单人 + 同伴轮廓 */}
       {view === 'circles' && <><circle cx="9" cy="9" r="3" /><path d="M3.5 19c0-2.6 2.5-4.2 5.5-4.2s5.5 1.6 5.5 4.2" /></>}
       {/* 登录：钥匙轮廓 */}
@@ -75,7 +73,7 @@ function TabIcon({ view }: { view: string }) {
       {/* 更多：三点省略号 */}
       {view === 'more' && <><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none" /></>}
       {/* 兜底：未知视图给圆点占位，不出现空白 Tab */}
-      {!['home', 'community', 'directory', 'chat', 'account', 'circles', 'login', 'more'].includes(view) && <circle cx="12" cy="12" r="4" />}
+      {!['home', 'community', 'chat', 'account', 'circles', 'login', 'more'].includes(view) && <circle cx="12" cy="12" r="4" />}
     </svg>
   ); // 图标返回结束
 } // TabIcon 结束

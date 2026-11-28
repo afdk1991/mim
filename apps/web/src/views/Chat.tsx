@@ -969,7 +969,7 @@ export function Chat({ locale }: ChatProps) {
                   </Fragment>
                 ); // 执行当前业务步骤
               })}
-              <div ref={messagesEndRef} />
+              <div ref={messagesEndRef} data-scroll-bottom="" />
             </div>
 
             {/* 对方正在输入 */}

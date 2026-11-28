@@ -70,24 +70,24 @@ check(
 );
 // 个人 / 资金读路径的精确清单：漏一条就意味着对应数据对匿名开放
 const AUTH_READ_PATHS = [
-  '/api/v1/me',
-  '/api/v1/me/oauth',
-  '/api/v1/wallet',
-  '/api/v1/wallet/withdrawals',
-  '/api/v1/shop/orders',
-  '/api/v1/after-sales',
-  '/api/v1/referral',
-  '/api/v1/reports/mine',
-  '/api/v1/community/reports/mine',
-  '/api/v1/assets/mine/list',
-  '/api/v1/community/favorites',
-  '/api/v1/community/notifications',
-  '/api/v1/community/appeals/mine',
-  '/api/v1/community/follows/boards',
-  '/api/v1/commerce/orders',
-  '/api/v1/commerce/orders/summary',
-  '/api/v1/im/conversations',
-  '/api/v1/im/users',
+  '/api/v1/me', // 个人资料
+  '/api/v1/me/oauth', // 第三方账号绑定
+  '/api/v1/wallet', // 钱包总览
+  '/api/v1/wallet/withdrawals', // 提现记录
+  '/api/v1/shop/orders', // 商城订单
+  '/api/v1/after-sales', // 售后工单
+  '/api/v1/referral', // 推广返佣
+  '/api/v1/reports/mine', // 举报记录
+  '/api/v1/community/reports/mine', // 社区举报记录
+  '/api/v1/assets/mine/list', // 我的资产列表
+  '/api/v1/community/favorites', // 社区收藏
+  '/api/v1/community/notifications', // 社区通知
+  '/api/v1/community/appeals/mine', // 申诉记录
+  '/api/v1/community/follows/boards', // 关注的圈子板块
+  '/api/v1/commerce/orders', // 交易订单
+  '/api/v1/commerce/orders/summary', // 交易订单汇总
+  '/api/v1/im/conversations', // 私信会话
+  '/api/v1/im/users', // 私信用户
 ];
 // 逐条核对：要求是真实条目而不是被注释掉的一行
 for (const path of AUTH_READ_PATHS) {
@@ -105,8 +105,8 @@ const AUTH_READ_PREFIXES = [
   '/^\\/api\\/v1\\/after-sales\\//',
   '/^\\/api\\/v1\\/referral\\//',
   '/^\\/api\\/v1\\/reports\\//',
-  '/^\\/api\\/v1\\/community\\/favorites/',
-  '/^\\/api\\/v1\\/community\\/notifications/',
+  '/^\\/api\\/v1\\/community\\/favorites/', // 收藏子路径
+  '/^\\/api\\/v1\\/community\\/notifications/', // 通知子路径
   '/^\\/api\\/v1\\/commerce\\/orders\\//',
   '/^\\/api\\/v1\\/payments\\//',
   '/^\\/api\\/v1\\/im\\//',
@@ -314,7 +314,6 @@ const READ_PATHS = [
   '/api/v1/community/threads/thread-quick-build',
   '/api/v1/community/boards/general/tabs',
   '/api/v1/vip/plans',
-  '/api/v1/vip/prices',
   '/api/v1/shop/products',
   '/api/v1/content/items',
   '/api/v1/announcements',

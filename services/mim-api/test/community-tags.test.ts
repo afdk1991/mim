@@ -1,9 +1,9 @@
 /**
  * 内容结构批次契约测试（2026-11-25）：
  *   1. 发帖标签：1–3 个、2–12 字、同 slug 去重；超限 / 非法长度 / 非法字符 400 且错误码明确；
- *   2. 列表按 tag 过滤并回带 tags 数组；热门标签按关联帖数倒序；
+ *   2. 列表按 tag 过滤并回带 tags 数组；
  *   3. 作者公开卡统计口径（昵称 / Mim ID / 等级 / 徽章数 / 发帖数 / 累计获赞 / 加入时间），匿名可读，不含收藏关注；不存在 404；
- *   4. 归档按月分组、检索聚合板块 / 帖子 / 标签三组，匿名可读。
+ *   4. 检索聚合板块 / 帖子 / 标签三组，匿名可读。
  *
  * 全部只读端点匿名访问；写操作走注册账号 + 独立幂等键。
  */
@@ -83,7 +83,7 @@ describe('社区标签：校验 / 去重 / 挂载', () => { // 标签写入与�
     expect(badChar.body.details?.reason).toBe('INVALID_TAG'); // 明细原因
   }); // 用例结束
 
-  it('列表按 tag 过滤只返回命中帖并回带 tags；热门标签按关联帖数倒序', async () => { // 标签过滤与计数
+  it('列表按 tag 过滤只返回命中帖并回带 tags', async () => { // 标签过滤口径
     const authorA = await registerTestAccount(app, '13800000062'); // 作者 A
     const authorB = await registerTestAccount(app, '13800000063'); // 作者 B
     const threadA = await postThread(authorA, { title: '摄影随拍', tags: ['摄影'] }); // 帖 A 挂「摄影」
@@ -99,15 +99,6 @@ describe('社区标签：校验 / 去重 / 挂载', () => { // 标签写入与�
     expect(items.find((item) => item.id === threadB.body.thread_id)).toBeUndefined(); // 帖 B 不在结果内
     const tagged = items.find((item) => item.id === threadA.body.thread_id); // 命中帖 A
     expect(tagged?.tags).toEqual([{ slug: '摄影', name: '摄影' }]); // 回带标签数组
-
-    // 热门标签：两个标签都在清单内，且各自关联 1 帖
-    const popular = await request(app).get('/api/v1/community/tags'); // 匿名读热门标签
-    expect(popular.status).toBe(200); // 公开可读
-    const tagItems = popular.body.items as Array<{ slug: string; thread_count: number }>; // 标签清单
-    const photo = tagItems.find((tag) => tag.slug === '摄影'); // 摄影条目
-    const code = tagItems.find((tag) => tag.slug === '编程'); // 编程条目
-    expect(photo?.thread_count).toBe(1); // 关联帖数 = 1
-    expect(code?.thread_count).toBe(1); // 关联帖数 = 1
   }); // 用例结束
 }); // 标签用例组结束
 
@@ -155,21 +146,11 @@ describe('作者公开卡：统计口径 + 匿名可读', () => { // 作者端�
   }); // 用例结束
 }); // 作者卡用例组结束
 
-describe('归档与检索分组：匿名可读 + 分组结构', () => { // 归档 / 检索用例组
-  it('归档返回月份分组；检索返回板块 / 帖子 / 标签三组与各自总数', async () => { // 分组聚合口径
+describe('检索分组：匿名可读 + 分组结构', () => { // 检索用例组
+  it('检索返回板块 / 帖子 / 标签三组与各自总数', async () => { // 分组聚合口径
     const author = await registerTestAccount(app, '13800000065'); // 发帖账号
     const posted = await postThread(author, { title: '检索分组验证帖', tags: ['检索'] }); // 带「检索」标签的帖子
     expect(posted.status).toBe(201); // 发帖成功
-
-    // 归档：近 12 个月按月分组，计数 + 最近标题
-    const archive = await request(app).get('/api/v1/community/archive'); // 匿名 GET
-    expect(archive.status).toBe(200); // 公开可读
-    expect(Array.isArray(archive.body.months)).toBe(true); // months 为数组
-    const currentMonth = archive.body.months.find((month: { month: string; items: Array<{ id: string }> }) =>
-      month.items.some((ref) => ref.id === posted.body.thread_id)); // 命中当前月份桶
-    expect(currentMonth).toBeDefined(); // 新帖落入当月分组
-    expect(currentMonth!.count).toBeGreaterThanOrEqual(1); // 当月计数 ≥ 1
-    expect(currentMonth!.items.length).toBeLessThanOrEqual(3); // 每月最多 3 条标题
 
     // 检索：关键词命中帖子，同时聚合板块与标签分组
     const search = await request(app).get('/api/v1/community/search?q=%E6%A3%80%E7%B4%A2'); // 匿名 GET「检索」
@@ -185,4 +166,4 @@ describe('归档与检索分组：匿名可读 + 分组结构', () => { // 归�
     const tagHit = search.body.tags.find((tag: { slug: string }) => tag.slug === '检索'); // 标签分组命中「检索」
     expect(tagHit?.thread_count).toBeGreaterThanOrEqual(1); // 标签关联帖数 ≥ 1
   }); // 用例结束
-}); // 归档 / 检索用例组结束
+}); // 检索用例组结束

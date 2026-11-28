@@ -100,11 +100,12 @@ export const SITE_OPTION_TABS: OptionTab[] = [
       {
         key: 'floating', // Floating Buttons 分组
         label: '悬浮按钮（右侧）',
-        description: '回到顶部与联系入口；关闭后前端不再渲染悬浮层',
+        description: '回到顶部 / 拉到底部与联系入口；关闭后前端不再渲染悬浮层',
         fields: [
           { key: 'floating_enabled', label: '启用悬浮按钮', type: 'switch', defaultValue: true, publicRead: true },
           { key: 'floating_position', label: '位置', type: 'select', defaultValue: 'right', options: [{ value: 'right', label: '右下' }, { value: 'left', label: '左下' }], publicRead: true },
           { key: 'floating_back_to_top', label: '回到顶部', type: 'switch', defaultValue: true, publicRead: true },
+          { key: 'floating_jump_to_bottom', label: '拉到底部/最新', type: 'switch', defaultValue: true, hint: '页面仍可向下滚动时展示 ↓ 按钮，平滑滚到最新消息或页面末尾', publicRead: true },
           { key: 'floating_contact', label: '联系入口', type: 'switch', defaultValue: false, hint: '开启后展示联系按钮', publicRead: true },
           { key: 'floating_contact_url', label: '联系链接', type: 'url', defaultValue: '', hint: '站内路径或外链，未填则回落到社区版块', publicRead: true },
         ],

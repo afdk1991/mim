@@ -20,15 +20,26 @@ interface Props {
   locale: string; // 当前语言（en-US 为英文）
 } // Props 结束
 
-/** 悬浮按钮层：只在选项开启时渲染，滚动超过一屏才出现「回到顶部」 */
+/** 滚动边界阈值：距顶部 / 底部不足一屏余量时不展示对应方向按钮 */
+const SCROLL_THRESHOLD = 480;
+
+/** 计算当前可滚动余量：文档高 - 视口高，再扣掉已滚动距离，负值夹到 0 */
+function maxScrollY(): number {
+  return Math.max(0, document.documentElement.scrollHeight - window.innerHeight); // 可滚动总距离
+} // maxScrollY 结束
+
+/** 悬浮按钮层：只在选项开启时渲染；双向快拉键按滚动边界显隐 */
 export function FloatingActions({ options, locale }: Props) {
   const [showTop, setShowTop] = useState(false); // 「回到顶部」是否可点（滚动阈值）
+  const [showBottom, setShowBottom] = useState(false); // 「拉到底部」是否可点（距底部阈值）
   const [shareOpen, setShareOpen] = useState(false); // 分享面板开合
   const [copied, setCopied] = useState(false); // 复制成功的瞬时提示
 
   useEffect(() => {
     function onScroll() {
-      setShowTop(window.scrollY > 480); // 超过约一屏即展示回到顶部
+      const remaining = maxScrollY() - window.scrollY; // 距页面底部的剩余距离
+      setShowTop(window.scrollY > SCROLL_THRESHOLD); // 超过约一屏即展示回到顶部
+      setShowBottom(remaining > SCROLL_THRESHOLD); // 距底部仍有一屏以上余量才展示拉到底部
     } // onScroll 结束
     onScroll(); // 首帧同步一次，避免刷新后停在中段却没有按钮
     window.addEventListener('scroll', onScroll, { passive: true }); // 被动监听，不阻塞滚动
@@ -62,6 +73,16 @@ export function FloatingActions({ options, locale }: Props) {
     if (!build) return; // 未知渠道不处理
     window.open(build(url, title), '_blank', 'noopener,noreferrer'); // 新窗打开
   } // handleShare 结束
+
+  /** 拉到底部/最新：优先定位页面内最新消息锚点，容器不可得时回退窗口平滑滚到底 */
+  function jumpToBottom() {
+    const anchor = document.querySelector<HTMLElement>('[data-scroll-bottom]'); // 会话消息末尾等内部锚点
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: 'smooth', block: 'end' }); // 定位到锚点末尾
+      return; // 命中内部锚点后不再叠加窗口滚动
+    }
+    window.scrollTo({ top: maxScrollY(), behavior: 'smooth' }); // 回退：整页平滑滚到底
+  } // jumpToBottom 结束
 
   return (
     <div className={`float-actions ${side}`} aria-label={locale === 'en-US' ? 'Quick actions' : '快捷操作'}>
@@ -102,9 +123,21 @@ export function FloatingActions({ options, locale }: Props) {
           type="button"
           className="float-btn"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label={locale === 'en-US' ? 'Back to top' : '回到顶部'}
           title={locale === 'en-US' ? 'Back to top' : '回到顶部'}
         >
           ↑
+        </button>
+      )}
+      {options.floatingJumpToBottom && showBottom && (
+        <button
+          type="button"
+          className="float-btn"
+          onClick={jumpToBottom}
+          aria-label={locale === 'en-US' ? 'Jump to latest' : '拉到底部/最新'}
+          title={locale === 'en-US' ? 'Jump to bottom' : '拉到底部/最新'}
+        >
+          ↓
         </button>
       )}
     </div>

@@ -1702,24 +1702,6 @@ export function createCommunityRouter(deps: ApiDeps): Router { // 定义函数 c
   }); // 结束函数体：本层作用域收尾
 
   /** 热门标签：按关联已发布帖子数倒序分页；匿名可读，不返回作者与治理信息。 */
-  router.get('/community/tags', (req, res) => { // 路由 GET /community/tags：标签字典公开清单
-    const limit = Math.min(Math.max(parseInt(String(req.query.limit ?? '30'), 10) || 30, 1), 60); // 单页上限 60
-    const offset = Math.max(parseInt(String(req.query.offset ?? '0'), 10) || 0, 0); // 分页偏移
-    const total = (deps.db.prepare("SELECT COUNT(*) AS n FROM community_tags WHERE status = 'active'").get() as { n: number }).n; // 活跃标签总数
-    const items = deps.db // 预编译 SQL：左连关系表计数，无关联帖子的标签计数为 0 仍列出
-      .prepare(
-        `SELECT tg.id, tg.slug, tg.name, COUNT(tt.thread_id) AS thread_count
-           FROM community_tags tg
-           LEFT JOIN community_thread_tags tt ON tt.tag_id = tg.id
-          WHERE tg.status = 'active'
-          GROUP BY tg.id
-          ORDER BY thread_count DESC, tg.created_at ASC
-          LIMIT ? OFFSET ?`,
-      ) // 调用结束：参数列表与链式调用收尾
-      .all(limit, offset) as Array<{ id: string; slug: string; name: string; thread_count: number }>; // 查询多行：读取热门标签
-    res.json({ items, total, offset, limit }); // 输出响应：标签 + 计数 + 分页口径
-  }); // 结束函数体：本层作用域收尾
-
   /**
    * 作者公开卡：昵称 / Mim ID / 等级 / 徽章数与徽章名 / 发帖数 / 累计获赞 / 加入时间。
    * 只回公开身份与创作统计；收藏、关注等个人关系一律不下发。用户不存在或已注销返回 404。
@@ -1763,32 +1745,6 @@ export function createCommunityRouter(deps: ApiDeps): Router { // 定义函数 c
       }, // 作者卡结束
       badges, // 徽章名列表：供身份徽标渲染
     }); // 响应结束
-  }); // 结束函数体：本层作用域收尾
-
-  /** 栏目归档：近 12 个月按发帖月份分组，每月计数 + 最近 3 条标题；不做无限回溯。 */
-  router.get('/community/archive', (_req, res) => { // 路由 GET /community/archive：按月归档只读聚合
-    const windowMs = 365 * 86_400_000; // 近 12 个月窗口（自然月粒度，超出不回溯）
-    const since = new Date(Date.now() - windowMs).toISOString(); // 窗口下界
-    const rows = deps.db // 预编译 SQL：只取已发布帖的主键 / 标题 / 时间，分组在内存完成（月数有限）
-      .prepare(
-        `SELECT id, title, created_at
-           FROM community_threads
-          WHERE status = 'published' AND created_at >= ?
-          ORDER BY created_at DESC`,
-      ) // 调用结束：参数列表与链式调用收尾
-      .all(since) as Array<{ id: string; title: string; created_at: string }>; // 查询多行：读取窗口内帖子
-    const byMonth = new Map<string, { count: number; items: Array<{ id: string; title: string; created_at: string }> }>(); // 月份分组表
-    for (const row of rows) { // 逐帖归入自然月
-      const month = row.created_at.slice(0, 7); // YYYY-MM 分组键
-      const bucket = byMonth.get(month) ?? { count: 0, items: [] }; // 首月新建桶
-      bucket.count += 1; // 计数 +1
-      if (bucket.items.length < 3) bucket.items.push(row); // 每月只保留最近 3 条标题（列表已按时间倒序）
-      byMonth.set(month, bucket); // 回写分组
-    } // 循环结束
-    const months = [...byMonth.entries()] // 月份键值对转数组
-      .map(([month, value]) => ({ month, ...value })) // 展开计数与最近标题
-      .sort((a, b) => b.month.localeCompare(a.month)); // 月份倒序：最近在前
-    res.json({ months, window: '12m' }); // 输出响应：归档分组 + 窗口口径
   }); // 结束函数体：本层作用域收尾
 
   /**

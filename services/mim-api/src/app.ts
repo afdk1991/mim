@@ -14,7 +14,6 @@ import { createAdminRouter } from './routes/admin.js'; // RBAC 后台控制面�
 import { createShopAdminRouter } from './routes/shop-admin.js'; // 独立商城后台写入面：商品 / 优惠码 / 卡密 / VIP 套餐 CRUD
 import { createMallRouter } from './routes/mall.js'; // 全量商城目录：/mall/* 公开只读（概览 / 类目 / 商品 / 图片 / 同步状态）
 import { createDeploymentsRouter } from './routes/deployments.js'; // 部署汇总：统一字段的部署仓库 / 部署项 / 状态 / 结果 / 异常，公开只读
-import { createDomainsRouter } from './routes/domains.js'; // 13 业务领域平台：静态目录 overview / 清单 / 详情 / 功能点，公开只读
 import { createContentUnifiedRouter } from './routes/content-unified.js'; // 统一内容与消息域：论坛/圈子、IM/私信合并后的只读视图
 import { createOrdersRouter } from './routes/orders.js'; // 统一交易域：三套订单合并后的只读视图，供个人中心 / 中台统一口径
 import { createPaymentsRouter } from './routes/payments.js'; // 支付：渠道、意图、回调与线下确认
@@ -24,7 +23,6 @@ import { createInviteAdminRouter } from './routes/invites.js'; // 邀请码：�
 import { createRealnameRouter } from './routes/realname.js'; // 实名认证：本人提交与人工审核队列
 import { createSsoRouter } from './routes/sso.js'; // 跨站 SSO：票据签发、兑换与登出广播
 import { createFederationRouter } from './routes/federation.js'; // 联邦身份：OIDC 授权码模式客户端
-import { createVipPricingRouter } from './routes/vip-pricing.js'; // VIP 分级定价规则只读查询
 import { createReferralRouter } from './routes/referral.js'; // 返佣佣金明细自助查询（内部鉴权）
 import { createReferralAdminRouter } from './routes/referral-admin.js'; // 返佣到期结算管理端点（RBAC）
 import { createPrivacyAdminRouter } from './routes/privacy-admin.js'; // 账号注销队列与到期清理触发（RBAC）
@@ -134,11 +132,9 @@ export function createApp(deps: ApiDeps): Express { // 应用工厂：测试可�
   // 第三方登录：授权入口公开，绑定/解绑在 router 内部按需 requireAuth
   app.use('/api/v1', createOAuthRouter(resolved)); // 必须在全局 requireAuth 之前挂载，否则匿名发起授权会被拦成 401
   app.use('/api/v1', createFederationRouter(resolved)); // 联邦 OIDC：status/login 公开，callback 兑换后回跳票据
-  app.use('/api/v1', createVipPricingRouter(resolved)); // VIP 定价规则只读查询，公开
 
   // 部署汇总路由：三个端点全部公开只读，不查业务表、不提供写操作
   app.use('/api/v1', createDeploymentsRouter(resolved)); // /deployments/overview 在 router 内先于 /:id 注册
-  app.use('/api/v1', createDomainsRouter(resolved)); // 13 业务领域平台：/domains/overview 在 router 内先于 /:slug 注册，公开只读
   app.use('/api/v1', createMallRouter(resolved)); // 全量商城目录：/mall/* 全公开只读，不提供写入口
   app.use('/api/v1', createContentUnifiedRouter(resolved)); // 统一内容与消息只读：/content/items 公开，/messaging/* 需登录
   app.use('/api/v1', createOrdersRouter(resolved)); // 统一订单只读：/orders 与 /orders/summary 均要求登录，旧订单路由保持原样

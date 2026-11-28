@@ -16,6 +16,7 @@ export interface SiteOptions {
   floatingEnabled: boolean; // 悬浮按钮总开关
   floatingPosition: 'right' | 'left'; // 悬浮按钮位置
   floatingBackToTop: boolean; // 是否显示回到顶部
+  floatingJumpToBottom: boolean; // 是否显示拉到底部/最新
   floatingContact: boolean; // 是否显示联系入口
   floatingContactUrl: string; // 联系入口链接（空串回落社区）
   shareEnabled: boolean; // 分享总开关
@@ -49,6 +50,7 @@ export const DEFAULT_SITE_OPTIONS: SiteOptions = {
   floatingEnabled: true,
   floatingPosition: 'right',
   floatingBackToTop: true,
+  floatingJumpToBottom: true,
   floatingContact: false,
   floatingContactUrl: '',
   shareEnabled: true,
@@ -114,6 +116,7 @@ export function normalizeSiteOptions(raw: Record<string, unknown> | null | undef
     floatingEnabled: bool(source, 'floating_enabled', DEFAULT_SITE_OPTIONS.floatingEnabled),
     floatingPosition: position === 'left' ? 'left' : 'right',
     floatingBackToTop: bool(source, 'floating_back_to_top', DEFAULT_SITE_OPTIONS.floatingBackToTop),
+    floatingJumpToBottom: bool(source, 'floating_jump_to_bottom', DEFAULT_SITE_OPTIONS.floatingJumpToBottom),
     floatingContact: bool(source, 'floating_contact', DEFAULT_SITE_OPTIONS.floatingContact),
     floatingContactUrl: str(source, 'floating_contact_url', ''),
     shareEnabled: bool(source, 'share_enabled', DEFAULT_SITE_OPTIONS.shareEnabled),

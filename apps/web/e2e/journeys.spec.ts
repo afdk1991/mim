@@ -34,6 +34,26 @@ test.describe('桌面端点击链路', () => {
     if (errs.consoleErrors.length) console.warn('[e2e] console.error:', errs.consoleErrors.join(' | ')); // 打印但不阻断：后端 401 等属预期
   }); // 用例结束
 
+  test('悬浮 rail 双向快拉键：中段双按钮出现，点 ↓ 到底再点 ↑ 回顶', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', '桌面端用例不在移动端重复执行');
+    const errs = watchErrors(page); // 收集未捕获异常与 console.error
+    await page.goto('/community'); // 社区列表（种子数据下为长页面）
+    await expect(page.locator('article.community-card').first()).toBeVisible({ timeout: 15_000 }); // 等真实列表落地
+    await page.evaluate(() => window.scrollTo(0, 800)); // 滚到中段，越过双向阈值
+    const topBtn = page.getByTitle('回到顶部'); // ↑ 按钮
+    await expect(topBtn).toBeVisible(); // 中段必须出现回到顶部
+    const bottomBtn = page.getByTitle('拉到底部/最新'); // ↓ 按钮
+    // 社区列表长度取决于种子数据：若当前页距底部不足一屏，↓ 不出现属边界正确，不强断言
+    if ((await bottomBtn.count()) && (await bottomBtn.isVisible())) {
+      await bottomBtn.click(); // 点击 ↓ 平滑滚到底部/最新
+      await expect.poll(async () => page.evaluate(() => window.scrollY), { timeout: 5_000 }).toBeGreaterThan(600); // 已滚到页面下段
+      await expect(topBtn).toBeVisible(); // 底部仍保留 ↑ 回顶
+    }
+    await topBtn.click(); // 点击 ↑ 平滑回顶
+    await expect.poll(async () => page.evaluate(() => window.scrollY), { timeout: 5_000 }).toBeLessThan(120); // 已回到页面顶部
+    expect(errs.pageErrors, `未捕获异常: ${errs.pageErrors.join(' | ')}`).toHaveLength(0); // rail 交互不允许 JS 崩溃
+  }); // 用例结束
+
   test('深链接直达与未知路径回落在同一套外壳内', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', '桌面端用例不在移动端重复执行');
     await page.goto('/circles'); // 圈子深链接
@@ -59,26 +79,17 @@ test.describe('桌面端点击链路', () => {
     expect(errs.pageErrors, `未捕获异常: ${errs.pageErrors.join(' | ')}`).toHaveLength(0); // 合规页不允许 JS 崩溃
   }); // 用例结束
 
-  test('13 业务领域门户总览：分组卡片与概览统计渲染', async ({ page }, testInfo) => {
+  test('已下线模块旧地址（业务领域 / 定价 / 目录）落独立 404，不白屏不跳登录', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name === 'mobile', '桌面端用例不在移动端重复执行');
     const errs = watchErrors(page); // 收集未捕获异常与 console.error
-    await page.goto('/domains'); // 领域门户总览
-    await expect(page.locator('header.site-header')).toBeVisible(); // 共用同一套外壳
-    await expect(page.locator('.mim-domains-card')).toHaveCount(13); // 13 张领域卡（接口不可达时由内置清单兜底）
-    await expect(page.locator('.mim-domains-group')).toHaveCount(5); // 按 5 个分组聚合
-    const stats = await page.locator('.mim-domains-stat strong').allTextContents(); // 顶部三项统计
-    expect(stats.map((s) => s.trim()).join('/')).toBe('13/6/5'); // 总数 / 已上线 / 分组数
-    expect(errs.pageErrors, `未捕获异常: ${errs.pageErrors.join(' | ')}`).toHaveLength(0); // 门户不允许 JS 崩溃
-  }); // 用例结束
-
-  test('领域详情多段深链接直达，slug 不被前置规整折叠', async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name === 'mobile', '桌面端用例不在移动端重复执行');
-    const errs = watchErrors(page); // 收集未捕获异常与 console.error
-    await page.goto('/domains/ecommerce'); // 领域详情二级深链接直达（与 /legal/<kind> 同口径）
-    await expect(page).toHaveURL(/\/domains\/ecommerce(\?|$)/); // slug 必须保留，不被折叠成 /domains
-    await expect(page.locator('.mim-domain-detail-hero h1')).toHaveText('电商'); // 详情主标题来自 API
-    await expect(page.locator('.mim-domain-detail-features li')).toHaveCount(4); // 4 个功能点
-    expect(errs.pageErrors, `未捕获异常: ${errs.pageErrors.join(' | ')}`).toHaveLength(0); // 详情页不允许 JS 崩溃
+    for (const path of ['/domains', '/domains/ecommerce', '/pricing', '/directory', '/directory?tag=community']) { // 总览 / 二级详情 / 定价页 / 目录与目录带标签过滤五类旧地址
+      await page.goto(path); // 直达已下线模块旧地址
+      await expect(page.locator('header.site-header')).toBeVisible(); // 仍回到共用外壳，不白屏
+      expect(page.url()).not.toMatch(/\/signin(\?|$)/); // 匿名可读的 404 不应被登录守卫带走
+      const text = await page.locator('main.main').innerText(); // 404 页文本
+      expect(text.trim().length).toBeGreaterThan(10); // 必须有可读内容
+    } // 旧地址遍历结束
+    expect(errs.pageErrors, `未捕获异常: ${errs.pageErrors.join(' | ')}`).toHaveLength(0); // 404 落点不允许 JS 崩溃
   }); // 用例结束
 
   test('未登录访问个人中心被守卫带到登录页，且登录表单可用', async ({ page }, testInfo) => {
@@ -97,12 +108,17 @@ test.describe('移动端底部 Tab', () => {
     await page.goto('/community'); // 社区首页
     const tabs = page.locator('nav.mobile-tabs button.mobile-tab'); // 底部 Tab 项
     await expect(tabs.first()).toBeVisible(); // 窄屏必须出现底部导航
-    expect(await tabs.count()).toBeGreaterThanOrEqual(3); // 主 Tab（首页 / 社区 / 目录 / 定价）+ 「更多」溢出面板起步
+    expect(await tabs.count()).toBeGreaterThanOrEqual(3); // 主 Tab（首页 / 社区）+ 「更多」溢出面板起步；目录 / 定价 / 领域模块已下线
     await page.locator('nav.mobile-tabs').getByRole('button', { name: '首页', exact: true }).click(); // 点击首页 Tab（匿名可读）
     await expect(page).toHaveURL(/(\/home|\/)$/); // 地址切到 /home（或根路径）
-    // 聊天排在主 Tab 项数上限之外，收进「更多」溢出面板：先打开面板，再点聊天菜单项
-    await page.getByRole('button', { name: '更多导航', exact: true }).click(); // 展开溢出导航面板
-    await page.locator('#mobile-more-panel').getByRole('menuitem', { name: '聊天', exact: true }).click(); // 点击聊天（溢出项）
+    // 聊天入口位置随主 Tab 项数变化：有溢出面板时从面板进，无溢出时直接在主 Tab 点聊天
+    const moreButton = page.getByRole('button', { name: '更多导航', exact: true }); // 溢出面板开关
+    if ((await moreButton.count()) > 0) {
+      await moreButton.click(); // 展开溢出导航面板
+      await page.locator('#mobile-more-panel').getByRole('menuitem', { name: '聊天', exact: true }).click(); // 点击聊天（溢出项）
+    } else {
+      await page.locator('nav.mobile-tabs').getByRole('button', { name: '聊天', exact: true }).click(); // 聊天在主 Tab 内
+    }
     await expect(page).toHaveURL(/\/signin(\?|$)/); // 聊天需要身份：未登录必须被守卫带到登录页，而不是静默无反应
   }); // 用例结束
 }); // 移动端结束

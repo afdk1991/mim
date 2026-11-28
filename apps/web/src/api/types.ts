@@ -391,31 +391,6 @@ export interface VipPlan { // 会员套餐
   perks: string[]; // 权益
 }
 
-export interface PublicPricingPlan { // 公开定价页档位（后端裁剪后的公开视图，无管理字段）
-  code: string; // 套餐编码
-  name: string; // 档位名称
-  level: number; // 等级
-  price_cents: number; // 价格（分），来自后端配置，前端不硬编码
-  duration_days: number; // 有效天数（计费周期）
-  perks: string[]; // 权益清单
-}
-
-export interface PublicPricingPolicy { // 定价页脚注口径：与后端退款政策常量同源
-  platform_service_fee_cents: number; // 平台服务费（分），固定 0
-  effective_date: string; // 政策生效日期（YYYY-MM-DD）
-}
-
-export interface PublicPricingLegal { // 合规静态页站内入口
-  refund_path: string; // 退款与售后说明路径
-  help_path: string; // 帮助中心路径
-}
-
-export interface PublicPricingResponse { // GET /vip/pricing/public 响应形状
-  plans: PublicPricingPlan[]; // 启用档位列表（空数组即未配置）
-  policy: PublicPricingPolicy; // 服务费 / 生效日期脚注
-  legal: PublicPricingLegal; // 退款 / 帮助中心入口
-}
-
 export interface WalletSnapshot { // 钱包快照
   user_id: string; // 所属用户
   balance_cents: number; // 余额（分）
