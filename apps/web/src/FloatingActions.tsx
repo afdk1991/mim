@@ -43,8 +43,15 @@ export function FloatingActions({ options, locale }: Props) {
     } // onScroll 结束
     onScroll(); // 首帧同步一次，避免刷新后停在中段却没有按钮
     window.addEventListener('scroll', onScroll, { passive: true }); // 被动监听，不阻塞滚动
+    // 异步列表 / 图片加载后文档高会增长：布局尺寸变化时再重算一次边界，避免首帧矮文档把方向按钮漏显
+    let observer: ResizeObserver | undefined; // 尺寸观察器（不支持时静默跳过）
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(onScroll); // 观察根元素内容高度变化
+      observer.observe(document.documentElement); // 挂到文档根
+    } // 观察器结束
     return () => {
       window.removeEventListener('scroll', onScroll); // 卸载清理
+      observer?.disconnect(); // 断开尺寸观察
     }; // 清理结束
   }, []); // 只挂一次
 

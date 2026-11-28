@@ -10,7 +10,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'; // 测试编排与 mock
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'; // React 组件渲染与交互
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'; // React 组件渲染与交互
 import { FloatingActions } from './FloatingActions.js'; // 待测组件
 import { DEFAULT_SITE_OPTIONS, type SiteOptions } from './site-options.js'; // 默认选项与类型
 
@@ -37,6 +37,22 @@ describe('悬浮 rail 双向快拉键显隐', () => {
     render(<FloatingActions options={options()} locale="zh" />); // 渲染悬浮层
     expect(screen.queryByTitle('回到顶部')).toBeNull(); // 顶部不出现 ↑
     expect(screen.queryByTitle('拉到底部/最新')).toBeNull(); // 顶部不出现 ↓
+  }); // 用例结束
+
+  it('异步内容加载后文档长高，未滚动也重算并显示 ↓', async () => {
+    setGeometry(0, 900); // 首帧矮文档，距底余量不足一屏
+    const callbacks: Array<() => void> = []; // 收集观察器回调，便于手动触发重算
+    class FakeResizeObserver {
+      observe = vi.fn(); // 桩：记录观察目标
+      disconnect = vi.fn(); // 桩：卸载断开
+      constructor(callback: () => void) { callbacks.push(callback); } // 保存回调
+    } // FakeResizeObserver 结束
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver); // 替换真实观察器
+    render(<FloatingActions options={options()} locale="zh" />); // 渲染悬浮层
+    expect(screen.queryByTitle('拉到底部/最新')).toBeNull(); // 矮文档首帧不出现 ↓
+    setGeometry(0, 2000); // 异步列表 / 图片加载后文档长高，余量充足
+    await act(async () => { callbacks[0]?.(); }); // 尺寸变化回调触发重算（无滚动事件），包 act 刷状态
+    expect(screen.queryByTitle('拉到底部/最新')).not.toBeNull(); // 长高后 ↓ 自动出现
   }); // 用例结束
 
   it('页面中段：距顶与距底都超过阈值，↑ ↓ 同时出现', () => {
