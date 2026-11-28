@@ -43,15 +43,18 @@ export function FloatingActions({ options, locale }: Props) {
     } // onScroll 结束
     onScroll(); // 首帧同步一次，避免刷新后停在中段却没有按钮
     window.addEventListener('scroll', onScroll, { passive: true }); // 被动监听，不阻塞滚动
-    // 异步列表 / 图片加载后文档高会增长：布局尺寸变化时再重算一次边界，避免首帧矮文档把方向按钮漏显
-    let observer: ResizeObserver | undefined; // 尺寸观察器（不支持时静默跳过）
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(onScroll); // 观察根元素内容高度变化
-      observer.observe(document.documentElement); // 挂到文档根
+    // 异步列表 / 图片加载后文档高会增长：DOM 节点增删时再重算一次边界，避免首帧矮文档把方向按钮漏显
+    // 注意：ResizeObserver 只看元素内容盒尺寸，页面超出视口的滚动高度增长不会触发它，故用 MutationObserver 盯 body 子树
+    let observer: MutationObserver | undefined; // 结构观察器（不支持时静默跳过）
+    if (typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(onScroll); // 观察 body 子树节点与文本变化
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true }); // 覆盖列表 / 卡片 / 图片插入
     } // 观察器结束
+    window.addEventListener('load', onScroll); // 资源加载完成后再校一次边界
     return () => {
       window.removeEventListener('scroll', onScroll); // 卸载清理
-      observer?.disconnect(); // 断开尺寸观察
+      window.removeEventListener('load', onScroll); // 卸载清理 load 监听
+      observer?.disconnect(); // 断开结构观察
     }; // 清理结束
   }, []); // 只挂一次
 
