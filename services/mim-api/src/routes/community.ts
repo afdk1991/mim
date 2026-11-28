@@ -562,20 +562,28 @@ export function createCommunityRouter(deps: ApiDeps): Router { // 定义函数 c
     /^\/api\/v1\/community\/threads\/[^/]+$/, // 帖子详情
     /^\/api\/v1\/community\/threads\/[^/]+\/attachments\/[^/]+\/download$/, // 附件签名下载（免费帖访客可下，付费帖在处理函数内按解锁口径拦截）
     /^\/api\/v1\/community\/search$/, // 社区搜索（标题 / 摘要 / 正文 + 板块 / 标签分组）
-    /^\/api\/v1\/community\/tags$/, // 热门标签（按关联帖数倒序，匿名只读）
     /^\/api\/v1\/community\/authors\/[^/]+$/, // 作者公开卡（昵称 / Mim ID / 等级 / 徽章 / 发帖数 / 获赞；不含收藏关注）
-    /^\/api\/v1\/community\/archive$/, // 按月归档（近 12 个月帖子计数与最近 3 条标题）
     /^\/api\/v1\/community\/trending$/, // 社区热榜（只读聚合，无个人数据）
     /^\/api\/v1\/community\/gallery\/items$/, // 图库 / 视频列表：按帖子权限过滤，锁定项不下发地址
     /^\/api\/v1\/community\/gallery\/collections$/, // 图库聚合：按帖 / 按作者分组
     /^\/api\/v1\/vip\/plans$/, // VIP 套餐
     /^\/api\/v1\/shop\/products$/, // 商城商品列表
   ];
+  // 已下线的公开读旧地址：处理器已删，显式放行到路由层返回 404，避免被私密读鉴权拦成 401。
+  const REMOVED_READ_PATTERNS = [
+    /^\/api\/v1\/community\/tags$/, // 热门标签目录（目录检索中心下线）
+    /^\/api\/v1\/community\/archive$/, // 按月归档（目录检索中心下线）
+  ];
   router.use(COMMUNITY_PREFIXES, (req, res, next) => { // 按「方法 + 路径」分流：读放行、写要登录
     const method = req.method.toUpperCase(); // 统一大写，避免大小写绕过
     const pathname = req.originalUrl.split('?')[0] ?? ''; // 去掉查询串
     const publicRead = (method === 'GET' || method === 'HEAD') && ANONYMOUS_READ_PATTERNS.some((pattern) => pattern.test(pathname)); // 仅安全方法命中白名单才放行
     if (publicRead) { optionalAuth(req, res, next); return; } // 匿名放行；带令牌时保留个人化字段
+    const removedRead = (method === 'GET' || method === 'HEAD') && REMOVED_READ_PATTERNS.some((pattern) => pattern.test(pathname)); // 已下线旧读路径
+    if (removedRead) { next(); return; } // 落到路由层 404，不提前鉴权
+    // /vip 命名空间保留的私密操作只有 POST /vip/subscribe（写方法，下方仍拦登录）；
+    // GET 未命中白名单的均为已下线的定价规则旧地址，放行到路由层返回 404，避免鉴权层 401 掩盖「路由不存在」。
+    if ((method === 'GET' || method === 'HEAD') && pathname.startsWith('/api/v1/vip/')) { next(); return; }
     requireAuth(req, res, next); // 其余（全部写操作 + 私密读）仍要求会话
   });
   router.use(COMMUNITY_PREFIXES, idempotency); // 写操作幂等，防重复扣款 / 重复发卡

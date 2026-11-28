@@ -349,6 +349,18 @@ const AUTH_READ_PATHS = [
   '/api/v1/im/conversations',
 ];
 
+// 已下线模块的旧后端地址：路由不再挂载，匿名访问必须落到 404（NOT_FOUND），不得仍挂在白名单或被鉴权层掩盖成 401。
+const REMOVED_PATHS = [
+  '/api/v1/domains/overview',
+  '/api/v1/domains',
+  '/api/v1/domains/ecommerce',
+  '/api/v1/domains/ecommerce/features',
+  '/api/v1/vip/prices',
+  '/api/v1/vip/pricing/public',
+  '/api/v1/community/tags',
+  '/api/v1/community/archive',
+];
+
 const WRITE_CASES = [
   ['POST', '/api/v1/community/threads'],
   ['POST', '/api/v1/community/threads/thread-quick-build/posts'],
@@ -411,6 +423,7 @@ async function probe(name, method, path, expect) {
 for (const path of READ_PATHS) await probe('匿名可读 ' + path + ' 返回 200', 'GET', path, 200);
 for (const path of AUTH_READ_PATHS) await probe('个人 / 交易读 ' + path + ' 返回 401', 'GET', path, 401);
 for (const item of WRITE_CASES) await probe('写操作 ' + item[0] + ' ' + item[1] + ' 返回 401', item[0], item[1], 401);
+for (const path of REMOVED_PATHS) await probe('已下线旧地址 ' + path + ' 返回 404', 'GET', path, 404);
 
 const notify = await request('POST', '/api/v1/payments/sandbox/notify', '{}');
 results.push({
