@@ -4,17 +4,17 @@
  */
 declare module 'qrcode' {
   export interface QrCodeOptions {
-    type?: 'svg' | 'canvas' | 'png' | 'terminal';
-    width?: number;
-    margin?: number;
-    color?: { dark?: string; light?: string };
-    errorCorrectionLevel?: 'L' | 'M' | 'Q' | 'H';
-  }
-  export function toString(text: string, options?: QrCodeOptions): Promise<string>;
-  export function toDataURL(text: string, options?: QrCodeOptions): Promise<string>;
+    type?: 'svg' | 'canvas' | 'png' | 'terminal'; // 执行当前业务步骤
+    width?: number; // 执行当前业务步骤
+    margin?: number; // 执行当前业务步骤
+    color?: { dark?: string; light?: string }; // 执行当前业务步骤
+    errorCorrectionLevel?: 'L' | 'M' | 'Q' | 'H'; // 执行当前业务步骤
+  } // 代码块结束
+  export function toString(text: string, options?: QrCodeOptions): Promise<string>; // 执行当前业务步骤
+  export function toDataURL(text: string, options?: QrCodeOptions): Promise<string>; // 执行当前业务步骤
   const QRCode: {
-    toString: typeof toString;
-    toDataURL: typeof toDataURL;
-  };
-  export default QRCode;
-}
+    toString: typeof toString; // 配置成员
+    toDataURL: typeof toDataURL; // 配置成员
+  }; // 代码块结束
+  export default QRCode; // 执行当前业务步骤
+} // 代码块结束
