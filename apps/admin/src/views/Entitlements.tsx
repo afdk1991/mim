@@ -5,7 +5,7 @@ import type { Credential } from '../api'; // 凭证类型
 import { createAdminVipPlan, deleteAdminVipPlan, listAdminVipPlans, updateAdminVipPlan } from '../api-shop-admin'; // 套餐四类操作
 import type { AdminVipPlan, PlanPayload } from '../api-shop-admin'; // 视图与入参类型
 import { useAsync } from '../hooks'; // 统一异步加载
-import { AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗
 
 /** 入参：凭证与实时权限码 */
 interface Props {
@@ -58,6 +58,8 @@ export function Entitlements({ credential, permissions }: Props) {
   const [error, setError] = useState(''); // 接口错误
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT); // 新建草稿
   const [errors, setErrors] = useState<Record<string, string>>({}); // 字段错误
+  // 待删除套餐：非空时弹出共享确认弹窗，确认后才走删除接口
+  const [confirmDelete, setConfirmDelete] = useState<AdminVipPlan | null>(null);
 
   /** 切换套餐启停：下架后前台不再展示、不可新购 */
   async function toggle(row: AdminVipPlan) {
@@ -120,10 +122,8 @@ export function Entitlements({ credential, permissions }: Props) {
     }
   }
 
-  /** 删除套餐：破坏性操作先二次确认；仍有会员归属时后端返回 409 */
-  async function remove(row: AdminVipPlan) {
-    const ok = window.confirm(`确认删除套餐「${row.name}」？删除后不可恢复；仍有会员归属的套餐会被后端拒绝删除，请先改为停用。`); // 二次确认
-    if (!ok) return; // 用户取消
+  /** 实际删除套餐：仅在共享确认弹窗确认后调用；仍有会员归属时后端返回 409 */
+  async function doRemove(row: AdminVipPlan) {
     setBusyCode(row.code); // 锁定当前行
     setError(''); // 清空旧错误
     setNotice(''); // 清空旧提示
@@ -142,15 +142,18 @@ export function Entitlements({ credential, permissions }: Props) {
 
   return (
     <div className="page">
+      {/* 页头：标题与套餐维护说明 */}
       <header className="page-head">
         <h1>权益</h1>
         <p className="page-desc">这里新建与维护会员套餐的等级、价格、有效期与权益清单，并控制套餐是否在前台开放购买。</p>
       </header>
 
+      {/* 只读提示 / 成功提示 / 错误条三态反馈 */}
       {!canWrite ? <div className="hint">当前身份只有只读权限，无法新建、启停或删除套餐。</div> : null}
       {notice ? <div className="success">{notice}</div> : null}
       {error ? <AdminErrorBar message={error} /> : null}
 
+      {/* 新建套餐表单：编码不可改，权益清单一行一条 */}
       <section className="panel">
         <div className="panel-head">
           <h3>新建套餐</h3>
@@ -234,12 +237,14 @@ export function Entitlements({ credential, permissions }: Props) {
         </div>
       </section>
 
+      {/* 会员套餐列表：加载 / 错误 / 空态前置，再渲染表格 */}
       <div className="panel">
         <div className="panel-head">
           <h3>会员套餐</h3>
           <span className="muted">共 {rows.length} 个</span>
         </div>
 
+        {/* 列表三态：骨架屏 / 错误条带重试 / 空态引导 */}
         {state.loading ? <AdminSkeleton variant="row" count={3} /> : null}
         {state.error ? <AdminErrorBar message={`列表加载失败：${describeError(state.error)}`} onRetry={state.reload} /> : null}
         {!state.loading && !state.error && rows.length === 0 ? (
@@ -296,7 +301,7 @@ export function Entitlements({ credential, permissions }: Props) {
                           className="btn ghost small"
                           type="button"
                           disabled={busyCode === row.code}
-                          onClick={() => void remove(row)}
+                          onClick={() => setConfirmDelete(row)}
                         >
                           删除
                         </button>
@@ -311,6 +316,20 @@ export function Entitlements({ credential, permissions }: Props) {
           </table>
         ) : null}
       </div>
+
+      {/* 删除确认：共享弹窗替代原生 confirm，确认后才走删除接口 */}
+      <AdminConfirmDialog
+        open={confirmDelete !== null}
+        title="删除套餐"
+        message={confirmDelete ? `确认删除套餐「${confirmDelete.name}」？删除后不可恢复；仍有会员归属的套餐会被后端拒绝删除，请先改为停用。` : ''}
+        confirmText="删除"
+        danger
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          if (confirmDelete) void doRemove(confirmDelete);
+          setConfirmDelete(null);
+        }}
+      />
     </div>
   );
 }

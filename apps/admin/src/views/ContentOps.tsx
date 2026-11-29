@@ -17,7 +17,7 @@ import { // 业务步骤
   updatePromotion,
 } from '../api'; // 内容 API
 import { useAsync } from '../hooks'; // 统一异步加载
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗 + 字段错误
 
 interface Props { // 入参
   credential: Credential; // 凭证
@@ -43,10 +43,25 @@ function ListState({ loading, error, empty, onRetry }: { loading: boolean; error
   return null;
 }
 
-/** 删除前的二次确认：破坏性操作不可撤销，统一走原生确认框 */
-function confirmDelete(kind: string, name: string): boolean {
-  return window.confirm(`确认删除${kind}「${name}」？删除后不可恢复。`);
-}
+/** 落地页本地校验：留空视为可选；站内路径以 / 开头，外链必须是 http/https；返回错误文案，通过返回 null */
+function validateTargetUrl(url: string): string | null {
+  const value = url.trim();
+  if (!value) return null; // 可选字段
+  if (value.startsWith('/')) return null; // 站内路径
+  try {
+    const parsed = new URL(value); // 交由浏览器解析
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? null : '仅支持 http/https 链接或站内路径';
+  } catch {
+    return '链接格式不正确'; // 无法解析为合法 URL
+  }
+} // validateTargetUrl 结束
+
+/** 推广码本地校验：留空视为可选；非空时 3-32 位字母、数字、- 或 _ */
+function validatePromoCode(code: string): string | null {
+  const value = code.trim();
+  if (!value) return null; // 可选字段
+  return /^[A-Za-z0-9_-]{3,32}$/.test(value) ? null : '推广码需 3-32 位字母、数字、- 或 _';
+} // validatePromoCode 结束
 
 /** 分页器：上一页 / 区间文案 / 下一页，与用户管理保持一致 */
 function Pager({ offset, total, onChange }: { offset: number; total: number; onChange: (next: number) => void }) {
@@ -81,6 +96,10 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
   const [annForm, setAnnForm] = useState({ title: '', body: '', level: 'info', status: 'published', pinned: false }); // 公告草稿
   const [logForm, setLogForm] = useState({ version: '', title: '', body: '', changes: '', status: 'published' }); // 日志草稿
   const [promoForm, setPromoForm] = useState({ name: '', summary: '', target_url: '', code: '', status: 'active', budget: '0' }); // 推广草稿
+  // 推广表单字段级错误：落地页 / 推广码就地红字
+  const [promoErrors, setPromoErrors] = useState<{ target_url?: string; code?: string }>({});
+  // 待确认删除：非空时弹出共享确认弹窗，确认后才执行删除动作
+  const [confirmDelete, setConfirmDelete] = useState<{ kind: string; name: string; action: () => void } | null>(null);
 
   /** 统一执行写操作：成功后刷新对应列表 */
   async function run(action: () => Promise<unknown>, success: string, reload: () => void) {
@@ -140,6 +159,16 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
               await createAnnouncement(credential, { title: annForm.title.trim(), body: annForm.body, level: annForm.level, status: annForm.status, pinned: annForm.pinned }); // 创建
               setAnnForm({ title: '', body: '', level: 'info', status: 'published', pinned: false }); // 清空
             }, '公告已创建', announcementsState.reload)}>创建公告</button>
+            {/* 草稿本地预览：按当前表单值模拟前台公告卡片，不发请求 */}
+            <div className="panel hint" style={{ marginTop: 'var(--sp-3)' }}>
+              <div className="panel-head"><h3>草稿预览</h3></div>
+              <div className="deploy-kv">
+                <span>{annForm.pinned ? '📌 ' : ''}{annForm.title || '（标题待填）'}</span>
+                <span className={`badge ${annForm.status === 'published' ? 'success' : 'warning'}`}>{annForm.status}</span>
+                <span className="muted">{annForm.level}</span>
+              </div>
+              <p className="hint" style={{ whiteSpace: 'pre-wrap' }}>{annForm.body || '（正文待填）'}</p>
+            </div>
           </section>
           <section className="panel">{/* 执行当前业务步骤 */}
             <div className="panel-head"><h3>公告列表</h3><span className="muted">{announcementsTotal}</span></div>
@@ -154,7 +183,7 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
                 <div className="deploy-columns">{/* 执行当前业务步骤 */}
                   {row.status !== 'published' && <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => void run(() => updateAnnouncement(credential, row.id, { status: 'published' }), '公告已发布', announcementsState.reload)}>发布</button>}
                   {row.status === 'published' && <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => void run(() => updateAnnouncement(credential, row.id, { status: 'archived' }), '公告已归档', announcementsState.reload)}>归档</button>}
-                  <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => { if (confirmDelete('公告', row.title)) void run(() => deleteAnnouncement(credential, row.id), '公告已删除', announcementsState.reload); }}>删除</button>
+                  <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => setConfirmDelete({ kind: '公告', name: row.title, action: () => void run(() => deleteAnnouncement(credential, row.id), '公告已删除', announcementsState.reload) })}>删除</button>
                 </div>
               </div>
             ))}
@@ -188,6 +217,19 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
               });
               setLogForm({ version: '', title: '', body: '', changes: '', status: 'published' }); // 清空
             }, '更新日志已创建', changelogState.reload)}>创建</button>
+            {/* 草稿本地预览：版本 / 标题 / 变更清单按当前表单值展示 */}
+            <div className="panel hint" style={{ marginTop: 'var(--sp-3)' }}>
+              <div className="panel-head"><h3>草稿预览</h3></div>
+              <div className="deploy-kv">
+                <span><strong>{logForm.version || '（版本号待填）'}</strong> · {logForm.title || '（标题待填）'}</span>
+                <span className={`badge ${logForm.status === 'published' ? 'success' : 'warning'}`}>{logForm.status}</span>
+              </div>
+              {logForm.changes.trim() ? (
+                <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                  {logForm.changes.split('\n').map((item, index) => item.trim() ? <li key={index}>{item.trim()}</li> : null)}
+                </ul>
+              ) : <p className="hint">（变更清单待填）</p>}
+            </div>
           </section>
           <section className="panel">{/* 执行当前业务步骤 */}
             <div className="panel-head"><h3>版本记录</h3><span className="muted">{changelogTotal}</span></div>
@@ -201,7 +243,7 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
                 </div>
                 <div className="deploy-columns">{/* 执行当前业务步骤 */}
                   {row.status !== 'published' && <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => void run(() => updateChangelog(credential, row.id, { status: 'published' }), '更新日志已发布', changelogState.reload)}>发布</button>}
-                  <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => { if (confirmDelete('更新日志', `${row.version} ${row.title}`)) void run(() => deleteChangelog(credential, row.id), '更新日志已删除', changelogState.reload); }}>删除</button>
+                  <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => setConfirmDelete({ kind: '更新日志', name: `${row.version} ${row.title}`, action: () => void run(() => deleteChangelog(credential, row.id), '更新日志已删除', changelogState.reload) })}>删除</button>
                 </div>
               </div>
             ))}
@@ -216,7 +258,14 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
             <div className="panel-head"><h3>新建推广计划</h3></div>
             <div className="form inline">{/* 执行当前业务步骤 */}
               <label>名称<input value={promoForm.name} onChange={(event) => setPromoForm({ ...promoForm, name: event.target.value })} /></label>
-              <label>推广码<input value={promoForm.code} onChange={(event) => setPromoForm({ ...promoForm, code: event.target.value })} placeholder="可选" /></label>
+              <label>推广码<input
+                value={promoForm.code}
+                aria-invalid={Boolean(promoErrors.code)}
+                onChange={(event) => { setPromoForm({ ...promoForm, code: event.target.value }); setPromoErrors((prev) => ({ ...prev, code: undefined })); }}
+                placeholder="可选"
+              />
+                <AdminFieldError text={promoErrors.code} />
+              </label>
               <label>状态{/* 执行当前业务步骤 */}
                 <select value={promoForm.status} onChange={(event) => setPromoForm({ ...promoForm, status: event.target.value })}>{/* 执行当前业务步骤 */}
                   <option value="active">进行中</option><option value="draft">草稿</option><option value="paused">暂停</option><option value="archived">归档</option>
@@ -226,19 +275,45 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
             </div>
             <div className="form inline">{/* 执行当前业务步骤 */}
               <label className="grow">摘要<input value={promoForm.summary} onChange={(event) => setPromoForm({ ...promoForm, summary: event.target.value })} /></label>
-              <label className="grow">落地页<input value={promoForm.target_url} onChange={(event) => setPromoForm({ ...promoForm, target_url: event.target.value })} placeholder="https://… 或站内路径" /></label>
+              <label className="grow">落地页<input
+                value={promoForm.target_url}
+                aria-invalid={Boolean(promoErrors.target_url)}
+                onChange={(event) => { setPromoForm({ ...promoForm, target_url: event.target.value }); setPromoErrors((prev) => ({ ...prev, target_url: undefined })); }}
+                placeholder="https://… 或站内路径"
+              />
+                <AdminFieldError text={promoErrors.target_url} />
+              </label>
             </div>
-            <button type="button" className="btn primary" disabled={busy || !canWrite || promoForm.name.trim().length === 0} onClick={() => void run(async () => {{/* 执行当前业务步骤 */}
-              await createPromotion(credential, { // 业务步骤
-                name: promoForm.name.trim(), // 名称
-                summary: promoForm.summary, // 摘要
-                target_url: promoForm.target_url, // 落地页
-                code: promoForm.code.trim() || null, // 推广码
-                status: promoForm.status, // 状态
-                budget_cents: Math.round(Number(promoForm.budget || 0) * 100), // 元转分
-              });
-              setPromoForm({ name: '', summary: '', target_url: '', code: '', status: 'active', budget: '0' }); // 清空
-            }, '推广计划已创建', promotionsState.reload)}>创建</button>
+            <button type="button" className="btn primary" disabled={busy || !canWrite || promoForm.name.trim().length === 0} onClick={() => {
+              // 本地校验落地页与推广码，错误就地挂字段，不发请求
+              const urlError = validateTargetUrl(promoForm.target_url);
+              const codeError = validatePromoCode(promoForm.code);
+              setPromoErrors({ target_url: urlError ?? undefined, code: codeError ?? undefined });
+              if (urlError || codeError) { setError('请检查推广表单填写'); return; }
+              void run(async () => {{/* 执行当前业务步骤 */}
+                await createPromotion(credential, { // 业务步骤
+                  name: promoForm.name.trim(), // 名称
+                  summary: promoForm.summary, // 摘要
+                  target_url: promoForm.target_url, // 落地页
+                  code: promoForm.code.trim() || null, // 推广码
+                  status: promoForm.status, // 状态
+                  budget_cents: Math.round(Number(promoForm.budget || 0) * 100), // 元转分
+                });
+                setPromoForm({ name: '', summary: '', target_url: '', code: '', status: 'active', budget: '0' }); // 清空
+                setPromoErrors({}); // 清掉字段错误
+              }, '推广计划已创建', promotionsState.reload);
+            }}>创建</button>
+            {/* 草稿本地预览：名称 / 推广码 / 摘要 / 落地页 / 预算按当前表单值展示 */}
+            <div className="panel hint" style={{ marginTop: 'var(--sp-3)' }}>
+              <div className="panel-head"><h3>草稿预览</h3></div>
+              <div className="deploy-kv">
+                <span>{promoForm.name || '（名称待填）'}{promoForm.code ? ` · ${promoForm.code}` : ''}</span>
+                <span className={`badge ${promoForm.status === 'active' ? 'success' : 'warning'}`}>{promoForm.status}</span>
+                <span className="muted">预算 {Number(promoForm.budget || 0).toFixed(2)} 元</span>
+              </div>
+              <p className="hint">{promoForm.summary || '（摘要待填）'}</p>
+              {promoForm.target_url ? <p className="hint">落地页：{promoForm.target_url}</p> : null}
+            </div>
           </section>
           <section className="panel">{/* 执行当前业务步骤 */}
             <div className="panel-head"><h3>推广计划列表</h3><span className="muted">{promotionsTotal}</span></div>
@@ -253,7 +328,7 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
                 <div className="deploy-columns">{/* 执行当前业务步骤 */}
                   {row.status === 'active' ? <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => void run(() => updatePromotion(credential, row.id, { status: 'paused' }), '推广计划已暂停', promotionsState.reload)}>暂停</button> : <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => void run(() => updatePromotion(credential, row.id, { status: 'active' }), '推广计划已启用', promotionsState.reload)}>启用</button>}
                   {row.target_url ? <a className="btn ghost small" href={row.target_url} target="_blank" rel="noreferrer">落地页</a> : null}
-                  <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => { if (confirmDelete('推广计划', row.name)) void run(() => deletePromotion(credential, row.id), '推广计划已删除', promotionsState.reload); }}>删除</button>
+                  <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => setConfirmDelete({ kind: '推广计划', name: row.name, action: () => void run(() => deletePromotion(credential, row.id), '推广计划已删除', promotionsState.reload) })}>删除</button>
                 </div>
               </div>
             ))}
@@ -261,6 +336,20 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
           </section>
         </>
       )}
+
+      {/* 删除确认：共享弹窗替代原生 confirm，确认后才执行登记的删除动作 */}
+      <AdminConfirmDialog
+        open={confirmDelete !== null}
+        title="删除内容"
+        message={confirmDelete ? `确认删除${confirmDelete.kind}「${confirmDelete.name}」？删除后不可恢复。` : ''}
+        confirmText="删除"
+        danger
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          confirmDelete?.action();
+          setConfirmDelete(null);
+        }}
+      />
     </div>
   ); // 执行当前业务步骤
 } // ContentOps 结束

@@ -147,16 +147,29 @@ function Block({ block }: { block: PageBlock }) {
 function ProductGrid() {
   const [products, setProducts] = useState<ShopProduct[]>([]); // 商品全集：接口返回多少就保留多少
   const [loaded, setLoaded] = useState(false); // 是否完成首读：区分骨架与空态
+  const [failed, setFailed] = useState(false); // 子块请求失败：与「真的为空」分开
+  const [tick, setTick] = useState(0); // 局部重试计数：递增后重跑首读
   useEffect(() => {
     let cancelled = false; // 卸载标记：组件销毁后不再回写
+    setFailed(false); // 重试时清掉上一轮失败标记
     // 不在前端截断：商品数量由后台维护，首页区块按实际数量完整展示
     void api.shop.products()
       .then((data) => { if (!cancelled) setProducts(data.products); }) // 回写全集
-      .catch(() => { /* 网络失败保留空态 */ })
+      .catch(() => { if (!cancelled) setFailed(true); }) // 失败记独立错误态，不与空态混淆
       .finally(() => { if (!cancelled) setLoaded(true); }); // 结束首读
     return () => { cancelled = true; }; // 清理：标记组件已卸载
-  }, []);
+  }, [tick]);
   if (!loaded) return <section className="page-block"><ListSkeleton count={3} variant="card" /></section>; // 首读未完成：卡片骨架占位
+  if (failed) { // 子块失败态：显式错误条 + 局部重试，不再静默回落空数组
+    return (
+      <section className="page-block">
+        <div className="asset-error error-row" role="status">
+          <span>商品列表加载失败。</span>
+          <button type="button" className="asset-btn ghost small" onClick={() => setTick((n) => n + 1)}>重试</button>
+        </div>
+      </section>
+    );
+  }
   if (products.length === 0) return <section className="page-block"><EmptyState kind="cart" title="商城暂无在售商品。" /></section>; // 首读完成且为空：给出明确空态
   return ( // 有商品时完整渲染
     <section className="page-block">{/* 商品区块容器 */}
@@ -183,16 +196,21 @@ function ProductGrid() {
   ); // 商品区块结束
 } // ProductGrid 结束
 
-/** 公告数据：社区公告板块最新三帖，失败时静默。 */
-function useAnnouncements(enabled: boolean): CommunityThread[] {
-  const [items, setItems] = useState<CommunityThread[]>([]); // 赋值：更新变量 const 的取值
+/** 公告数据：社区公告板块最新三帖；失败记独立错误态并支持局部重试。 */
+function useAnnouncements(enabled: boolean): { items: CommunityThread[]; failed: boolean; reload: () => void } {
+  const [items, setItems] = useState<CommunityThread[]>([]); // 公告条目
+  const [failed, setFailed] = useState(false); // 子块请求失败标记
+  const [tick, setTick] = useState(0); // 局部重试计数
   useEffect(() => {
     if (!enabled) return undefined; // 条件分支：按判断结果选择后续处理路径
     let cancelled = false; // 可变变量 cancelled：运行过程中会被重新赋值
-    void api.community.threads({ board: 'announce', limit: 3 }).then((data) => { if (!cancelled) setItems(data.items); }).catch(() => { /* 公告加载失败不影响页面 */ });
+    setFailed(false); // 重试时清掉上一轮失败标记
+    void api.community.threads({ board: 'announce', limit: 3 })
+      .then((data) => { if (!cancelled) setItems(data.items); })
+      .catch(() => { if (!cancelled) setFailed(true); }); // 失败不静默：保留错误态供子块渲染
     return () => { cancelled = true; }; // 返回当前函数的处理结果
-  }, [enabled]);
-  return items; // 返回当前函数的处理结果
+  }, [enabled, tick]);
+  return { items, failed, reload: () => setTick((n) => n + 1) }; // 条目 + 失败标记 + 重试入口
 } // 代码块结束
 
 /** 页面区块入口。 */
@@ -200,6 +218,7 @@ export function PageBlocks({ page, locale = 'zh-CN', hideHero = false }: Props) 
   const [blocks, setBlocks] = useState<PageBlock[]>([]); // 赋值：更新变量 const 的取值
   const [failed, setFailed] = useState(false); // 赋值：更新变量 const 的取值
   const [loaded, setLoaded] = useState(false); // 是否已完成首次读取，避免默认区块闪烁
+  const [reloadTick, setReloadTick] = useState(0); // 配置局部重试计数：递增后重跑首读
   const announcements = useAnnouncements(page === 'home' || page === 'forum'); // 常量 announcements：保存固定配置或一次性派生值
   useEffect(() => {
     let cancelled = false; // 可变变量 cancelled：运行过程中会被重新赋值
@@ -211,9 +230,19 @@ export function PageBlocks({ page, locale = 'zh-CN', hideHero = false }: Props) 
       .catch(() => { if (!cancelled) setFailed(true); }) // 记录失败，用于区分页面兜底策略
       .finally(() => { if (!cancelled) setLoaded(true); }); // 无论成功失败都结束首读
     return () => { cancelled = true; }; // 返回当前函数的处理结果
-  }, [page]);
+  }, [page, reloadTick]);
   if (!loaded) return <section className="page-block"><ListSkeleton count={3} variant="card" /></section>; // 首读未完成先给卡片骨架，避免默认区块闪一下又被替换
-  if (failed && blocks.length === 0 && page !== 'home') return null; // 论坛等页面接口不可用时整页照常渲染
+  // 论坛等页面配置接口失败：显式错误条 + 局部重试，不再静默整页空渲染
+  if (failed && blocks.length === 0 && page !== 'home') {
+    return (
+      <section className="page-block">
+        <div className="asset-error error-row" role="status">
+          <span>页面区块配置加载失败。</span>
+          <button type="button" className="asset-btn ghost small" onClick={() => setReloadTick((n) => n + 1)}>重试</button>
+        </div>
+      </section>
+    );
+  }
   // 首页读不到配置或后台清空时用内置默认区块兜底；其余页面保持空渲染
   const sourceBlocks = blocks.length > 0 ? blocks : page === 'home' ? DEFAULT_HOME_BLOCKS : [];
   // 前台按 sort_order 升序渲染（后端已排序，前端再兜底一次，防止乱序配置打乱版面）
@@ -223,12 +252,27 @@ export function PageBlocks({ page, locale = 'zh-CN', hideHero = false }: Props) 
   const hasAnnouncementBlock = sourceBlocks.some((block) => block.kind === 'announcements'); // 常量 hasAnnouncementBlock：保存固定配置或一次性派生值
   return ( // 返回当前函数的处理结果
     <div className={`page-blocks${page === 'home' ? ' page-blocks-home' : ''}`} data-page={page} data-locale={locale}>{/* 仅首页启用新装修样式，论坛页保持原视觉 */}
+      {failed && page === 'home' && ( // 首页配置失败：兜底区块照常渲染，顶部给一条局部重试提示
+        <section className="page-block">
+          <div className="asset-error error-row" role="status">
+            <span>站点区块配置加载失败，当前展示默认内容。</span>
+            <button type="button" className="asset-btn ghost small" onClick={() => setReloadTick((n) => n + 1)}>重试</button>
+          </div>
+        </section>
+      )}
       {visibleBlocks.map((block) => <Block block={block} key={block.id} />)}
-      {hasAnnouncementBlock && announcements.length > 0 ? (
+      {hasAnnouncementBlock && announcements.failed && announcements.items.length === 0 ? ( // 公告子块失败态：显式错误 + 局部重试，不再静默空列表
+        <section className="page-block">
+          <div className="asset-error error-row" role="status">
+            <span>公告列表加载失败。</span>
+            <button type="button" className="asset-btn ghost small" onClick={() => announcements.reload()}>重试</button>
+          </div>
+        </section>
+      ) : hasAnnouncementBlock && announcements.items.length > 0 ? (
         <section className="page-block">{/* 执行当前业务步骤 */}
           <div className="panel-head"><h3>社区公告</h3></div>
           <ul className="plain-list">{/* 执行当前业务步骤 */}
-            {announcements.map((thread) => (
+            {announcements.items.map((thread) => (
               <li className="deploy-row" key={thread.id}>{/* 执行当前业务步骤 */}
                 <a className="link" href={`${baseOf()}community?thread=${encodeURIComponent(thread.id)}`}>{thread.title}</a>
               </li>

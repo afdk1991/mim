@@ -20,6 +20,8 @@ import { EmptyState } from '../empty-state';
 import { ListSkeleton } from '../components/list-skeleton';
 // 引入注销倒计时格式化、逾期判定与导出文件名纯函数
 import { exportFileName, formatDateTime, formatRemaining, isOverdue } from '../lib/deletion';
+// 引入实名表单就地校验纯函数：姓名 / 证件号规则与后端 realname 口径对齐
+import { validateRealnameIdNumber, validateRealnameName } from '../lib/realname-validators';
 // 引入我的资产页签（付费资产域，2026-11-16）
 import { MyAssets } from './MyAssets';
 
@@ -87,6 +89,17 @@ function day(iso: string | null | undefined): string { // 日期截取
   return iso ? iso.slice(0, 10) : ''; // 非法 / 空值回空串
 } // 函数结束
 
+/** 资料表单字段就地校验：口径对齐后端 PATCH /me zod（昵称 ≤60、时区 ≤64），只做前端展示拦截 */
+function validateProfileFields(name: string, tz: string, locale: Locale): { displayName?: string; timezone?: string } {
+  const errs: { displayName?: string; timezone?: string } = {}; // 字段错误收集器
+  const trimmedName = name.trim(); // 昵称去首尾空白后判定
+  if (!trimmedName) errs.displayName = locale === 'en-US' ? 'Please enter a display name.' : '请输入昵称';
+  else if (trimmedName.length > 60) errs.displayName = locale === 'en-US' ? 'Display name must be at most 60 characters.' : '昵称最长 60 字符';
+  const trimmedTz = tz.trim(); // 时区去首尾空白后判定，允许留空
+  if (trimmedTz.length > 64) errs.timezone = locale === 'en-US' ? 'Timezone must be at most 64 characters.' : '时区最长 64 字符';
+  return errs;
+} // validateProfileFields 结束
+
 /** 从地址栏 ?tab= 读取初始分区；非法值回落资料分区 */
 function initialTab(): Tab {
   if (typeof window === 'undefined') return 'profile'; // 非浏览器环境兜底
@@ -114,6 +127,9 @@ export function Profile({ locale, onUserUpdated }: Props) {
   const [busy, setBusy] = useState(false); // 提交中间态
   const [error, setError] = useState<string | null>(null); // 错误提示
   const [message, setMessage] = useState<string | null>(null); // 成功提示
+  // 字段级就地错误：昵称 / 时区 / 实名姓名 / 证件号，就近挂在对应输入框下方；空串表示通过
+  const [fieldErrors, setFieldErrors] = useState<{ displayName?: string; timezone?: string; realName?: string; realIdNumber?: string }>({});
+  const [exportError, setExportError] = useState<string | null>(null); // 数据包导出独立错误位，不与全局错误混用
   const bindings = useAsync(() => api.oauthBindings(), []); // 已绑定的第三方身份
   const [providers, setProviders] = useState<OAuthProviderInfo[]>([]); // 可绑定的第三方清单
   const [linking, setLinking] = useState<string | null>(null); // 正在跳转的提供方
@@ -230,6 +246,11 @@ export function Profile({ locale, onUserUpdated }: Props) {
   /** 提交实名：明文姓名与证件号只发往后端，页面不落本地存储 */
   async function submitRealname(event: FormEvent) {
     event.preventDefault(); // 阻止整页刷新
+    // 提交前前端格式校验：命中错误就近挂在对应字段下方，不发请求
+    const realNameErr = validateRealnameName(realName, locale);
+    const realIdErr = validateRealnameIdNumber(realIdType, realIdNumber, locale);
+    setFieldErrors((prev) => ({ ...prev, realName: realNameErr, realIdNumber: realIdErr }));
+    if (realNameErr || realIdErr) return; // 有字段错误：中断提交
     setError(null); // 清空旧错误
     setMessage(null); // 清空旧提示
     setRealBusy(true); // 禁用提交按钮
@@ -249,6 +270,10 @@ export function Profile({ locale, onUserUpdated }: Props) {
   /** 保存资料三项 */
   async function save(event: FormEvent) {
     event.preventDefault(); // 阻止整页刷新
+    // 提交前前端格式校验：昵称 / 时区命中错误就近展示，不发请求
+    const profileErrs = validateProfileFields(displayName, timezone, locale);
+    setFieldErrors((prev) => ({ ...prev, displayName: profileErrs.displayName, timezone: profileErrs.timezone }));
+    if (profileErrs.displayName || profileErrs.timezone) return; // 有字段错误：中断提交
     setBusy(true); // 禁用按钮
     setError(null); // 清空旧错误
     setMessage(null); // 清空旧提示
@@ -279,7 +304,7 @@ export function Profile({ locale, onUserUpdated }: Props) {
 
   /** 导出本人数据包：Blob 落本地下载，文件名按 Mim ID 与导出日期生成，不整页跳转 */
   async function exportData() {
-    setError(null); // 清空旧错误
+    setExportError(null); // 清空旧的导出错误位
     setMessage(null); // 清空旧提示
     setExporting(true); // 进入导出中间态，防止重复点击
     try { // 异常捕获起点：包裹可能抛出错误的操作
@@ -295,7 +320,8 @@ export function Profile({ locale, onUserUpdated }: Props) {
       URL.revokeObjectURL(url); // 释放临时对象地址，避免内存泄漏
       setMessage(isZh ? '数据包已开始下载' : 'Data export started'); // 成功提示
     } catch (err) {
-      setError(errorText(locale, err)); // 失败提示（无权限 / 网络异常等）
+      // 导出失败走独立错误位，避免与资料保存 / 实名提交的全局错误互相覆盖
+      setExportError(errorText(locale, err)); // 失败提示（无权限 / 网络异常 / Blob 生成失败等）
     } finally {
       setExporting(false); // 恢复按钮可点
     } // try 结束
@@ -351,10 +377,21 @@ export function Profile({ locale, onUserUpdated }: Props) {
 
       {/* 分区一：资料编辑 */}
       {tab === 'profile' ? (
-        me.loading ? <div className="hint">{isZh ? '加载中…' : 'Loading…'}</div> : (
+        me.loading ? <ListSkeleton count={1} variant="row" /> : (
           <form className="profile-form" onSubmit={save}>{/* 执行当前业务步骤 */}
             <label>{isZh ? '昵称' : 'Display name'}{/* 执行当前业务步骤 */}
-              <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={64} required />
+              <input
+                value={displayName}
+                onChange={(event) => {
+                  setDisplayName(event.target.value);
+                  // 已有字段错误时键入即复校，未报错前不抢跑失焦首判（与登录页同一口径）
+                  if (fieldErrors.displayName) setFieldErrors((prev) => ({ ...prev, displayName: validateProfileFields(event.target.value, timezone, locale).displayName }));
+                }}
+                maxLength={60}
+                required
+                aria-invalid={Boolean(fieldErrors.displayName)}
+              />
+              {fieldErrors.displayName && <p className="profile-field-error" role="alert">{fieldErrors.displayName}</p>}
             </label>
             <label>{isZh ? '界面语言' : 'Language'}{/* 执行当前业务步骤 */}
               <select value={localeValue} onChange={(event) => setLocaleValue(event.target.value as Locale)}>{/* 执行当前业务步骤 */}
@@ -363,7 +400,16 @@ export function Profile({ locale, onUserUpdated }: Props) {
               </select>
             </label>
             <label>{isZh ? '时区' : 'Timezone'}{/* 执行当前业务步骤 */}
-              <input value={timezone} onChange={(event) => setTimezone(event.target.value)} placeholder="Asia/Shanghai" />
+              <input
+                value={timezone}
+                onChange={(event) => {
+                  setTimezone(event.target.value);
+                  if (fieldErrors.timezone) setFieldErrors((prev) => ({ ...prev, timezone: validateProfileFields(displayName, event.target.value, locale).timezone }));
+                }}
+                placeholder="Asia/Shanghai"
+                aria-invalid={Boolean(fieldErrors.timezone)}
+              />
+              {fieldErrors.timezone && <p className="profile-field-error" role="alert">{fieldErrors.timezone}</p>}
             </label>
             <p className="hint member-line">{isZh ? 'Mim ID：' : 'Mim ID: '}<strong className="member-no">{user?.member_no ?? '-'}</strong></p>
             <button type="submit" className="btn primary" disabled={busy}>{busy ? (isZh ? '保存中…' : 'Saving…') : isZh ? '保存资料' : 'Save'}</button>
@@ -674,6 +720,7 @@ export function Profile({ locale, onUserUpdated }: Props) {
                 </button>
                 <button type="button" className="btn ghost" onClick={() => setBannerDismissed(true)}>{isZh ? '知道了' : 'Dismiss'}</button>
               </div>
+              {exportError ? <p className="chat-error" role="alert">{exportError}</p> : null}
             </div>
           ) : null}
 
@@ -722,12 +769,13 @@ export function Profile({ locale, onUserUpdated }: Props) {
               )}
             </div>
           ) : null}
+          {exportError ? <p className="chat-error" role="alert">{exportError}</p> : null}
 
           {/* 实名认证：本人提交，服务端仅保存摘要与后四位；待审/已通过不再展示表单 */}
           <div className="realname-box">{/* 执行当前业务步骤 */}
             <h2>{isZh ? '实名认证' : 'Identity verification'}</h2>
             {realname.loading ? (
-              <div className="hint">{isZh ? '加载中…' : 'Loading…'}</div>
+              <ListSkeleton count={1} variant="row" />
             ) : realname.data?.record ? (
               <div className="realname-status">{/* 执行当前业务步骤 */}
                 <p className="hint">{/* 执行当前业务步骤 */}
@@ -755,10 +803,33 @@ export function Profile({ locale, onUserUpdated }: Props) {
                   </select>
                 </label>
                 <label>{isZh ? '真实姓名' : 'Legal name'}{/* 执行当前业务步骤 */}
-                  <input value={realName} onChange={(event) => setRealName(event.target.value)} minLength={2} maxLength={30} required autoComplete="name" />
+                  <input
+                    value={realName}
+                    onChange={(event) => {
+                      setRealName(event.target.value);
+                      if (fieldErrors.realName) setFieldErrors((prev) => ({ ...prev, realName: validateRealnameName(event.target.value, locale) }));
+                    }}
+                    minLength={2}
+                    maxLength={30}
+                    required
+                    autoComplete="name"
+                    aria-invalid={Boolean(fieldErrors.realName)}
+                  />
+                  {fieldErrors.realName && <p className="profile-field-error" role="alert">{fieldErrors.realName}</p>}
                 </label>
                 <label>{isZh ? '证件号码' : 'Document number'}{/* 执行当前业务步骤 */}
-                  <input value={realIdNumber} onChange={(event) => setRealIdNumber(event.target.value)} maxLength={32} required autoComplete="off" />
+                  <input
+                    value={realIdNumber}
+                    onChange={(event) => {
+                      setRealIdNumber(event.target.value);
+                      if (fieldErrors.realIdNumber) setFieldErrors((prev) => ({ ...prev, realIdNumber: validateRealnameIdNumber(realIdType, event.target.value, locale) }));
+                    }}
+                    maxLength={32}
+                    required
+                    autoComplete="off"
+                    aria-invalid={Boolean(fieldErrors.realIdNumber)}
+                  />
+                  {fieldErrors.realIdNumber && <p className="profile-field-error" role="alert">{fieldErrors.realIdNumber}</p>}
                 </label>
                 <button type="submit" className="btn primary" disabled={realBusy}>{realBusy ? (isZh ? '提交中…' : 'Submitting…') : isZh ? '提交实名认证' : 'Submit for verification'}</button>
               </form>
@@ -780,7 +851,7 @@ export function Profile({ locale, onUserUpdated }: Props) {
                 : 'Link providers for one-tap sign-in. At least one sign-in method must remain.'}
             </p>
             {bindings.loading ? (
-              <div className="hint">{isZh ? '加载中…' : 'Loading…'}</div>
+              <ListSkeleton count={3} variant="row" />
             ) : (
               <ul className="oauth-list">{/* 执行当前业务步骤 */}
                 {(bindings.data?.accounts ?? []).length === 0 ? (

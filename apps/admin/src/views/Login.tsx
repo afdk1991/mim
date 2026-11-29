@@ -50,6 +50,8 @@ export function Login({ onDone, notice }: LoginProps) {
   const [error, setError] = useState('');
   // 提交中标记，用于禁用按钮防重复点击
   const [busy, setBusy] = useState(false);
+  // 多账号切换占位提示：仅展示预留入口，当前版本不实现真实账号切换
+  const [accountSwitchTip, setAccountSwitchTip] = useState(false);
 
   // 重新取一张验证码：登录失败后必须换题，避免复用已被消费的票据
   async function refreshCaptcha() {
@@ -237,6 +239,18 @@ export function Login({ onDone, notice }: LoginProps) {
           </div> // 账号密码表单结束（回到 mode 三元表达式的 JS 上下文）
         )} {/* 模式条件渲染结束 */}
         {errorBar} {/* 登录失败错误提示，无则渲染空 */}
+
+        {/* 多账号切换：占位入口，仅展开说明文案，不发起任何切换请求 */}
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => setAccountSwitchTip((visible) => !visible)}
+        >
+          切换账号
+        </button>
+        {accountSwitchTip ? (
+          <p className="hint">多账号切换为预留入口，当前版本请退出后重新登录其他账号。</p>
+        ) : null}
       </form> {/* 登录卡片表单结束 */}
     </div> // 居中容器结束，根元素闭合
   ); // return 语句结束

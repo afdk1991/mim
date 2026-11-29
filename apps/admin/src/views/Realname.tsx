@@ -8,13 +8,15 @@ import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; /
 interface Props { // 入参
   credential: Credential; // 凭证
   permissions: string[]; // 权限
+  // 视图跳转：跳到审计流水并带本申请的直达筛选条件
+  onNavigate?: (view: 'auditLogs', preset: { target_type?: string; target_id?: string; actor_id?: string }) => void;
 } // Props 结束
 
 /** 证件类型中文名 */
 const ID_TYPE: Record<string, string> = { id_card: '身份证', passport: '护照', other: '其他证件' }; // 类型文案
 
 /** 实名审核视图主体 */
-export function Realname({ credential, permissions }: Props) { // 业务步骤
+export function Realname({ credential, permissions, onNavigate }: Props) { // 业务步骤
   const canRead = permissions.includes('user:read'); // 队列读权限
   const canReview = permissions.includes('rbac:write'); // 审核写权限
   const queueState = useAsync(() => (canRead ? listRealnameQueue(credential) : Promise.resolve<RealnameQueueItem[]>([])), [credential, canRead]); // 待审队列
@@ -73,6 +75,15 @@ export function Realname({ credential, permissions }: Props) { // 业务步骤
             <div className="deploy-columns">{/* 执行当前业务步骤 */}
               <button type="button" className="btn primary small" disabled={busy || !canReview} onClick={() => void review(row.id, 'approve')}>通过</button>
               <button type="button" className="btn ghost small" disabled={busy || !canReview} onClick={() => setRejecting({ id: row.id, reason: '' })}>驳回</button>
+              {onNavigate ? (
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  onClick={() => onNavigate('auditLogs', { target_type: 'realname_record', target_id: row.id })}
+                >
+                  审计留痕
+                </button>
+              ) : null}
             </div>
             {rejecting?.id === row.id && (
               <div className="form inline" style={{ marginTop: 10 }}>{/* 执行当前业务步骤 */}

@@ -71,7 +71,7 @@
   --surface-2: hsl(var(--theme-h) 16% 17%); /* 二级表面 */
   --surface-3: hsl(var(--theme-h) 16% 20%); /* 三级表面 */
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.32), 0 18px 40px -24px rgba(0, 0, 0, 0.6); /* 设计令牌 */
-  --shadow-hover: 0 8px 20px rgba(0, 0, 0, 0.36), 0 32px 60px -26px rgba(79, 107, 255, 0.4); /* 设计令牌 */
+  --shadow-hover: 0 8px 20px rgba(0, 0, 0, 0.36), 0 32px 60px -26px color-mix(in srgb, var(--primary) 40%, transparent); /* 设计令牌：彩色环境光由主色派生 */
   /* 暗色主色族：走 --theme-primary-dark 派生，不写浅色字面量；hover / active / link 回落到令牌层暗色分支 */
   --primary: var(--theme-primary-dark); /* 暗色主色：取后台主色派生出的提亮值 */
   --primary-soft: var(--theme-primary-soft-dark); /* 暗色主色淡底 */
@@ -135,7 +135,7 @@ h4, h5, h6 { font-size: var(--fs-base); font-weight: 600; } /* 续行 */
   align-items: center; /* 对齐 */
   gap: 8px; /* 间距 */
   padding: 5px 12px; /* 内边距 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
   border: 1px solid var(--border); /* 描边 */
   background: var(--surface-2); /* 背景 */
   color: var(--text-muted); /* 文字颜色 */
@@ -159,7 +159,7 @@ select:focus-visible { /* 规则开始 */
 
 /* 选中文字：主色淡底，暗色下同样可辨 */
 ::selection { /* 规则开始 */
-  background: rgba(79, 107, 255, 0.22); /* 背景 */
+  background: color-mix(in srgb, var(--primary) 22%, transparent); /* 背景：选中底由主色 22% 派生，跟随主题主色 */
   color: var(--text); /* 文字颜色 */
 } /* 块结束 */
 
@@ -219,7 +219,7 @@ select:focus-visible { /* 规则开始 */
 .nav-item { /* 规则开始 */
   position: relative; /* 定位方式 */
   padding: 8px 14px; /* 内边距 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
   font-size: var(--fs-sm); /* 字体 */
   font-weight: 600; /* 字体 */
   color: var(--text-secondary); /* 文字颜色 */
@@ -234,7 +234,7 @@ select:focus-visible { /* 规则开始 */
 .nav-item.active { /* 规则开始 */
   background: var(--primary-soft); /* 背景 */
   color: var(--link); /* 文字颜色 */
-  box-shadow: inset 0 0 0 1px rgba(79, 107, 255, 0.16); /* 阴影 */
+  box-shadow: inset 0 0 0 1px var(--primary-ring); /* 阴影：选中项内嵌主色焦点环 */
 } /* 块结束 */
 
 /* 选中项下方短渐变条，强化当前位置 */
@@ -246,15 +246,15 @@ select:focus-visible { /* 规则开始 */
   width: 18px; /* 尺寸 */
   height: 2px; /* 尺寸 */
   transform: translateX(-50%); /* 变换 */
-  border-radius: 2px; /* 圆角 */
+  border-radius: var(--radius-xs); /* 圆角 */
   background: var(--pd-grad); /* 背景 */
 } /* 块结束 */
 
 /* 顶栏右侧动作区：图标按钮做成圆形浅底 */
 .icon-btn { /* 规则开始 */
   width: 36px; /* 尺寸 */
-  height: 36px; /* 尺寸 */
-  border-radius: 50%; /* 圆角 */
+  height: var(--control-h); /* 尺寸：图标按钮高度归入控件高令牌 */
+  border-radius: var(--radius-full); /* 圆角 */
   border: 1px solid var(--border); /* 描边 */
   background: var(--surface-2); /* 背景 */
   color: var(--text-secondary); /* 文字颜色 */
@@ -273,7 +273,7 @@ select:focus-visible { /* 规则开始 */
 /* 用户胶囊：白底描边，悬停轻抬 */
 .user-chip { /* 规则开始 */
   padding: 4px 12px 4px 4px; /* 内边距 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
   border: 1px solid var(--border); /* 描边 */
   background: var(--surface-2); /* 背景 */
   transition: var(--transition); /* 过渡 */
@@ -342,7 +342,7 @@ select:focus-visible { /* 规则开始 */
   width: 4px; /* 尺寸 */
   height: 16px; /* 尺寸 */
   transform: translateY(-50%); /* 变换 */
-  border-radius: 3px; /* 圆角 */
+  border-radius: var(--radius-xs); /* 圆角 */
   background: var(--pd-grad); /* 背景 */
 } /* 块结束 */
 
@@ -350,7 +350,7 @@ select:focus-visible { /* 规则开始 */
 .btn { /* 规则开始 */
   height: var(--control-h); /* 尺寸 */
   padding: 0 16px; /* 内边距 */
-  border-radius: 999px; /* 胶囊按钮：与导航胶囊同一套语言 */
+  border-radius: var(--radius-pill); /* 胶囊按钮：与导航胶囊同一套语言 */
   font-weight: 600; /* 字体 */
   letter-spacing: 0.01em; /* 字距 */
   transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur) var(--ease), /* 续行 */
@@ -371,12 +371,12 @@ select:focus-visible { /* 规则开始 */
 .btn.is-primary { /* 规则开始 */
   background: var(--pd-grad); /* 背景 */
   color: var(--on-media); /* 文字颜色：品牌渐变深底上的浅色文字，明暗两态同源 */
-  box-shadow: 0 10px 24px -14px rgba(47, 124, 246, 0.7); /* 阴影 */
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--primary) 70%, transparent); /* 阴影：主色环境投影由主色派生 */
 } /* 块结束 */
 
 .btn.primary:hover:not(:disabled), /* 续行 */
 .btn.is-primary:hover:not(:disabled) { /* 规则开始 */
-  box-shadow: 0 16px 32px -14px rgba(47, 124, 246, 0.8); /* 阴影 */
+  box-shadow: 0 16px 32px -14px color-mix(in srgb, var(--primary) 80%, transparent); /* 阴影：悬停主色环境投影由主色派生 */
   filter: saturate(1.06); /* 滤镜 */
 } /* 块结束 */
 
@@ -402,17 +402,17 @@ select:focus-visible { /* 规则开始 */
 } /* 块结束 */
 
 .btn.small { /* 规则开始 */
-  height: 32px; /* 尺寸 */
+  height: var(--control-h); /* 尺寸：小号按钮高度归入控件高令牌 */
   padding: 0 12px; /* 内边距 */
   font-size: var(--fs-sm); /* 字体 */
 } /* 块结束 */
 
-/* 标签胶囊：统一 999px、细描边、极淡底 */
+/* 标签胶囊：统一胶囊圆角、细描边、极淡底 */
 .badge, /* 续行 */
 .tag-sm, /* 续行 */
 .chip, /* 续行 */
 .pd-chip { /* 规则开始 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
   padding: 3px 10px; /* 内边距 */
   font-size: var(--fs-xs); /* 字体 */
   font-weight: 600; /* 字体 */
@@ -424,7 +424,7 @@ select:focus-visible { /* 规则开始 */
 /* 分段 / 页签：底槽 + 选中白块，形成分段控件观感 */
 .tab { /* 规则开始 */
   padding: 8px 16px; /* 内边距 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
   font-weight: 600; /* 字体 */
   color: var(--text-muted); /* 文字颜色 */
   transition: var(--transition); /* 过渡 */
@@ -565,7 +565,7 @@ label { /* 规则开始 */
 /* 骨架屏：低饱和小条，避免刺眼闪烁 */
 .skeleton, /* 续行 */
 .skeleton-line { /* 规则开始 */
-  border-radius: 8px; /* 圆角 */
+  border-radius: var(--radius-sm); /* 圆角 */
   background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%); /* 背景 */
   background-size: 400% 100%; /* 背景 */
   animation: pd-shimmer 1.4s ease-in-out infinite; /* 动画 */
@@ -576,7 +576,7 @@ label { /* 规则开始 */
 .user-avatar, /* 续行 */
 .widget-avatar, /* 续行 */
 .chat-avatar { /* 规则开始 */
-  border-radius: 50%; /* 圆角 */
+  border-radius: var(--radius-full); /* 圆角 */
   border: 1px solid var(--border); /* 描边 */
 } /* 块结束 */
 
@@ -594,7 +594,7 @@ label { /* 规则开始 */
     radial-gradient(720px 320px at 85% -10%, rgba(13, 148, 136, 0.55), transparent 62%), /* 续行 */
     radial-gradient(620px 300px at 6% 110%, rgba(79, 70, 229, 0.5), transparent 60%), /* 续行 */
     linear-gradient(135deg, #101538 0%, #14245c 52%, #0b3f4d 100%); /* 声明 */
-  box-shadow: 0 30px 70px -34px rgba(16, 21, 56, 0.7); /* 阴影 */
+  box-shadow: var(--shadow-lg); /* 阴影：首屏 hero 浮起，归浮层阴影包令牌 */
   isolation: isolate; /* 层叠隔离 */
 } /* 块结束 */
 
@@ -606,7 +606,7 @@ label { /* 规则开始 */
   top: -90px; /* 定位偏移 */
   width: 320px; /* 尺寸 */
   height: 320px; /* 尺寸 */
-  border-radius: 50%; /* 圆角 */
+  border-radius: var(--radius-full); /* 圆角 */
   border: 1px solid rgba(255, 255, 255, 0.18); /* 描边 */
   background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.12), transparent 60%); /* 背景 */
   pointer-events: none; /* 指针事件 */
@@ -617,7 +617,7 @@ label { /* 规则开始 */
   max-width: 640px; /* 中文不定词断行，用定宽 + balance 控制两行收口 */
   text-wrap: balance; /* 浏览器支持时自动均衡每行字数 */
   font-size: clamp(29px, 3.6vw, 44px); /* 字体 */
-  line-height: 1.12; /* 行高 */
+  line-height: var(--lh-tight); /* 行高 */
   letter-spacing: -0.03em; /* 字距 */
   background-image: linear-gradient(100deg, #ffffff 0%, #dfe8ff 46%, #b8f3ec 100%); /* 背景 */
   -webkit-background-clip: text; /* 声明 */
@@ -630,7 +630,7 @@ label { /* 规则开始 */
   max-width: 620px; /* 副标题定宽，中文两行收口更自然 */
   color: rgba(226, 235, 255, 0.78); /* 文字颜色 */
   font-size: var(--fs-md); /* 字体 */
-  line-height: 1.7; /* 行高 */
+  line-height: var(--lh-loose); /* 行高 */
 } /* 块结束 */
 
 /* hero 内 eyebrow 反色：深底上用半透明白 */
@@ -651,7 +651,7 @@ label { /* 规则开始 */
 .home-hero .btn.primary { /* 规则开始 */
   background: #f3f7ff; /* 背景 */
   color: #14245c; /* 文字颜色 */
-  box-shadow: 0 16px 32px -18px rgba(0, 0, 0, 0.8); /* 阴影 */
+  box-shadow: var(--shadow-soft); /* 阴影：hero 主按钮深底投影，归弥散阴影包令牌 */
 } /* 块结束 */
 
 .home-hero .btn.ghost { /* 规则开始 */
@@ -708,7 +708,7 @@ label { /* 规则开始 */
 
 .home-entry:hover { /* 规则开始 */
   transform: translateY(-4px); /* 变换 */
-  border-color: rgba(79, 107, 255, 0.34); /* 描边 */
+  border-color: var(--primary-ring); /* 描边：悬停主色焦点环 */
   box-shadow: var(--shadow-hover); /* 阴影 */
 } /* 块结束 */
 
@@ -719,10 +719,10 @@ label { /* 规则开始 */
   justify-content: center; /* 主轴对齐 */
   width: 42px; /* 尺寸 */
   height: 42px; /* 尺寸 */
-  border-radius: 12px; /* 圆角 */
+  border-radius: var(--radius-lg); /* 圆角 */
   background: var(--pd-grad); /* 背景 */
   color: var(--on-media); /* 文字颜色：渐变深底上的浅色图标，明暗两态同源 */
-  box-shadow: 0 10px 20px -12px rgba(47, 124, 246, 0.75); /* 阴影 */
+  box-shadow: 0 10px 20px -12px color-mix(in srgb, var(--primary) 75%, transparent); /* 阴影：入口图标主色环境投影由主色派生 */
 } /* 块结束 */
 
 .home-entry-title { /* 规则开始 */
@@ -734,7 +734,7 @@ label { /* 规则开始 */
 .home-entry-desc { /* 规则开始 */
   font-size: var(--fs-sm); /* 字体 */
   color: var(--text-muted); /* 文字颜色 */
-  line-height: 1.6; /* 行高 */
+  line-height: var(--lh-base); /* 行高 */
 } /* 块结束 */
 
 /* 入口卡右上箭头：默认淡，悬停右移 */
@@ -775,7 +775,7 @@ label { /* 规则开始 */
   width: 4px; /* 尺寸 */
   height: 18px; /* 尺寸 */
   transform: translateY(-50%); /* 变换 */
-  border-radius: 4px; /* 圆角 */
+  border-radius: var(--radius-xs); /* 圆角 */
   background: var(--pd-grad); /* 背景 */
 } /* 块结束 */
 
@@ -798,14 +798,14 @@ label { /* 规则开始 */
 
 .home-card:hover { /* 规则开始 */
   transform: translateY(-4px); /* 变换 */
-  border-color: rgba(79, 107, 255, 0.3); /* 描边 */
+  border-color: var(--primary-ring); /* 描边：悬停主色焦点环 */
   box-shadow: var(--shadow-hover); /* 阴影 */
 } /* 块结束 */
 
 .home-card h3 { /* 规则开始 */
   margin: 2px 0 0; /* 外边距 */
   font-size: var(--fs-md); /* 字体 */
-  line-height: 1.45; /* 行高 */
+  line-height: var(--lh-base); /* 行高 */
   display: -webkit-box; /* 布局方式 */
   -webkit-line-clamp: 2; /* 声明 */
   -webkit-box-orient: vertical; /* 声明 */
@@ -835,7 +835,7 @@ label { /* 规则开始 */
 .community-hero { /* 规则开始 */
   border-radius: 24px; /* 圆角 */
   padding: clamp(26px, 3.6vw, 40px); /* 内边距 */
-  box-shadow: 0 26px 60px -30px rgba(20, 33, 84, 0.65); /* 阴影 */
+  box-shadow: var(--shadow-lg); /* 阴影：社区 hero 浮起，归浮层阴影包令牌 */
 } /* 块结束 */
 
 .community-section-head, /* 续行 */
@@ -883,7 +883,7 @@ label { /* 规则开始 */
 
 /* 状态徽标：沿用既有色彩语义，形状统一 */
 .deploy-badge { /* 规则开始 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
   padding: 2px 10px; /* 内边距 */
   font-size: var(--fs-xs); /* 字体 */
   font-weight: 600; /* 字体 */
@@ -943,8 +943,8 @@ table tbody tr:hover { /* 规则开始 */
 
 .pager button { /* 规则开始 */
   min-width: 34px; /* 尺寸 */
-  height: 34px; /* 尺寸 */
-  border-radius: 999px; /* 圆角 */
+  height: var(--control-h); /* 尺寸：分页按钮高度归入控件高令牌 */
+  border-radius: var(--radius-pill); /* 圆角 */
   border: 1px solid var(--border); /* 描边 */
   background: var(--surface); /* 背景 */
   font-size: var(--fs-sm); /* 字体 */
@@ -1131,7 +1131,7 @@ em, i { /* 规则开始 */
 code, kbd, pre, samp { /* 规则开始 */
   background: var(--surface-2); /* 背景 */
   border: 1px solid var(--border); /* 描边 */
-  border-radius: 8px; /* 圆角 */
+  border-radius: var(--radius-sm); /* 圆角 */
   padding: 2px 6px; /* 内边距 */
   color: var(--text-secondary); /* 文字颜色 */
   font-family: var(--font-mono); /* 字体 */
@@ -1154,7 +1154,7 @@ a:hover { /* 规则开始 */
   color: var(--text-secondary); /* 文字颜色 */
   background: var(--surface-2); /* 背景 */
   border-color: var(--border); /* 描边 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
   font-weight: 600; /* 字体 */
   font-size: var(--fs-xs); /* 字体 */
 } /* 块结束 */
@@ -1218,7 +1218,7 @@ a:hover { /* 规则开始 */
   background: var(--pd-grad); /* 背景 */
   color: var(--on-primary); /* 文字颜色：彩色渐变底上的浅字走令牌，不用纯白 */
   border-color: transparent; /* 描边 */
-  box-shadow: 0 10px 22px -16px rgba(47, 124, 246, 0.8); /* 阴影 */
+  box-shadow: 0 10px 22px -16px color-mix(in srgb, var(--primary) 80%, transparent); /* 阴影：选中态主色环境投影由主色派生 */
 } /* 块结束 */
 
 /* 付费墙：紫框换中性虚线框，付费属性由价格与锁标表达 */
@@ -1232,7 +1232,7 @@ a:hover { /* 规则开始 */
 .community-kicker { /* 规则开始 */
   background: var(--primary-soft); /* 背景 */
   color: var(--link); /* 文字颜色 */
-  border: 1px solid rgba(79, 107, 255, 0.2); /* 描边 */
+  border: 1px solid var(--primary-ring); /* 描边：kicker 主色焦点环 */
   font-weight: 700; /* 字体 */
 } /* 块结束 */
 
@@ -1254,7 +1254,7 @@ a:hover { /* 规则开始 */
 .community-board-price { /* 规则开始 */
   color: var(--amber); /* 文字颜色：对齐琥珀 / 警告语义令牌，暗色走提亮档 */
   background: var(--amber-soft); /* 背景：琥珀淡底令牌 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
   padding: 1px 8px; /* 内边距 */
   font-weight: 700; /* 字体 */
   font-size: var(--fs-xs); /* 字体 */
@@ -1303,7 +1303,7 @@ table tbody tr:nth-child(n) { /* 规则开始 */
 
 *::-webkit-scrollbar-thumb { /* 规则开始 */
   background: var(--border-strong); /* 背景 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
 } /* 块结束 */
 
 /* ========== 十二、登录页：把空带变成有节奏的两栏版式 ========== */
@@ -1323,7 +1323,7 @@ table tbody tr:nth-child(n) { /* 规则开始 */
 .auth-intro-kicker { /* 规则开始 */
   width: fit-content; /* 尺寸 */
   padding: 5px 12px; /* 内边距 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
   border: 1px solid var(--border); /* 描边 */
   background: var(--surface-2); /* 背景 */
   color: var(--link); /* 文字颜色 */
@@ -1337,7 +1337,7 @@ table tbody tr:nth-child(n) { /* 规则开始 */
   -webkit-text-fill-color: transparent; /* 声明 */
   font-size: clamp(28px, 3.4vw, 40px); /* 字体 */
   font-weight: 800; /* 字体 */
-  line-height: 1.2; /* 行高 */
+  line-height: var(--lh-tight); /* 行高 */
 } /* 块结束 */
 
 .auth-intro-text { /* 规则开始 */
@@ -1376,15 +1376,15 @@ table tbody tr:nth-child(n) { /* 规则开始 */
   grid-auto-columns: 1fr; /* 栅格 */
   width: 100%; /* 尺寸 */
   padding: 4px; /* 内边距 */
-  border-radius: 999px; /* 圆角 */
+  border-radius: var(--radius-pill); /* 圆角 */
   border: 1px solid var(--border); /* 描边 */
   background: var(--surface-2); /* 背景 */
   gap: 4px; /* 间距 */
 } /* 块结束 */
 
 .segmented button { /* 规则开始 */
-  height: 36px; /* 尺寸 */
-  border-radius: 999px; /* 圆角 */
+  height: var(--control-h); /* 尺寸：分段按钮高度归入控件高令牌 */
+  border-radius: var(--radius-pill); /* 圆角 */
   font-weight: 600; /* 字体 */
   color: var(--text-muted); /* 文字颜色 */
 } /* 块结束 */

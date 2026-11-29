@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest'; // vitest 编排
-import { validateCode, validateIdentifier, validatePassword } from './auth-validators.js'; // 待测纯函数
+import { validateCode, validateIdentifier, validatePassword, validatePasswordConfirm } from './auth-validators.js'; // 待测纯函数
 
 // 账号标识校验分组：手机号 / 邮箱两条规则
 describe('validateIdentifier：账号标识校验', () => {
@@ -42,11 +42,22 @@ describe('validatePassword：口令校验', () => {
     expect(validatePassword('password', '1', 'zh-CN')).toBeUndefined(); // 单字符登录通过
   });
 
-  // 用例：注册模式口令长度门槛（7 位拒、8 位过、空值报错）
-  it('注册口令至少 8 位，7 位报错、8 位通过', () => {
+  // 用例：注册模式口令长度 + 强度门槛（7 位拒、纯数字拒、字母数字混合通过、空值报错）
+  it('注册口令至少 8 位且含字母与数字，合规混合口令通过', () => {
     expect(validatePassword('register', '1234567', 'zh-CN')).toBe('密码至少 8 位'); // 7 位不通过
-    expect(validatePassword('register', '12345678', 'zh-CN')).toBeUndefined(); // 8 位通过
+    expect(validatePassword('register', '12345678', 'zh-CN')).toBe('密码需同时包含字母和数字'); // 纯数字缺字母
+    expect(validatePassword('register', 'abcdefgh', 'zh-CN')).toBe('密码需同时包含字母和数字'); // 纯字母缺数字
+    expect(validatePassword('register', 'abc12345', 'zh-CN')).toBeUndefined(); // 字母数字混合通过
     expect(validatePassword('register', '', 'en-US')).toBe('Please enter your password.'); // 空口令英文报错
+  });
+});
+
+// 确认口令校验分组：非空 + 与口令一致（纯前端一致性核对）
+describe('validatePasswordConfirm：确认口令校验', () => {
+  it('空确认报错；两次不一致报错；一致通过', () => {
+    expect(validatePasswordConfirm('abc12345', '', 'zh-CN')).toBe('请再次输入密码'); // 空确认
+    expect(validatePasswordConfirm('abc12345', 'abc12346', 'zh-CN')).toBe('两次输入的密码不一致'); // 不一致
+    expect(validatePasswordConfirm('abc12345', 'abc12345', 'en-US')).toBeUndefined(); // 一致通过
   });
 });
 

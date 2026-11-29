@@ -36,6 +36,48 @@ export function formatBytes(size: number | null | undefined): string {
   return `${value.toFixed(1)} ${units[index]}`; // 保留一位小数
 }
 
+/** 文本消息折叠阈值：超过该长度的气泡默认收起为首段，提供「展开 / 收起」切换 */
+export const COLLAPSE_THRESHOLD = 120;
+
+/** 行内链接正则：仅匹配 http / https 开头、到空白为止的片段，与社区正文链接口径一致 */
+const LINK_RE = /https?:\/\/[^\s]+/g;
+
+/** 文本片段：普通文本原样展示；link 片段以安全新标签外链渲染 */
+export interface TextSegment {
+  kind: 'text' | 'link'; // 片段类型
+  value: string; // 原始片段文本
+  url?: string; // link 片段的跳转地址（http/https 才置位）
+}
+
+/** 判断链接是否为安全外链：只放行 http / https，拦截 javascript: / data: 等伪协议 */
+export function isSafeLink(url: string): boolean {
+  return /^https?:\/\//i.test(url); // 协议小写归一后做前缀判定
+}
+
+/**
+ * 把纯文本消息切成「普通文本 / 外链」片段，供气泡逐段渲染。
+ * 非 http/https 命中不生成 link 片段，按普通文本展示，避免伪协议注入。
+ * @param text 消息正文
+ */
+export function splitTextSegments(text: string): TextSegment[] {
+  const segments: TextSegment[] = []; // 输出片段列表
+  let last = 0; // 上一链接后的文本起点
+  for (const match of text.matchAll(LINK_RE)) {
+    const url = match[0]; // 命中片段
+    const index = match.index ?? 0; // 命中位置
+    if (index > last) segments.push({ kind: 'text', value: text.slice(last, index) }); // 链接前的普通文本
+    segments.push(isSafeLink(url) ? { kind: 'link', value: url, url } : { kind: 'text', value: url }); // 安全链接才挂 href
+    last = index + url.length; // 推进到链接末尾
+  }
+  if (last < text.length) segments.push({ kind: 'text', value: text.slice(last) }); // 收尾普通文本
+  return segments;
+}
+
+/** 长文本判定：字符数超过折叠阈值即需要折叠开关 */
+export function isLongText(text: string): boolean {
+  return text.length > COLLAPSE_THRESHOLD;
+}
+
 /** 消息预览文本：列表里显示的摘要 */
 export function messagePreview(msg: ImMessage): string {
   if (msg.content_type === 'text') return msg.content; // 文本直接显示

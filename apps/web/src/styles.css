@@ -1276,6 +1276,12 @@ code { /* 行内代码/令牌展示 */
   font-size: var(--fs-xs);
 } /* 字段级错误文案结束 */
 
+.profile-field-error { /* 个人中心字段级就地错误：与 .is-error 同口径，作用域在 auth-form 之外 */
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: var(--fs-xs);
+} /* 个人中心字段错误文案结束 */
+
 .auth-card .oauth-grid { /* 圆形钮行：居中换行，不再锁两列网格 */
   display: flex; /* 横向排列 */
   flex-wrap: wrap; /* 空间不足换行 */
@@ -3224,6 +3230,59 @@ code { /* 行内代码/令牌展示 */
 .chat-recall:hover { /* 悬停强调 */
   color: var(--link); /* 主色 */
 } /* 悬停结束 */
+
+.chat-text-bubble { /* 文本气泡：正文 + 尾部小操作纵向排列 */
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+} /* 文本气泡容器结束 */
+
+.chat-text-bubble a { /* 气泡内联外链：主色 + 下划线，新标签打开 */
+  color: var(--link);
+  text-decoration: underline;
+} /* 气泡外链结束 */
+
+.chat-bubble-actions { /* 气泡尾部操作行：展开 / 复制 */
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+} /* 操作行结束 */
+
+.chat-bubble-toggle,
+.chat-bubble-copy { /* 气泡尾部小操作按钮，口径与撤回 / 回复按钮一致 */
+  margin: 0;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+} /* 小操作按钮结束 */
+
+.chat-bubble-toggle:hover,
+.chat-bubble-copy:hover { /* 悬停强调 */
+  color: var(--link);
+} /* 悬停结束 */
+
+.chat-msg-failed { /* 消息发送失败标记：小号红字，与时间同行 */
+  margin-left: 6px;
+  color: var(--danger);
+  font-size: var(--fs-xs);
+} /* 失败标记结束 */
+
+.chat-upload-failed { /* 直传失败附件草稿行：文件名 + 就地重试 */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+} /* 失败附件草稿行结束 */
 
 .chat-reply-bar { /* 输入框上方的引用提示条 */
   display: flex; /* 文案 + 取消按钮 */
@@ -5313,6 +5372,7 @@ code { /* 行内代码/令牌展示 */
   overflow: hidden;
   border-radius: var(--card-radius-sm);
   background: var(--sidebar);
+  aspect-ratio: var(--card-cover); /* 缺省封面比例：有真实宽高时由内联样式覆盖 */
 }
 .community-media-item img,
 .community-media-item video {
@@ -5633,9 +5693,16 @@ code { /* 行内代码/令牌展示 */
   cursor: grab;
   user-select: none;
   touch-action: none;
+  /* 触控热区不低于 44px：拼图缺口 42px，最小宽高兜底到可点热区口径，移动端不误触 */
+  min-width: 44px;
+  min-height: 44px;
 }
 .slider-piece:active {
   cursor: grabbing;
+}
+.slider-piece:focus-visible {
+  outline: 2px solid var(--primary); /* 键盘拖动焦点描边，与站内 focus 口径一致 */
+  outline-offset: 2px;
 }
 .thirdparty-captcha .hint {
   margin: 4px 0;
@@ -5937,7 +6004,7 @@ code { /* 行内代码/令牌展示 */
 } /* 结束 */
 .community-gallery-media { /* 媒体区：固定比例避免图片高度参差 */
   position: relative;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: var(--card-cover); /* 缺省封面比例：有真实宽高时由内联样式覆盖 */
   background: var(--surface-3);
 } /* 结束 */
 .community-gallery-media img,

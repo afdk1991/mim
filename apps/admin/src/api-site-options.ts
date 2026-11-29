@@ -72,15 +72,6 @@ export function resetSiteOptions(credential: Credential, keys?: string[]): Promi
   return request<SiteOptionsResult>('/admin/site-options/reset', { method: 'POST', body: keys && keys.length > 0 ? { keys } : {}, credential }); // POST 重置
 } // resetSiteOptions 结束
 
-/** 差异计算：返回 a 相对 baseline 变化的键值，供「只提交改动」使用 */
-export function diffOptions(baseline: OptionValues, current: OptionValues): Record<string, OptionValue> {
-  const patch: Record<string, OptionValue> = {}; // 改动容器
-  for (const key of Object.keys(current)) { // 逐键比较
-    if (baseline[key] !== current[key]) patch[key] = current[key]; // 值变化才纳入补丁
-  }
-  return patch; // 返回补丁
-} // diffOptions 结束
-
 /** 图片上传返回：可直接写入 url 字段的站内地址 */
 export interface SiteImageUpload {
   url: string; // 形如 /api/v1/site/assets/<uuid>.png

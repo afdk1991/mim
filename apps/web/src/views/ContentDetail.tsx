@@ -17,6 +17,7 @@ import type { CommunityThreadMedia } from '../api'; // 帖子媒体（图片 / �
 import { navigatePath, pathOf } from '../router'; // 站内导航与深链接构造
 import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明 + 操作槽位
 import { DetailSkeleton } from '../components/list-skeleton'; // 详情骨架统一组件：替换本页手写骨架行
+import { pushRecentThread } from '../lib/local-prefs.js'; // 本地偏好：最近浏览 LRU 记录
 
 /** 资讯类内容形态：公告 / 更新日志 / 统一内容流。 */
 export type ContentKind = 'announcement' | 'changelog' | 'feed';
@@ -82,7 +83,11 @@ function ThreadMedia({ media, title }: { media: CommunityThreadMedia[]; title: s
   return ( // 媒体网格外层容器
     <div className="community-media"> // 逐条渲染图片 / 视频
       {media.map((item, index) => ( // 单项媒体容器（按 kind 分流样式）
-        <div key={`${item.url}-${index}`} className={`community-media-item is-${item.kind}`}> // 视频分支判定
+        <div
+          key={`${item.url}-${index}`}
+          className={`community-media-item is-${item.kind}`}
+          style={item.width != null && item.height != null && item.width > 0 && item.height > 0 ? { aspectRatio: `${item.width} / ${item.height}` } : undefined} // 有宽高按真实比例，缺省回落 CSS 卡片封面比例
+        > // 视频分支判定
           {item.kind === 'video' ? ( // 视频片段包裹（封面 + 时长元信息）
             <> // 视频元素：封面可选、内联播放、仅预取元数据
               <video src={mediaSrc(item.url)} poster={item.poster_url ? mediaSrc(item.poster_url) : undefined} controls playsInline preload="metadata" /> // 时长或分辨率任一存在才展示元信息行
@@ -115,7 +120,7 @@ function RichLine({ line }: { line: string }) {
     <p> // 按链接片段逐条渲染
       {parts.map((part, index) => ( // 命中 http 链接则渲染为外链
         /^https?:\/\//.test(part)
-          ? <a key={index} href={part} target="_blank" rel="noreferrer">{part}</a> // 外链：新标签打开且不携带 referrer
+          ? <a key={index} href={part} target="_blank" rel="noopener noreferrer">{part}</a> // 外链：新标签打开，noopener 阻断反向窗口访问，noreferrer 不携带来源
           : <span key={index}>{part}</span> // 普通文本片段按 span 展示
       ))} // 片段遍历结束
     </p> // 段落结束
@@ -219,6 +224,7 @@ export function ContentDetail({ locale, kind, id }: Props) {
       if (!alive) return; // 已卸载
       if (!next) { setState('missing'); return; } // 条目缺失
       setItem(next); // 落库归一化条目
+      pushRecentThread({ id: next.id, title: next.title }); // 记入最近浏览（本地 LRU，不接后端）
       setState('ready'); // 切换到就绪态
     }).catch(() => { // 加载失败回调
       if (alive) setState('failed'); // 接口失败：给出重试，而不是误报「条目不存在」
@@ -274,7 +280,7 @@ export function ContentDetail({ locale, kind, id }: Props) {
           <p className="community-card-meta">{item.meta}</p> // 元信息行
           {/* 作者公开卡：昵称 / 等级 / 徽章数 / 发帖数；目录视图下线后仅静态展示，不再跳转作者页 */}
           {item.author && ( // 作者公开卡条件渲染
-            <div className="content-detail-author"> // 作者卡容器
+            <div className="content-detail-author" role="note" aria-disabled="true"> // 作者卡：无作者页路由，纯静态置灰、不可点击
               <span className="content-detail-author-name">{item.author.name}</span> // 作者昵称
               <span className="content-detail-author-meta">Lv.{item.author.level} · {item.author.badgeCount} {tr(locale, '徽章', 'badges')} · {item.author.postCount} {tr(locale, '帖', 'posts')}</span> // 等级 / 徽章数 / 发帖数
             </div> // 作者卡容器结束
@@ -303,9 +309,10 @@ export function ContentDetail({ locale, kind, id }: Props) {
       )} // 就绪条件结束
       {/* 内联样式块：作者卡与标签 chip 的局部样式，避免污染全局表 */}
       <style>{`
-        .content-detail-author { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: var(--sp-2) 0; border: none; background: none; text-align: left; cursor: default; } /* 作者卡内联样式 */
-        .content-detail-author-name { font-weight: 600; } /* 作者昵称样式 */
+        .content-detail-author { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: var(--sp-2) 0; border: none; background: none; text-align: left; cursor: default; } /* 作者卡内联样式：无作者页路由，置灰不可点 */
+        .content-detail-author-name { font-weight: 600; color: var(--text-muted); } /* 作者昵称样式：次要色表达静态不可点 */
         .content-detail-author-meta { color: var(--text-muted); font-size: .8rem; } /* 作者元信息样式：走令牌，不再写死浅色兜底 */
+        .rich-image { background: var(--media-bg); min-height: 120px; } /* 正文图片懒加载占位：加载前保留深色底与最低高度，避免布局塌陷 */
         .content-detail-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: var(--sp-2) 0; } /* 标签容器样式 */
         .content-detail-tag { padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); font-size: .8rem; cursor: default; } /* 单个标签 chip 样式：描边 / 表面走令牌，去除 #ddd/#fff 硬编码兜底 */
         .copy-tip { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); } /* 复制结果内联提示：与操作条同表面，不弹 alert */

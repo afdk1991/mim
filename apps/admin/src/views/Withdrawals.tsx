@@ -9,7 +9,7 @@ import { describeError } from '../api'; // 统一错误文案
 import { approveWithdrawal, listAdminWithdrawals, markWithdrawalPaid, rejectWithdrawal, settleCreatorEarnings } from '../api-withdrawals'; // 提现 API
 // 引入异步数据钩子：封装队列请求的加载中 / 错误 / 数据三态
 import { useAsync } from '../hooks'; // 统一异步加载
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗
 
 // 组件入参契约：凭证随请求鉴权，权限码判定可写
 interface Props { // 入参
@@ -61,6 +61,10 @@ export function Withdrawals({ credential, permissions }: Props) {
   const [notice, setNotice] = useState(''); // 提示
   // 操作进行中标记：期间禁用各写按钮，避免重复提交
   const [busy, setBusy] = useState(false); // 操作中
+  // 待通过提现：非空时弹出共享确认弹窗，确认后才走通过接口
+  const [confirmApprove, setConfirmApprove] = useState<AdminWithdrawalRow | null>(null);
+  // 待批量结算：非空时弹出共享确认弹窗，确认后才走结算接口
+  const [confirmSettle, setConfirmSettle] = useState(false);
 
   /** 统一包装：执行写操作后刷新队列，action 返回成功提示文案 */
   async function run(action: () => Promise<string>) {
@@ -84,6 +88,22 @@ export function Withdrawals({ credential, permissions }: Props) {
       // 无论成败都退出操作态，恢复按钮可点
       setBusy(false);
     }
+  }
+
+  /** 实际通过提现：仅在共享确认弹窗确认后调用，通过后立即扣减可提现余额 */
+  function doApprove(row: AdminWithdrawalRow) {
+    void run(async () => {
+      await approveWithdrawal(credential, row.id); // 审核通过
+      return `已通过 ${yuan(row.amount_cents)}`; // 成功提示
+    });
+  }
+
+  /** 实际批量结算创作分成：仅在共享确认弹窗确认后调用，幂等不二次入账 */
+  function doSettle() {
+    void run(async () => {
+      const result = await settleCreatorEarnings(credential); // 批量并入可提现余额
+      return `已结算 ${result.settled} 笔，合计 ${yuan(result.total_cents)}`; // 成功提示
+    });
   }
 
   // 当前筛选下的队列行：缺省空数组保证渲染不抛错
@@ -165,7 +185,7 @@ export function Withdrawals({ credential, permissions }: Props) {
               <div className="deploy-columns">
                 {/* 待审：通过按钮，二次确认后扣减可提现余额 */}
                 {row.status === 'pending' && (
-                  <button type="button" className="btn primary small" disabled={busy} onClick={() => { if (window.confirm(`确认通过 ${row.display_name || row.user_id} 的 ${yuan(row.amount_cents)} 提现？通过后立即扣减可提现余额。`)) void run(async () => { await approveWithdrawal(credential, row.id); return `已通过 ${yuan(row.amount_cents)}`; }); }}>通过</button>
+                  <button type="button" className="btn primary small" disabled={busy} onClick={() => setConfirmApprove(row)}>通过</button>
                 )}
                 {/* 已通过：标记到账按钮，展开凭证录入表单 */}
                 {row.status === 'approved' && (
@@ -212,14 +232,37 @@ export function Withdrawals({ credential, permissions }: Props) {
           type="button"
           className="btn primary"
           disabled={busy || !canWrite}
-          onClick={() => { if (!window.confirm('确认批量结算所有已过保护期的创作分成？结算后金额并入作者可提现余额。')) return; void run(async () => {
-            const result = await settleCreatorEarnings(credential);
-            return `已结算 ${result.settled} 笔，合计 ${yuan(result.total_cents)}`;
-          }); }}
+          onClick={() => setConfirmSettle(true)}
         >
           批量结算创作分成
         </button>
       </section>
+
+      {/* 提现通过确认：共享弹窗替代原生 confirm，确认后才扣减余额 */}
+      <AdminConfirmDialog
+        open={confirmApprove !== null}
+        title="通过提现"
+        message={confirmApprove ? `确认通过 ${confirmApprove.display_name || confirmApprove.user_id} 的 ${yuan(confirmApprove.amount_cents)} 提现？通过后立即扣减可提现余额。` : ''}
+        confirmText="通过"
+        onCancel={() => setConfirmApprove(null)}
+        onConfirm={() => {
+          if (confirmApprove) doApprove(confirmApprove);
+          setConfirmApprove(null);
+        }}
+      />
+
+      {/* 批量结算确认：共享弹窗替代原生 confirm，确认后才并入分成余额 */}
+      <AdminConfirmDialog
+        open={confirmSettle}
+        title="批量结算创作分成"
+        message="确认批量结算所有已过保护期的创作分成？结算后金额并入作者可提现余额。"
+        confirmText="批量结算"
+        onCancel={() => setConfirmSettle(false)}
+        onConfirm={() => {
+          doSettle();
+          setConfirmSettle(false);
+        }}
+      />
     </div>
   );
 }

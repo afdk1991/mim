@@ -19,6 +19,8 @@ interface Props {
   credential: Credential;
   // 实时权限码列表：本视图只读，不做按钮级门禁
   permissions: string[];
+  // 视图跳转：直达发货与售后工作台
+  onNavigate?: (view: 'shipments') => void;
 }
 
 /** 订单状态中文口径：与 shop_orders.status 一一对应 */
@@ -37,7 +39,7 @@ function formatYuan(cents: number): string {
 }
 
 /** 订单管理主视图 */
-export function Orders({ credential }: Props) {
+export function Orders({ credential, onNavigate }: Props) {
   // all 由后端按「全部」处理，避免前端并发拉取五种状态
   // 异步拉取订单列表：上限 100 条，凭证变化时重新请求
   const state = useAsync(() => listShipmentOrders(credential, 'all' as ShipmentFilter, 100), [credential]);
@@ -116,6 +118,8 @@ export function Orders({ credential }: Props) {
                 <th>状态</th>
                 {/* 表头：下单时间 */}
                 <th>下单时间</th>
+                {/* 表头：履约操作入口 */}
+                <th>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -138,6 +142,13 @@ export function Orders({ credential }: Props) {
                     </span>
                   </td>
                   <td className="muted">{row.created_at}</td>
+                  <td>
+                    {onNavigate ? (
+                      <button className="btn ghost small" type="button" onClick={() => onNavigate('shipments')}>
+                        发货 / 售后
+                      </button>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>

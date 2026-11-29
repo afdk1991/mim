@@ -10,7 +10,7 @@ import { // 优惠码四类操作
 } from '../api-shop-admin';
 import type { AdminCoupon, CouponKind, CouponPayload } from '../api-shop-admin'; // 视图与入参类型
 import { useAsync } from '../hooks'; // 统一异步加载
-import { AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗
 
 /** 入参：凭证与实时权限码 */
 interface Props {
@@ -99,6 +99,8 @@ export function Coupons({ credential, permissions }: Props) {
   const [editing, setEditing] = useState<AdminCoupon | null>(null); // 正在编辑的优惠码
   const [editDraft, setEditDraft] = useState<EditDraft>({ value: '', min: '0', maxUses: '0', active: true }); // 编辑草稿
   const [editErrors, setEditErrors] = useState<Record<string, string>>({}); // 编辑字段错误
+  // 待删除优惠码：非空时弹出共享确认弹窗，确认后才走删除接口
+  const [confirmDelete, setConfirmDelete] = useState<AdminCoupon | null>(null);
   const rows = state.data ?? []; // 列表数据
 
   /** 统一执行写操作：成功后提示并刷新列表，失败统一转文案 */
@@ -172,19 +174,19 @@ export function Coupons({ credential, permissions }: Props) {
     }, `优惠码 ${code} 已更新`); // 成功文案
   }
 
-  /** 删除：破坏性操作先二次确认；已被核销引用时后端返回 409 */
-  function remove(row: AdminCoupon) {
-    const ok = window.confirm(`确认删除优惠码「${row.code}」？删除后不可恢复；已被订单核销引用的优惠码会被拒绝删除。`); // 二次确认
-    if (!ok) return; // 用户取消
+  /** 实际删除优惠码：仅在共享确认弹窗确认后调用；已被核销引用时后端返回 409 */
+  function doRemove(row: AdminCoupon) {
     void run(() => deleteAdminCoupon(credential, row.code), `优惠码 ${row.code} 已删除`); // 执行删除
   }
 
   return (
     <>
+      {/* 只读提示 / 成功提示 / 错误条三态反馈 */}
       {!canWrite ? <div className="hint">当前身份缺少 commerce:write 权限，只能查看优惠码，不能新建或修改。</div> : null}
       {notice ? <div className="success">{notice}</div> : null}
       {error ? <AdminErrorBar message={error} /> : null}
 
+      {/* 新建优惠码表单：编码入库统一大写，创建后不可修改 */}
       <section className="panel">
         <div className="panel-head">
           <h3>新建优惠码</h3>
@@ -256,6 +258,7 @@ export function Coupons({ credential, permissions }: Props) {
         </div>
       </section>
 
+      {/* 行内编辑面板：仅当选中某条优惠码时展开，编码与类型不可改 */}
       {editing ? (
         <section className="panel">
           <div className="panel-head">
@@ -309,12 +312,14 @@ export function Coupons({ credential, permissions }: Props) {
         </section>
       ) : null}
 
+      {/* 优惠码台账列表：骨架屏 / 错误条 / 空态前置，再渲染表格 */}
       <section className="panel">
         <div className="panel-head">
           <h3>优惠码列表</h3>
           <span className="muted">共 {rows.length} 张</span>
         </div>
 
+        {/* 列表三态反馈 */}
         {state.loading ? <AdminSkeleton variant="row" count={3} /> : null}
         {state.error ? <AdminErrorBar message={`列表加载失败：${describeError(state.error)}`} onRetry={state.reload} /> : null}
         {!state.loading && !state.error && rows.length === 0 ? (
@@ -359,7 +364,7 @@ export function Coupons({ credential, permissions }: Props) {
                         <button type="button" className="btn ghost small" disabled={busy} onClick={() => startEdit(row)}>
                           编辑
                         </button>
-                        <button type="button" className="btn ghost small" disabled={busy} onClick={() => remove(row)}>
+                        <button type="button" className="btn ghost small" disabled={busy} onClick={() => setConfirmDelete(row)}>
                           删除
                         </button>
                       </div>
@@ -373,6 +378,20 @@ export function Coupons({ credential, permissions }: Props) {
           </table>
         ) : null}
       </section>
+
+      {/* 删除确认：共享弹窗替代原生 confirm，确认后才走删除接口 */}
+      <AdminConfirmDialog
+        open={confirmDelete !== null}
+        title="删除优惠码"
+        message={confirmDelete ? `确认删除优惠码「${confirmDelete.code}」？删除后不可恢复；已被订单核销引用的优惠码会被拒绝删除。` : ''}
+        confirmText="删除"
+        danger
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          if (confirmDelete) doRemove(confirmDelete);
+          setConfirmDelete(null);
+        }}
+      />
     </>
   );
 }

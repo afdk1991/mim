@@ -79,6 +79,14 @@ function AssetList({ locale, hasSession, onRequireLogin }: Props) {
     return () => { alive = false; }; // 卸载时置灰，防止竞态
   }, [query, kind, locale, hasSession, reloadTick]);
 
+  // 搜索防抖：草稿停顿 250ms 后自动提交；提交按钮与回车仍是既有触发口径
+  useEffect(() => {
+    const timer = window.setTimeout(() => { // 防抖定时器：停止输入后再写入 query
+      setQuery((prev) => (prev === draft.trim() ? prev : draft.trim())); // 与当前生效关键词一致时不重复触发
+    }, 250);
+    return () => window.clearTimeout(timer); // 草稿变化或卸载时清理上一轮定时器
+  }, [draft]);
+
   /** 打开「我的资产」：匿名先引导登录 */
   function openMine() {
     if (!hasSession) { onRequireLogin?.(); return; } // 匿名：先登录
@@ -148,7 +156,7 @@ function AssetList({ locale, hasSession, onRequireLogin }: Props) {
       ) : null}
       {/* 三态互斥：错误 → 加载 → 空列表，其余才渲染网格 */}
       {error ? ( // 错误条：文案旁给局部重试，递增 reloadTick 重拉一次清单
-        <div className="asset-error error-row">
+        <div className="asset-error error-row" role="status">
           <span>{error}</span>
           <button type="button" className="asset-btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{isZh ? '重试' : 'Retry'}</button>
         </div>
@@ -172,7 +180,7 @@ function AssetList({ locale, hasSession, onRequireLogin }: Props) {
             {/* 封面：有图用图，无图退化为类型名占位；右上角标显示价格或「已购」 */}
             <span className="asset-cover"> {/* 封面容器 */}
               {item.cover_url ? (
-                <img src={assetUrl(item.cover_url)} srcSet={coverSrcset(item.cover_url)} alt="" loading="lazy" decoding="async" />
+                <img src={assetUrl(item.cover_url)} srcSet={coverSrcset(item.cover_url)} alt={`${item.title} 封面`} loading="lazy" decoding="async" />
               ) : (
                 <span className="asset-cover-fallback">{/* 无封面占位 */}{KIND_LABEL[item.kind][isZh ? 'zh' : 'en']}</span>
               )}
@@ -257,7 +265,7 @@ function AssetDetailView({ locale, hasSession, code = '', onRequireLogin }: Prop
       {/* 加载与错误互斥；两者都为假时才渲染详情主体 */}
       {loading ? <DetailSkeleton /> : null}
       {error ? ( // 错误条：重试递增 reloadTick 重新拉取详情
-        <div className="asset-error error-row">
+        <div className="asset-error error-row" role="status">
           <span>{error}</span>
           <button type="button" className="asset-btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{isZh ? '重试' : 'Retry'}</button>
         </div>
@@ -283,12 +291,12 @@ function AssetDetailView({ locale, hasSession, code = '', onRequireLogin }: Prop
 
           {/* 封面可选：无封面时不占位，避免详情页出现大块空白 */}
           {asset.cover_url ? (
-            <img className="asset-detail-cover" src={assetUrl(asset.cover_url)} srcSet={coverSrcset(asset.cover_url)} alt="" loading="lazy" decoding="async" />
+            <img className="asset-detail-cover" src={assetUrl(asset.cover_url)} srcSet={coverSrcset(asset.cover_url)} alt={`${asset.title} 封面`} loading="lazy" decoding="async" />
           ) : null}
 
           {/* 购买结果提示：成功条与错误条分色，余额不足时额外给出充值入口 */}
-          {notice ? <div className="asset-ok">{/* 成功提示 */}{notice}</div> : null}
-          {buyError ? <div className="asset-error">{/* 购买错误 */}{buyError}</div> : null}
+          {notice ? <div className="asset-ok" role="status">{/* 成功提示 */}{notice}</div> : null}
+          {buyError ? <div className="asset-error" role="status">{/* 购买错误 */}{buyError}</div> : null}
 
           {/* 解锁态二选一：已购显示文件入口，未购显示价格与两种支付方式 */}
           {asset.unlocked ? (
@@ -296,7 +304,7 @@ function AssetDetailView({ locale, hasSession, code = '', onRequireLogin }: Prop
               <strong>{isZh ? '已拥有该资产' : 'You own this asset'}</strong> {/* 已购提示 */}
               <div className="asset-owned-actions"> {/* 已购操作组 */}
                 {asset.file_url ? (
-                  <a className="asset-btn primary" href={assetUrl(asset.file_url)} target="_blank" rel="noreferrer"> {/* 文件直链 */}
+                  <a className="asset-btn primary" href={assetUrl(asset.file_url)} target="_blank" rel="noopener noreferrer"> {/* 文件直链：新标签打开且阻断反向窗口访问 */}
                     {isZh ? '打开 / 下载' : 'Open / download'} {/* 按钮文案 */}
                   </a> // 直链结束
                 ) : null}
@@ -364,7 +372,7 @@ function AssetDetailView({ locale, hasSession, code = '', onRequireLogin }: Prop
                 media.kind === 'video' ? (
                   <video key={`${media.url}-${index}`} src={assetUrl(media.url)} poster={media.poster_url ? assetUrl(media.poster_url) : undefined} controls preload="metadata" />
                 ) : (
-                  <img key={`${media.url}-${index}`} src={assetUrl(media.url)} srcSet={coverSrcset(media.url)} alt="" loading="lazy" decoding="async" />
+                  <img key={`${media.url}-${index}`} src={assetUrl(media.url)} srcSet={coverSrcset(media.url)} alt={`${asset.title} 图集 ${index + 1}`} loading="lazy" decoding="async" />
                 )
               ))}
             </div> // 媒体网格结束

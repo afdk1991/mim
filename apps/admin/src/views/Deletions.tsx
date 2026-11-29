@@ -5,7 +5,7 @@ import { describeError } from '../api'; // 统一错误文案
 import { listDeletions, runDeletionPurge } from '../api-privacy'; // 注销域 API
 import type { DeletionLastRun, DeletionQueuePayload, PurgeRunResult } from '../api-privacy'; // 队列与结果类型
 import { useAsync } from '../hooks'; // 统一异步加载
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗
 
 interface Props { // 入参
   credential: Credential; // 后台凭证
@@ -53,16 +53,22 @@ export function Deletions({ credential, permissions }: Props) {
   const [error, setError] = useState(''); // 错误提示
   const [notice, setNotice] = useState(''); // 成功提示
   const [lastResult, setLastResult] = useState<PurgeRunResult | null>(null); // 最近一次手动触发的回收回执
+  // 待确认清理：非空时弹出共享确认弹窗，确认后才触发物理删除
+  const [confirmPurge, setConfirmPurge] = useState(false);
 
   const payload = queueState.data; // 队列总览响应
   const items = payload?.items ?? []; // 队列行清单
   const policy = payload?.policy; // 当前生效清理策略
   const lastRun = payload?.last_run; // 最近一次调度 / 手动执行留痕
 
-  /** 立即执行一轮清理：二次确认后调用写接口，成功后展示回收条数并刷新队列 */
-  async function runPurge() {
+  /** 打开清理确认弹窗：不可逆操作先经共享弹窗确认 */
+  function requestPurge() {
     if (!canWrite) return; // 无写权限直接拦截，按钮本已禁用，此处兜底防误触
-    if (!window.confirm('确认立即执行一轮到期账号清理？已到期账号将被物理删除，数据不可恢复。')) return; // 不可逆操作先二次确认
+    setConfirmPurge(true);
+  } // requestPurge 结束
+
+  /** 实际执行一轮清理：仅在确认弹窗确认后调用；成功后展示回收条数并刷新队列 */
+  async function doPurge() {
     setBusy(true); // 进入忙碌态
     setError(''); // 清空旧错误
     setNotice(''); // 清空旧提示
@@ -76,7 +82,7 @@ export function Deletions({ credential, permissions }: Props) {
     } finally {
       setBusy(false); // 退出忙碌态
     } // try 结束
-  } // runPurge 结束
+  } // doPurge 结束
 
   return ( // 返回当前视图的处理结果
     <div className="page">{/* 页面容器 */}
@@ -127,7 +133,10 @@ export function Deletions({ credential, permissions }: Props) {
                     <td>{row.display_name || '—'}</td>
                     <td>{row.region}</td>
                     <td>{formatDateTime(row.deletion_scheduled_at)}</td>
-                    <td>{formatRemainingSeconds(row.remaining_seconds)}</td>
+                    <td>
+                      <div>{formatRemainingSeconds(row.remaining_seconds)}</div>
+                      <div className="muted">到期 {formatDateTime(row.deletion_scheduled_at)}</div>
+                    </td>
                     <td>{row.overdue ? <span className="badge danger">已逾期</span> : <span className="badge success">未逾期</span>}</td>
                   </tr>
                 ))}
@@ -141,7 +150,7 @@ export function Deletions({ credential, permissions }: Props) {
       <section className="panel">{/* 手动清理面板 */}
         <div className="panel-head"><h3>手动清理</h3></div>
         <div className="deploy-columns">{/* 操作行：按钮与回执并排 */}
-          <button type="button" className="btn primary" disabled={busy || !canWrite} onClick={() => void runPurge()}>
+          <button type="button" className="btn primary" disabled={busy || !canWrite} onClick={requestPurge}>
             {busy ? '执行中…' : '立即执行清理'}
           </button>
           {lastResult ? (
@@ -156,6 +165,20 @@ export function Deletions({ credential, permissions }: Props) {
           )}
         </div>
       </section>
+
+      {/* 物理删除确认：共享弹窗替代原生 confirm，确认后才触发清理引擎 */}
+      <AdminConfirmDialog
+        open={confirmPurge}
+        title="执行到期账号清理"
+        message="确认立即执行一轮到期账号清理？已到期账号将被物理删除，数据不可恢复。"
+        confirmText="执行清理"
+        danger
+        onCancel={() => setConfirmPurge(false)}
+        onConfirm={() => {
+          setConfirmPurge(false);
+          void doPurge();
+        }}
+      />
     </div>
   ); // 视图 JSX 返回结束
 } // Deletions 结束

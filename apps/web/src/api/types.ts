@@ -559,7 +559,6 @@ export interface PaymentIntent { // 支付意图
 export interface ThemeSettings { // 主题
   accent?: string; // 主色
   background?: string; // 背景
-  nav_layout?: string; // 导航布局
   list_style?: string; // 列表样式：card / list / compact
   radius?: number; // 圆角
   mode?: string; // 站点默认明暗：light / dark（访客可在前台自行覆盖）

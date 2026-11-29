@@ -6,8 +6,8 @@ import { AdminEmptyState } from '../components'; // 共享空态组件
 interface OverviewProps {
   // 当前身份、角色与权限
   identity: AdminIdentity;
-  // 常用入口：点击后由外壳切换到对应视图（发布公告 / 查看订单）
-  onOpen: (view: 'contentOps' | 'orders') => void;
+  // 常用入口：点击后由外壳切换到对应视图（公告 / 商品 / 订单 / 提现等）
+  onOpen: (view: 'contentOps' | 'orders' | 'products' | 'withdrawals') => void;
 } // OverviewProps 结束：身份 + 跳转回调，保持组件契约最小化
 
 // 概览组件：纯展示，无副作用
@@ -49,7 +49,13 @@ export function Overview({ identity, onOpen }: OverviewProps) {
           <button className="btn primary" type="button" onClick={() => onOpen('contentOps')}>发布公告</button>
         ) : null}
         {canCommerce ? (
+          <button className="btn ghost" type="button" onClick={() => onOpen('products')}>商品管理</button>
+        ) : null}
+        {canCommerce ? (
           <button className="btn ghost" type="button" onClick={() => onOpen('orders')}>查看订单</button>
+        ) : null}
+        {canCommerce ? (
+          <button className="btn ghost" type="button" onClick={() => onOpen('withdrawals')}>提现审核</button>
         ) : null}
       </div> {/* 常用入口结束 */}
       <div className="cards"> {/* 指标卡片区：四张卡片横向栅格排列 */}

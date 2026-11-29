@@ -12,6 +12,12 @@ import type { CircleMember, CircleNotice, CirclePost, CircleSummary } from '../a
 import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明
 import { ListSkeleton } from '../components/list-skeleton'; // 列表骨架统一组件
 import { usePathSegments } from '../router'; // 多段深链接解析：/circles/:slug 直达详情
+import { // 创建圈子表单行内校验纯函数，口径与后端 createCircleSchema 对齐
+  validateCircleCategory,
+  validateCircleIntro,
+  validateCircleName,
+  validateCircleSlug,
+} from '../lib/circle-form-validators.js';
 
 interface Props { // 视图参数
   locale: Locale; // 当前界面语言
@@ -82,15 +88,24 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
   const [keyword, setKeyword] = useState(''); // 关键词筛选草稿（名称 / 简介）
   const [category, setCategory] = useState(''); // 分类筛选；空串表示全部分类
   const [catalog, setCatalog] = useState<CircleSummary[]>([]); // 最近一次未筛选清单：分类候选去重来源，不另建词表
+  const [page, setPage] = useState(1); // 清单当前页：后端按 page/limit 分页，首屏第 1 页
+  const [total, setTotal] = useState(0); // 清单总数：用于判断是否还有下一页
+  const [loadingMore, setLoadingMore] = useState(false); // 加载更多中间态：防重复点击
+  const [postsLoading, setPostsLoading] = useState(false); // 圈内动态子流首读骨架
+  const [noticesLoading, setNoticesLoading] = useState(false); // 圈内公告子流首读骨架
+  const [membersLoading, setMembersLoading] = useState(false); // 成员名单子流首读骨架
+  const [formErrors, setFormErrors] = useState<{ slug?: string; name?: string; intro?: string; category?: string }>({}); // 创建表单行内字段错误位
   const segments = usePathSegments(); // 多段路径：/circles/:slug 直达圈子详情
 
-  /** 拉取公开圈子清单；关键词 / 分类透传后端既有参数；失败保留空态并记录错误。 */
+  /** 拉取公开圈子清单第 1 页；关键词 / 分类透传后端既有参数；失败保留空态并记录错误。 */
   const loadList = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setPage(1); // 筛选变化时回到第 1 页
     try { // 异常捕获起点：包裹可能抛出错误的操作
-      const data = await api.circles.list({ keyword: keyword.trim() || undefined, category: category || undefined }); // 空参不下发，保持请求干净
+      const data = await api.circles.list({ keyword: keyword.trim() || undefined, category: category || undefined, page: 1, limit: 20 }); // 空参不下发，保持请求干净
       setItems(data.items);
+      setTotal(data.total);
       if (!keyword.trim() && !category) setCatalog(data.items); // 未筛选时全量清单作为分类候选源
     } catch (err) {
       setError(errorText(locale, err));
@@ -100,6 +115,27 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
   }, [locale, keyword, category]);
 
   useEffect(() => { void loadList(); }, [loadList]);
+
+  /** 加载更多：在既有 page/limit 契约内追加下一页，去重后合并，不新增后端参数。 */
+  async function loadMore(): Promise<void> {
+    if (loadingMore || items.length >= total) return; // 防重复且无下一页时不请求
+    setLoadingMore(true);
+    setError(null);
+    try { // 异常捕获起点：包裹可能抛出错误的操作
+      const next = page + 1; // 下一页页码
+      const data = await api.circles.list({ keyword: keyword.trim() || undefined, category: category || undefined, page: next, limit: 20 });
+      setItems((prev) => { // 按 slug 去重追加
+        const seen = new Set(prev.map((circle) => circle.slug)); // 已有主键
+        return [...prev, ...data.items.filter((circle) => !seen.has(circle.slug))]; // 合并新页
+      });
+      setPage(next);
+      setTotal(data.total);
+    } catch (err) {
+      setError(errorText(locale, err)); // 失败保留当前清单，不整页刷新
+    } finally {
+      setLoadingMore(false);
+    } // 代码块结束
+  }
 
   /** 深链接直达：地址栏带 /circles/:slug 时挂载后自动打开对应圈子详情 */
   useEffect(() => {
@@ -125,11 +161,18 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
       setInviteCode('');
       setPostBody('');
       setNoticeBody('');
+      // 三个子流各自独立首读骨架：动态 / 公告 / 名单互不阻塞，失败回落空态
+      setPostsLoading(true);
+      setNoticesLoading(true);
+      setMembersLoading(true);
       const [postRes, noticeRes, memberRes] = await Promise.allSettled([ // 赋值：更新变量 const 的取值
         api.circles.posts(slug),
         api.circles.notices(slug),
         api.circles.members(slug),
       ]);
+      setPostsLoading(false);
+      setNoticesLoading(false);
+      setMembersLoading(false);
       setPosts(postRes.status === 'fulfilled' ? postRes.value.items : []);
       setNotices(noticeRes.status === 'fulfilled' ? noticeRes.value.items : []);
       if (memberRes.status === 'fulfilled') { // 条件分支：按判断结果选择后续处理路径
@@ -236,9 +279,18 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
     } // 代码块结束
   } // 代码块结束
 
-  /** 创建圈子：成功后进入新圈子详情。 */
+  /** 创建圈子：行内字段校验通过后再提交，成功后进入新圈子详情。 */
   async function submitCreate(): Promise<void> {
     if (busy) return; // 条件分支：按判断结果选择后续处理路径
+    // 逐字段校验，错误就近挂到对应输入框下方；任一不通过不发请求
+    const errors = {
+      slug: validateCircleSlug(form.slug, locale),
+      name: validateCircleName(form.name, locale),
+      intro: validateCircleIntro(form.intro, locale),
+      category: validateCircleCategory(form.category, locale),
+    };
+    setFormErrors(errors);
+    if (errors.slug || errors.name || errors.intro || errors.category) return;
     setBusy(true);
     setNotice(null);
     setError(null);
@@ -254,6 +306,7 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
         member_limit: Number.isFinite(limit) && limit >= 0 ? limit : 0,
       });
       setForm(EMPTY_FORM);
+      setFormErrors({}); // 清空上一轮行内错误
       setCreateOpen(false);
       await openDetail(created.circle.slug); // 异步等待：挂起至 Promise 落定后再继续
     } catch (err) {
@@ -264,6 +317,7 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
   } // 代码块结束
 
   const canManage = !!detail && (detail.my_role === 'owner' || detail.my_role === 'admin'); // 常量 canManage：保存固定配置或一次性派生值
+  const privateRestricted = detail?.visibility === 'private' && !detail?.i_am_member; // 私密圈子：非成员不可见子流内容
 
   // ===== 详情视图 =====
   if (detail) {
@@ -284,12 +338,12 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
         </header>
 
         {error && ( // 详情错误条：文案旁给局部重试入口，重新拉取当前圈子详情
-          <p className="error error-row">
+          <p className="error error-row" role="status">
             <span>{error}</span>
             {detail ? <button type="button" className="btn ghost small" onClick={() => void openDetail(detail.slug)}>{tr(locale, '重试', 'Retry')}</button> : null}
           </p>
         )}
-        {notice && <p className="hint">{notice}</p>}
+        {notice && <p className="hint" role="status">{notice}</p>}
 
         {/* 准入操作：未加入按加入方式展示按钮；owner 不可退出 */}
         {!detail.i_am_member && hasSession && (
@@ -349,7 +403,11 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
         {/* 圈内公告 */}
         <section className="panel">{/* 执行当前业务步骤 */}
           <div className="panel-head"><h3>{tr(locale, '圈内公告', 'Notices')}</h3></div>
-          {notices.length === 0 ? <p className="muted">{tr(locale, '暂无公告', 'No notices yet')}</p> : (
+          {noticesLoading ? ( // 子流首读骨架：与名单 / 动态各自独立，不互相等待
+            <ListSkeleton count={2} variant="row" />
+          ) : notices.length === 0 ? (
+            <p className="muted">{privateRestricted ? tr(locale, '仅成员可见该圈子公告。', 'Only members can see notices in this circle.') : tr(locale, '暂无公告', 'No notices yet')}</p>
+          ) : (
             <ul className="plain-list">{/* 执行当前业务步骤 */}
               {notices.map((item) => (
                 <li className="deploy-row" key={item.id}>{/* 执行当前业务步骤 */}
@@ -372,7 +430,11 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
         {/* 圈内动态 */}
         <section className="panel">{/* 执行当前业务步骤 */}
           <div className="panel-head"><h3>{tr(locale, '圈内动态', 'Circle posts')}</h3></div>
-          {posts.length === 0 ? <p className="muted">{tr(locale, '暂无动态', 'No posts yet')}</p> : (
+          {postsLoading ? ( // 子流首读骨架
+            <ListSkeleton count={3} variant="row" />
+          ) : posts.length === 0 ? (
+            <p className="muted">{privateRestricted ? tr(locale, '仅成员可见该圈子动态。', 'Only members can see posts in this circle.') : tr(locale, '暂无动态', 'No posts yet')}</p>
+          ) : (
             <ul className="plain-list">{/* 执行当前业务步骤 */}
               {posts.map((item) => (
                 <li className="deploy-row" key={item.id}>{/* 执行当前业务步骤 */}
@@ -395,7 +457,11 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
         {/* 成员名单 */}
         <section className="panel">{/* 执行当前业务步骤 */}
           <div className="panel-head"><h3>{tr(locale, '成员名单', 'Members')}</h3></div>
-          {members.length === 0 ? <p className="muted">{tr(locale, '暂无成员', 'No members yet')}</p> : (
+          {membersLoading ? ( // 子流首读骨架
+            <ListSkeleton count={4} variant="row" />
+          ) : members.length === 0 ? (
+            <p className="muted">{privateRestricted ? tr(locale, '仅成员可见该圈子成员名单。', 'Only members can see the member list.') : tr(locale, '暂无成员', 'No members yet')}</p>
+          ) : (
             <ul className="plain-list">{/* 执行当前业务步骤 */}
               {members.map((member) => (
                 <li className="deploy-row" key={member.user_id}>{/* 执行当前业务步骤 */}
@@ -419,12 +485,12 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
       </header>
 
       {error && ( // 清单错误条：重试回到 loadList 重拉一次，不整页刷新
-        <p className="error error-row">
+        <p className="error error-row" role="status">
           <span>{error}</span>
           <button type="button" className="btn ghost small" onClick={() => void loadList()}>{tr(locale, '重试', 'Retry')}</button>
         </p>
       )}
-      {notice && <p className="hint">{notice}</p>}
+      {notice && <p className="hint" role="status">{notice}</p>}
 
       {/* 发现筛选条：关键词 + 分类下拉（候选来自清单结果去重），变更即刷新，重置恢复全量；匿名可读不受影响 */}
       <section className="panel">{/* 筛选条容器 */}
@@ -463,10 +529,22 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
           </button>
           {createOpen && (
             <div className="tool-form">{/* 执行当前业务步骤 */}
-              <input className="input" placeholder={tr(locale, '标识 slug（小写字母 / 数字 / 连字符）', 'Slug (lowercase letters / digits / hyphen)')} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
-              <input className="input" placeholder={tr(locale, '圈子名称', 'Name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              <textarea className="input" rows={2} placeholder={tr(locale, '简介', 'Intro')} value={form.intro} onChange={(e) => setForm({ ...form, intro: e.target.value })} />
-              <input className="input" placeholder={tr(locale, '分类（可选）', 'Category (optional)')} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+              <label className="circle-field">
+                <input className="input" placeholder={tr(locale, '标识 slug（小写字母 / 数字 / 连字符）', 'Slug (lowercase letters / digits / hyphen)')} value={form.slug} aria-invalid={Boolean(formErrors.slug)} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
+                {formErrors.slug ? <span className="circle-field-error">{formErrors.slug}</span> : null}
+              </label>
+              <label className="circle-field">
+                <input className="input" placeholder={tr(locale, '圈子名称', 'Name')} value={form.name} aria-invalid={Boolean(formErrors.name)} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                {formErrors.name ? <span className="circle-field-error">{formErrors.name}</span> : null}
+              </label>
+              <label className="circle-field">
+                <textarea className="input" rows={2} placeholder={tr(locale, '简介', 'Intro')} value={form.intro} aria-invalid={Boolean(formErrors.intro)} onChange={(e) => setForm({ ...form, intro: e.target.value })} />
+                {formErrors.intro ? <span className="circle-field-error">{formErrors.intro}</span> : null}
+              </label>
+              <label className="circle-field">
+                <input className="input" placeholder={tr(locale, '分类（可选）', 'Category (optional)')} value={form.category} aria-invalid={Boolean(formErrors.category)} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+                {formErrors.category ? <span className="circle-field-error">{formErrors.category}</span> : null}
+              </label>
               <select className="input" value={form.visibility} onChange={(e) => setForm({ ...form, visibility: e.target.value as CircleForm['visibility'] })}>{/* 执行当前业务步骤 */}
                 <option value="public">{tr(locale, '公开', 'Public')}</option>
                 <option value="private">{tr(locale, '私密', 'Private')}</option>
@@ -510,6 +588,21 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
           ))}
         </div>
       )}
+
+      {/* 加载更多：后端 page/limit 契约内翻下一页；已取完总数时不再渲染入口 */}
+      {!loading && items.length > 0 && items.length < total ? (
+        <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
+          <button type="button" className="btn ghost" disabled={loadingMore} onClick={() => void loadMore()}>
+            {loadingMore ? tr(locale, '加载中…', 'Loading…') : tr(locale, '加载更多', 'Load more')}
+          </button>
+        </div>
+      ) : null}
+
+      {/* 创建表单行内字段错误位样式：错误文案就近挂在输入框下方 */}
+      <style>{`
+        .circle-field { display: block; }
+        .circle-field-error { display: block; margin: 2px 0 6px; font-size: var(--fs-xs, 12px); color: var(--danger, #d93025); }
+      `}</style>
     </div>
   ); // 执行当前业务步骤
 } // 代码块结束

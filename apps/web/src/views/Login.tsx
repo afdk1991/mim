@@ -1,7 +1,7 @@
 // 引入 useState / useEffect / useRef：维护登录表单状态、消费第三方回调参数，并防止票据被重复兑换
 import { useEffect, useRef, useState } from 'react';
 // 引入 FormEvent 类型：为表单提交处理函数的入参做类型标注
-import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 // 引入 t 函数：按当前 locale 从 i18n 词条表取文案
 import { t } from '@mim/i18n';
 // 引入 Locale 类型：把语言取值约束为 'zh-CN' | 'en-US'
@@ -9,7 +9,7 @@ import type { Locale } from '@mim/i18n';
 // 引入接口客户端、错误文案翻译器、会话持久化工具
 import { api, errorText, setSession } from '../api';
 // 字段级就地校验纯函数：手机号 / 邮箱 / 口令 / 验证码规则独立成模块，可单测
-import { validateCode, validateIdentifier, validatePassword } from '../lib/auth-validators';
+import { validateCode, validateIdentifier, validatePassword, validatePasswordConfirm } from '../lib/auth-validators';
 // 引入登录相关类型：登录结果、身份提供方、账号区域、第三方提供方、验证码状态/题目/票据
 import type {
   CaptchaIssue,
@@ -77,6 +77,10 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
   const [password, setPassword] = useState('');
   // 验证码输入值，仅在验证码登录模式下参与提交
   const [code, setCode] = useState('');
+  // 注册确认口令：纯前端一致性核对，后端不重复接收确认字段
+  const [confirmPassword, setConfirmPassword] = useState('');
+  // 验证码题目加载失败标记：就近给重试入口，不静默成空白面板
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
   // 开发态验证码回显：后端在非生产环境直接返回验证码，便于本地联调
   const [devCode, setDevCode] = useState<string | null>(null);
   // 请求进行中标记：用于禁用按钮，防止重复发送验证码或重复登录
@@ -84,7 +88,7 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
   // 错误提示：null 表示无错误，有值时在表单下方以红字展示
   const [error, setError] = useState<string | null>(null);
   // 字段级就地校验错误：key 为账号 / 密码 / 验证码，空串表示通过；失焦首判、键入复校、提交兜底
-  const [fieldErrors, setFieldErrors] = useState<{ identifier?: string; password?: string; code?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ identifier?: string; password?: string; code?: string; confirm?: string }>({});
   // 部署可用登录方式：用于在验证码通道未配置时给出明确提示，避免用户反复触发 503
   const [channels, setChannels] = useState<{ sms: boolean; email: boolean; password: boolean; register: boolean } | null>(null);
   // 第三方登录提供方清单：含未配置凭证的项，前端据此置灰而不是隐藏
@@ -139,11 +143,19 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
       .then((item) => {
         if (!alive) return; // 条件分支：按判断结果选择后续处理路径
         setIssue(item);
+        setCaptchaError(null); // 题目拉取成功：清掉旧失败标记
         setCaptchaCode('');
         setSliderX(null);
         setTicket(''); setRandstr(''); setLotNumber(''); setCaptchaOutput(''); setPassToken(''); setGenTime('');
       }) // 代码块结束
-      .catch(() => { if (alive) { setIssue(null); setSecurity(null); } });
+      .catch(() => {
+        if (alive) {
+          setIssue(null);
+          setSecurity(null);
+          // 题目加载失败：保留失败标记，面板内给明确重试入口，不静默成空白
+          setCaptchaError(locale === 'en-US' ? 'Captcha failed to load. Tap retry.' : '验证码题目加载失败，请点击重试。');
+        }
+      });
     return () => { alive = false; }; // 返回当前函数的处理结果
   }, [captchaScene, captchaRequired]);
 
@@ -152,10 +164,12 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
     try { // 异常捕获起点：包裹可能抛出错误的操作
       const item = await api.captcha(captchaScene); // 常量 item：保存固定配置或一次性派生值
       setIssue(item);
+      setCaptchaError(null); // 重试成功：清掉失败标记
       setCaptchaCode('');
       setSliderX(null);
     } catch (err) {
-      setError(errorText(locale, err));
+      // 重试仍失败：就近挂到验证码面板错误位，不冲掉表单其他错误
+      setCaptchaError(errorText(locale, err));
     } // 代码块结束
   } // 代码块结束
 
@@ -199,11 +213,38 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
   function onSliderUp() { // 函数 onSliderUp：封装一段可复用的处理逻辑
     setSliderDragging(false);
   } // 代码块结束
+  // 键盘无障碍拖动：左右方向键平移拼图，Shift 加速；读屏器按 slider 角色读取当前落点
+  function onSliderKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (!issue?.slider) return; // 无题目不响应
+    const step = event.shiftKey ? 10 : 2; // 普通 2px、Shift 10px 步进
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return; // 仅响应方向键
+    event.preventDefault(); // 阻止页面随方向键滚动
+    const delta = event.key === 'ArrowRight' ? step : -step;
+    setSliderX((prev) => Math.min(SLIDER_TRACK_WIDTH - SLIDER_GAP_SIZE, Math.max(0, (prev ?? 0) + delta)));
+  } // 键盘拖动结束
 
   /** 渲染验证码交互区：按 mode 切换图形 / 拼图 / 第三方 SDK 占位；off 或未配置不输出任何节点 */
   function renderCaptchaPanel() {
-    if (!captchaVisible) return null; // 条件分支：按判断结果选择后续处理路径
     const zh = locale !== 'en-US'; // 常量 zh：保存固定配置或一次性派生值
+    if (!captchaRequired) return null; // 未强制校验：不输出节点
+    // 第三方模式凭证未披露齐备：降级给出可读提示，不把整块藏成空白，引导改用密码登录
+    if ((captchaMode === 'tencent' || captchaMode === 'geetest4') && !thirdPartyReady) {
+      return (
+        <div className="login-captcha thirdparty-captcha">
+          <p className="hint">{zh ? '第三方验证码组件暂未就绪，请稍后重试或改用密码登录。' : 'Third-party captcha is not ready yet. Please try again later or sign in with a password.'}</p>
+        </div>
+      );
+    }
+    if (!captchaVisible) return null; // 条件分支：按判断结果选择后续处理路径
+    // 题目拉取失败：就近展示错误 + 重试入口，重新签发题目
+    if (captchaError) {
+      return (
+        <div className="login-captcha">
+          <p className="chat-error" role="alert">{captchaError}</p>
+          <button type="button" className="btn ghost" onClick={() => void refreshCaptcha()}>{zh ? '重试' : 'Retry'}</button>
+        </div>
+      );
+    }
 
     if (captchaMode === 'image') { // 条件分支：按判断结果选择后续处理路径
       return ( // 返回当前函数的处理结果
@@ -242,7 +283,13 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
                 onPointerMove={onSliderMove}
                 onPointerUp={onSliderUp}
                 onPointerCancel={onSliderUp}
+                onKeyDown={onSliderKeyDown}
+                role="slider"
                 aria-label={zh ? '拖动拼图完成验证' : 'Drag the puzzle piece to verify'}
+                aria-orientation="horizontal"
+                aria-valuemin={0}
+                aria-valuemax={SLIDER_TRACK_WIDTH - SLIDER_GAP_SIZE}
+                aria-valuenow={sliderX ?? 0}
               />
             ) : null}
           </div>
@@ -318,6 +365,8 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
     setIdentifier('');
     // 清空密码，避免沿用上一区域输入的凭证
     setPassword('');
+    // 清空确认口令，避免与新口令残留不一致
+    setConfirmPassword('');
     // 清空验证码，旧验证码对新区域无效
     setCode('');
     // 清空开发态验证码回显
@@ -336,6 +385,8 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
     setCode('');
     // 清空密码，切到验证码模式后不再复用
     setPassword('');
+    // 清空确认口令，随口令一起复位
+    setConfirmPassword('');
     // 清空开发态验证码回显
     setDevCode(null);
     // 清空旧错误提示
@@ -400,9 +451,10 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
       identifier: validateIdentifier(provider, identifier, locale), // 账号标识
       password: mode !== 'code' ? validatePassword(mode, password, locale) : undefined, // 非验证码方式才校验口令
       code: mode === 'code' ? validateCode(code, locale) : undefined, // 验证码方式才校验验证码
+      confirm: mode === 'register' ? validatePasswordConfirm(password, confirmPassword, locale) : undefined, // 注册才校验确认口令一致性
     };
     setFieldErrors(nextFieldErrors); // 写入字段级错误
-    if (nextFieldErrors.identifier || nextFieldErrors.password || nextFieldErrors.code) return; // 有错误：不发起请求
+    if (nextFieldErrors.identifier || nextFieldErrors.password || nextFieldErrors.code || nextFieldErrors.confirm) return; // 有错误：不发起请求
     // 验证码未完成时阻断提交，避免把空票据发给后端
     if (!captchaReady()) {
       setError(locale === 'en-US' ? 'Please complete the security verification.' : '请先完成安全验证。');
@@ -645,6 +697,27 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
               </div>{/* 结束验证码行容器 */}
             </label> // 结束验证码输入项
           )}{/* 结束按模式切换凭证输入区 */}
+
+          {mode === 'register' && ( // 注册分段额外要求确认口令，纯前端一致性核对
+            <label>{/* 确认密码输入项 */}
+              <span>{locale === 'en-US' ? 'Confirm password' : '确认密码'}</span>
+              <input
+                value={confirmPassword}
+                onChange={(event) => {
+                  setConfirmPassword(event.target.value);
+                  // 已有错误时键入即复校，未报错前不抢跑失焦首判
+                  if (fieldErrors.confirm) setFieldErrors((prev) => ({ ...prev, confirm: validatePasswordConfirm(password, event.target.value, locale) }));
+                }}
+                onBlur={() => setFieldErrors((prev) => ({ ...prev, confirm: validatePasswordConfirm(password, confirmPassword, locale) }))}
+                type="password"
+                autoComplete="new-password"
+                required
+                aria-invalid={Boolean(fieldErrors.confirm)}
+                aria-describedby={fieldErrors.confirm ? 'auth-error-confirm' : 'auth-form-error'}
+              />
+              {fieldErrors.confirm && <p className="is-error" id="auth-error-confirm" role="alert">{fieldErrors.confirm}</p>}
+            </label>
+          )}
 
           {renderCaptchaPanel()}{/* 验证码交互区：image / slider / 第三方 SDK，off 模式不输出节点 */}
 

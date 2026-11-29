@@ -9,3 +9,4 @@ export { AdminErrorBar } from './AdminErrorBar'; // 共享错误条：文案 + �
 export { AdminSkeleton } from './AdminSkeleton'; // 共享骨架：卡片 / 行 / 详情三态
 export type { AdminSkeletonVariant } from './AdminSkeleton'; // 骨架形态类型
 export { AdminFieldError } from './AdminFieldError'; // 字段级就地红字
+export { AdminConfirmDialog } from './AdminConfirmDialog'; // 共享确认弹窗：替代原生 confirm

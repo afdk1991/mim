@@ -226,18 +226,28 @@ export function Legal({ kind }: LegalProps) {
     navigatePath(baseOf() + 'account'); // 写地址栏并广播路由事件
   } // goAccount 结束
   return (
-    <article className="legal-page"> {/* 合规页根容器 */}
+    <article className="legal-page" id="legal-main"> {/* 合规页根容器：锚点供全站「跳至主内容」入口定位 */}
       {/* 页头：主标题 + 生效日期 / 更新时间行 */}
       <header className="legal-head">
         <h1>{doc.title}</h1> {/* 页面主标题 */}
-        <p className="legal-meta">生效日期：{doc.effective_date ?? '待补充：法务复核后填写正式生效日期'}　·　最近更新：2026-11-25</p> {/* 生效日期 / 更新时间行 */}
+        <p className="legal-meta">生效日期：{doc.effective_date ?? '待补充：法务复核后填写正式生效日期'}　·　最近更新：待补充（正式版本号与更新日期以发布说明为准）</p> {/* 生效日期 / 更新时间行：无版本源时显式占位，不写死日期 */}
       </header>
+
+      {/* 章节锚点目录：长文快速跳转，锚点与下方分节 id 一一对应 */}
+      {doc.sections.length > 1 && (
+        <nav className="legal-toc" aria-label={kind === 'help' ? '本页目录' : 'On this page'}>
+          {doc.sections.map((section, index) => (
+            <a key={section.heading} href={`#legal-section-${index}`}>{section.heading}</a>
+          ))}
+        </nav>
+      )}
+
       {/* 分节骨架：逐节渲染标题与段落，占位行原样保留以便后续补写 */}
-      {doc.sections.map((section) => (
-        <section className="legal-section" key={section.heading}> {/* 单个分节 */}
+      {doc.sections.map((section, index) => (
+        <section className="legal-section" id={`legal-section-${index}`} key={section.heading}> {/* 单个分节：锚点供目录跳转 */}
           <h2>{section.heading}</h2> {/* 分节标题 */}
-          {section.paragraphs.map((paragraph, index) => (
-            <p key={index}>{paragraph}</p> // 单条正文段落
+          {section.paragraphs.map((paragraph, pIndex) => (
+            <p key={pIndex}>{paragraph}</p> // 单条正文段落
           ))}
         </section>
       ))}
@@ -252,6 +262,12 @@ export function Legal({ kind }: LegalProps) {
       <footer className="legal-note">
         本文为结构骨架，正式条款待法务复核后发布；页面中标注「待补充」的事项尚未确认，不构成承诺。
       </footer>
+      {/* 章节目录局部样式：独立文件不污染全局表 */}
+      <style>{`
+        .legal-toc { display: flex; flex-wrap: wrap; gap: 10px; margin: var(--sp-3, 12px) 0; }
+        .legal-toc a { font-size: var(--fs-sm); color: var(--text-muted); text-decoration: none; }
+        .legal-toc a:hover { color: inherit; text-decoration: underline; }
+      `}</style>
     </article>
   );
 } // Legal 结束

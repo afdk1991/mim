@@ -19,6 +19,7 @@ import type { CommunityPost, CommunityThreadDetail } from '../api'; // 详情 / 
 import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明
 import { useDialogTrap } from '../a11y'; // 弹窗焦点陷阱：Tab 循环 + Esc 关闭 + 焦点归还
 import { currentSiteOptions } from '../site-options'; // 站点选项：搜索占位、热词与默认排序口径
+import { pushSearchHistory } from '../lib/local-prefs.js'; // 本地偏好：搜索历史 LRU 记录
 import { // 社区补齐端点
   boardReports,
   createReport,
@@ -111,10 +112,17 @@ export function ReportDialog(props: { // 举报弹窗
 }) { // 组件开始
   const [reason, setReason] = useState<'spam' | 'abuse' | 'illegal' | 'porn' | 'other'>('spam'); // 原因
   const [detail, setDetail] = useState(''); // 补充说明
+  const [detailError, setDetailError] = useState<string | null>(null); // 说明字段行内错误
   const [busy, setBusy] = useState(false); // 提交中
   const [error, setError] = useState<string | null>(null); // 局部错误
 
-  async function submit() { // 提交举报
+  async function submit() { // 提交举报：先做行内校验，通过后再落举报单
+    // 选「其他」时必须补充说明；其余原因说明可留空
+    const fieldError = reason === 'other' && !detail.trim()
+      ? (props.locale === 'en-US' ? 'Please describe the issue when reason is "Other".' : '选择「其他」时请补充具体说明')
+      : null;
+    setDetailError(fieldError);
+    if (fieldError) return; // 校验不通过不发请求
     setBusy(true); // 防重复
     try { // 捕获服务端错误
       await createReport({ target_type: props.targetType, target_id: props.targetId, reason, detail: detail.trim() || undefined }); // 落举报单
@@ -135,9 +143,10 @@ export function ReportDialog(props: { // 举报弹窗
         </select>
       </label>
       <label className="mim-cm-field">补充说明
-        <textarea value={detail} onChange={(e) => setDetail(e.target.value)} rows={3} maxLength={500} placeholder="可留空；写清具体问题便于版主判断" />
+        <textarea value={detail} onChange={(e) => { setDetail(e.target.value); setDetailError(null); }} rows={3} maxLength={500} aria-invalid={Boolean(detailError)} placeholder="可留空；写清具体问题便于版主判断" />
+        {detailError && <span className="mim-cm-error">{detailError}</span>}
       </label>
-      {error && <p className="mim-cm-error">{error}</p>}
+      {error && <p className="mim-cm-error" role="status">{error}</p>}
       <div className="mim-cm-actions">
         <button type="button" onClick={props.onClose}>取消</button>
         <button type="button" className="is-primary" disabled={busy} onClick={() => void submit()}>{busy ? '提交中…' : '提交举报'}</button>
@@ -220,7 +229,7 @@ export function NotificationBell(props: { // 通知铃铛
             </span>
           </div>
           {error && ( // 通知错误条：文案旁给局部重试，重新拉取通知列表
-            <p className="mim-cm-error">
+            <p className="mim-cm-error" role="status">
               {error}
               <button type="button" className="mim-cm-retry" onClick={() => void refresh()}>{props.locale === 'en-US' ? 'Retry' : '重试'}</button>
             </p>
@@ -385,6 +394,7 @@ export function SearchPanel(props: { // 搜索面板
       setTotal(data.total); // 同步总数
       setSearched(true); // 标记已搜
       setError(null); // 清空错误
+      if (!append) pushSearchHistory(keyword); // 首页检索成功后写入搜索历史（加载更多不重复记录）
     } catch (err) { // 失败提示
       setError(errorText(props.locale, err)); // 展示原因
     } finally { // 解锁
@@ -425,7 +435,7 @@ export function SearchPanel(props: { // 搜索面板
         </div>
       )}
       {error && ( // 搜索错误条：重试按当前关键词重新检索一次
-        <p className="mim-cm-error">
+        <p className="mim-cm-error" role="status">
           {error}
           <button type="button" className="mim-cm-retry" onClick={() => void run(0, false)}>{props.locale === 'en-US' ? 'Retry' : '重试'}</button>
         </p>
@@ -459,13 +469,21 @@ export function ModerationPanel(props: { // 举报处理
   const [items, setItems] = useState<CommunityReportItem[]>([]); // 举报
   const [total, setTotal] = useState(0); // 总数
   const [busy, setBusy] = useState(false); // 请求中
+  const [loadingMore, setLoadingMore] = useState(false); // 加载更多中间态
   const [error, setError] = useState<string | null>(null); // 权限 / 网络错误
 
-  async function load(next: 'open' | 'resolved' | 'dismissed') { // 读取队列
+  async function load(next: 'open' | 'resolved' | 'dismissed', append = false) { // 读取队列；append=true 在既有 offset 契约内追加下一页
     setBusy(true); // 防重复
     try { // 非版主会 403
-      const data = await boardReports(props.boardSlug, { status: next, limit: 50 }); // 一页 50 条足够工作台
-      setItems(data.items); // 覆盖
+      const data = await boardReports(props.boardSlug, { status: next, limit: 50, offset: append ? items.length : 0 }); // 后端支持 offset/limit
+      if (append) { // 追加模式：按主键去重合并
+        setItems((prev) => {
+          const seen = new Set(prev.map((row) => row.id)); // 已有主键
+          return [...prev, ...data.items.filter((row) => !seen.has(row.id))]; // 合并新页
+        });
+      } else { // 首读 / 切状态：整份覆盖
+        setItems(data.items);
+      }
       setTotal(data.total); // 总数
       setError(null); // 清空错误
     } catch (err) { // 展示错误
@@ -473,6 +491,13 @@ export function ModerationPanel(props: { // 举报处理
     } finally { // 解锁
       setBusy(false); // 恢复按钮
     } // 结束
+  } // 函数结束
+
+  /** 加载更多：既有 offset 契约内翻下一页，不新增后端参数。 */
+  async function loadMore() {
+    if (loadingMore || items.length >= total) return; // 防重复且无下一页时不请求
+    setLoadingMore(true);
+    try { await load(status, true); } finally { setLoadingMore(false); }
   } // 函数结束
 
   useEffect(() => { setStatus('open'); void load('open'); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [props.boardSlug, props.locale]);
@@ -501,7 +526,7 @@ export function ModerationPanel(props: { // 举报处理
         <span className="mim-cm-hint">共 {total} 条</span>
       </div>
       {error && ( // 举报队列错误条：重试按当前状态重新拉取工作台
-        <p className="mim-cm-error">
+        <p className="mim-cm-error" role="status">
           {error}
           <button type="button" className="mim-cm-retry" onClick={() => void load(status)}>{props.locale === 'en-US' ? 'Retry' : '重试'}</button>
         </p>
@@ -523,6 +548,13 @@ export function ModerationPanel(props: { // 举报处理
           )}
         </div>
       ))}
+      {!error && items.length > 0 && items.length < total && ( // 队列仍有下一页时给加载更多入口
+        <div className="mim-cm-search-row" style={{ justifyContent: 'center' }}>
+          <button type="button" disabled={loadingMore || busy} onClick={() => void loadMore()}>
+            {loadingMore ? (props.locale === 'en-US' ? 'Loading…' : '加载中…') : (props.locale === 'en-US' ? 'Load more' : '加载更多')}
+          </button>
+        </div>
+      )}
     </div>
   );
 } // 组件结束

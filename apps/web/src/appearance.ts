@@ -17,7 +17,6 @@ const MODE_KEY = 'mim.theme.mode';
 export interface ResolvedTheme {
   accent: string; // 主色（合法 HEX）
   background: string; // 页面底色（合法 HEX）
-  navLayout: string; // 导航布局口径（透传，供 CSS 与后续布局消费）
   listStyle: 'card' | 'list' | 'compact'; // 列表样式：卡片 / 单行列表 / 紧凑密度
   radius: number; // 圆角（px，0–32）
   font: string; // 字体族（空串表示沿用系统字体栈）
@@ -61,7 +60,6 @@ export function setThemeMode(mode: ThemeMode): void {
 export const DEFAULT_THEME: ResolvedTheme = {
   accent: '#3b6ef5', // 主色：与 tokens.css 浅色主色一致
   background: '#f5f6f7', // 页面底色：与 tokens.css 浅色底一致
-  navLayout: 'top', // 导航布局口径
   listStyle: 'card', // 列表样式：卡片
   radius: 8, // 主圆角：与 tokens.css 的 --theme-radius 默认值一致（zibll 口径 8px）
   font: '', // 字体族：空串沿用系统字体栈
@@ -187,7 +185,6 @@ export function resolveTheme(raw: ThemeSettings | null | undefined): ResolvedThe
   return { // 返回当前函数的处理结果
     accent: safeColor(t.accent, DEFAULT_THEME.accent), // 对象字段 accent：记录一项配置或数据
     background: safeColor(t.background, DEFAULT_THEME.background), // 对象字段 background：记录一项配置或数据
-    navLayout: typeof t.nav_layout === 'string' && t.nav_layout ? t.nav_layout : DEFAULT_THEME.navLayout, // 对象字段 navLayout：记录一项配置或数据
     listStyle, // 执行当前业务步骤
     radius, // 执行当前业务步骤
     font: typeof t.font === 'string' ? t.font.trim() : '', // 对象字段 font：记录一项配置或数据
@@ -235,7 +232,6 @@ export function applyThemeVars(theme: ResolvedTheme): void {
   if (theme.font) root.style.setProperty('--font-family', theme.font); // 自定义字体族
   else root.style.removeProperty('--font-family'); // 未配置则回落系统字体栈
   root.dataset.listStyle = theme.listStyle; // 列表样式口径，供布局与列表容器变体选择器消费
-  root.dataset.navLayout = theme.navLayout; // 导航布局口径透传
 } // 代码块结束
 
 /** 内置导航项类型（与 router.ts AppView 对齐，这里用字符串解耦避免循环依赖）。 */

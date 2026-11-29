@@ -26,12 +26,16 @@ import {
 } from '../lib/payments';
 // 引入渠道展示名：provider 代号翻译成当前语言可读名
 import { providerLabel } from '../lib/checkout';
+// 引入优惠码提交前格式校验纯函数（口径对齐后端 zod min1 max40）
+import { validateCouponCode } from '../lib/checkout-validators';
 // 引入词条翻译函数：按 locale 取页面文案
 import { tr } from '../lib/messages';
 // 引入二维码组件：把支付码文本渲染成可扫码图像
 import { QrCode } from '../components/QrCode';
 // 引入详情骨架：首屏占位与真实收银台面板同表面
 import { DetailSkeleton } from '../components/list-skeleton';
+// 引入空态共享组件：缺意图直达时给插图 + 引导
+import { EmptyState } from '../empty-state';
 
 // 组件对外契约：接收当前语言用于文案、金额与渠道名展示
 interface Props {
@@ -65,11 +69,20 @@ export function Checkout({ locale }: Props) {
   const [couponCode, setCouponCode] = useState(''); // 优惠码输入值
   const [couponResult, setCouponResult] = useState<{ valid: boolean; discount_cents: number } | null>(null); // 核验结果
   const [couponError, setCouponError] = useState<string | null>(null); // 核验失败文案
+  const [missingIntent, setMissingIntent] = useState(false); // 缺意图直达标记：地址栏既无 intent 也无合法 purpose/ref
+  const [refreshError, setRefreshError] = useState<string | null>(null); // 手动刷新失败独立提示，不覆盖主错误面板
   const [reloadTick, setReloadTick] = useState(0); // 重试计数：递增后重跑创建/查询编排，局部刷新不整页 reload
 
   /** 核验优惠码：按当前应付金额预览命中规则与实减；失败回显服务端原因，不阻断支付 */
   async function applyCoupon() {
-    if (!intent || !couponCode.trim()) return; // 无意图或空码不发请求
+    if (!intent) return; // 无意图不发请求
+    // 提交前格式前置校验：空码 / 超长码就地拦截，不打后端
+    const codeErr = validateCouponCode(couponCode, locale);
+    if (codeErr) {
+      setCouponResult(null); // 清空旧命中
+      setCouponError(codeErr); // 就地展示格式错误
+      return;
+    }
     setCouponError(null); // 清空旧错误
     try {
       const res = await api.coupon.validate(couponCode.trim(), intent.amount_cents); // 预校验不消耗次数
@@ -102,14 +115,20 @@ export function Checkout({ locale }: Props) {
     const q = queryRef.current; // 地址栏解析出的查询参数快照
     setLoading(true); // 副作用开始：重置加载态
     setError(null); // 副作用开始：清空上一轮错误
+    setMissingIntent(false); // 副作用开始：复位缺意图标记
 
     // 主流程包成异步 IIFE：先创建意图（如需）再查询与轮询，异常统一落入错误面板
     (async () => {
+      let noIntent = false; // 缺意图直达标记：catch 据此决定走空态还是错误面板
       try { // 开始捕获创建与查询流程异常
         let intentId = q.intentId; // 已有意图入口：直接取用意图编号
         if (!intentId) { // 无意图编号：按用途 / 关联对象现场创建
           const purpose = PURPOSES.find((p) => p === q.purpose) as Purpose | undefined; // 命中白名单才认可用途，否则按非法入参抛错
-          if (!purpose || !q.refId) throw new Error('missing intent reference'); // 用途或关联对象缺失：无法创建意图
+          if (!purpose || !q.refId) { // 用途或关联对象缺失：无法创建意图，走专门空态引导
+            noIntent = true; // 本地标记同步给 catch 分支
+            setMissingIntent(true); // 标记缺意图直达，渲染引导空态而非危险错误面板
+            throw new Error('missing intent reference'); // 中断后续编排，交 catch 结束加载态
+          }
           const created = await api.commerce.createIntent({ // 现场创建支付意图
             purpose, // 计费用途：订单 / 会员 / 资产 / 充值
             ref_id: q.refId, // 关联业务对象标识，用于后端落账对应
@@ -131,7 +150,8 @@ export function Checkout({ locale }: Props) {
           }, POLL_MS); // 轮询间隔结束
         } // 待支付才启轮询的分支结束
       } catch (err) { // 捕获创建 / 查询异常：翻译为可读文案
-        if (!cancelled) setError(errorText(locale, err)); // 未卸载则翻译并展示错误
+        if (cancelled) return; // 已卸载：丢弃结果
+        if (!noIntent) setError(errorText(locale, err)); // 缺意图直达走空态引导，不叠危险错误面板
       } finally { // 收尾：无论成败都结束加载态
         if (!cancelled) setLoading(false); // 未卸载则关闭加载提示
       } // 异常与收尾分支结束
@@ -189,6 +209,16 @@ export function Checkout({ locale }: Props) {
         </section>
       ) : null}
 
+      {/* 缺意图直达：地址栏既无 intent 编号也无合法 purpose/ref，给明确空态与引导，不展示空白收银台 */}
+      {missingIntent && !loading && (
+        <EmptyState
+          kind="cart"
+          title={tr(locale, 'web.checkout.missingIntent')}
+          hint={tr(locale, 'web.checkout.missingIntentHint')}
+          action={<button type="button" className="btn ghost" onClick={() => navigatePath(pathOf('community'))}>{tr(locale, 'web.return.browseCommunity')}</button>}
+        />
+      )}
+
       {/* 意图已回填且无错误时才渲染收银台主面板 */}
       {intent && !error && (
         <section className="panel checkout-panel">{/* 收银台主面板：金额渠道 / 二维码 / 操作区 / 状态条 */}
@@ -203,21 +233,17 @@ export function Checkout({ locale }: Props) {
             </div>{/* 结束渠道区块 */}
           </div>{/* 结束元信息行 */}
 
-          {/* 金额拆解：应付 / 优惠 / 平台服务费 0。
+          {/* 金额拆解：优惠 / 平台服务费（应付金额已在上一行列示，这里不重复渲染）。
               口径对齐：Stripe 定价页附加费逐项列示（https://stripe.com/pricing ）、
               PayPal 结账信息最小化（https://www.paypal.com/business ）、
               有赞公开交易规则（https://www.youzan.com/ ）。 */}
           <div className="checkout-meta">
             <div>
-              <span className="hint">{tr(locale, 'web.checkout.amount')}</span>
-              <strong className="checkout-amount">{formatCurrency(intent.amount_cents, 'CNY', locale)}</strong>
-            </div>
-            <div>
-              <span className="hint">{locale === 'en-US' ? 'Discount' : '优惠'}</span>
+              <span className="hint">{tr(locale, 'web.checkout.discount')}</span>
               <span className="deploy-badge muted">-{formatCurrency(couponResult?.valid ? couponResult.discount_cents : 0, 'CNY', locale)}</span>
             </div>
             <div>
-              <span className="hint">{locale === 'en-US' ? 'Service fee' : '平台服务费'}</span>
+              <span className="hint">{tr(locale, 'web.checkout.serviceFee')}</span>
               <span className="deploy-badge muted">0</span>
             </div>
           </div>
@@ -257,9 +283,14 @@ export function Checkout({ locale }: Props) {
                 {tr(locale, 'web.checkout.openAlipay')}{/* 外链按钮文案 */}
               </a>
             ) : null}
-            <button type="button" className="btn ghost" onClick={() => void load(intent.id)}>{/* 手动刷新按钮：复核一次最新结果 */}
+            <button type="button" className="btn ghost" onClick={() => {
+              setRefreshError(null); // 清空旧的手动刷新错误
+              // 手动复核显式补 .catch：查询失败落到独立提示位，不产生未捕获 Promise
+              void load(intent.id).catch((err) => setRefreshError(errorText(locale, err)));
+            }}>{/* 手动刷新按钮：复核一次最新结果 */}
               {tr(locale, 'web.checkout.refresh')}{/* 手动刷新文案 */}
             </button>{/* 结束手动刷新按钮 */}
+            {refreshError ? <p className="chat-error" role="alert">{refreshError}</p> : null}{/* 手动刷新失败独立提示位 */}
           </div>{/* 结束操作区 */}
 
           {/* 线下渠道提示 */}

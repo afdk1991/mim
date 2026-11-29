@@ -6,8 +6,8 @@ import type { Locale } from '@mim/i18n';
 import { api } from '../api';
 // 帖子类型
 import type { CommunityThread } from '../api/types';
-// 站内深链接跳转：精选帖进入社区详情
-import { navigatePath, pathOf } from '../router';
+// 站内深链接跳转：精选帖进入社区详情；VIEW_SEGMENTS 为视图数唯一真源
+import { navigatePath, pathOf, VIEW_SEGMENTS } from '../router';
 // 首页商品货架：完整展示商城全部商品（只浏览与跳转，不下单）
 import { ProductShelf } from '../components/product-shelf';
 // 空态共享组件：失败 / 空精选区给出插图 + 说明 + 操作
@@ -104,9 +104,9 @@ export function Home({ locale, onNavigate }: HomeProps) {
           </button>
         </div>
         <div className="pd-hero-stats"> {/* 指标条：真实结构信息，不编造业务数据 */}
-          <div className="pd-hero-stat"><strong>3</strong><span>{isEn ? 'Core entries' : '核心入口'}</span></div> {/* 三个一级入口 */}
-          <div className="pd-hero-stat"><strong>0</strong><span>{isEn ? 'Read barriers' : '阅读门槛'}</span></div> {/* 匿名可读，无需登录 */}
-          <div className="pd-hero-stat"><strong>8</strong><span>{isEn ? 'Views' : '页面视图'}</span></div> {/* 路由内的视图总数 */}
+          <div className="pd-hero-stat"><strong>{ENTRIES.length}</strong><span>{isEn ? 'Core entries' : '核心入口'}</span></div> {/* 入口卡数量由 ENTRIES 配置派生，不写死 */}
+          <div className="pd-hero-stat"><strong>0</strong><span>{isEn ? 'Read barriers' : '阅读门槛'}</span></div> {/* 公开内容匿名可读；付费墙仍由服务端按帖判定 */}
+          <div className="pd-hero-stat"><strong>{Object.keys(VIEW_SEGMENTS).length}</strong><span>{isEn ? 'Views' : '页面视图'}</span></div> {/* 视图总数由路由常量派生，避免下线模块后数字漂移 */}
         </div>
       </section>
 

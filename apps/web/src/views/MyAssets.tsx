@@ -58,7 +58,7 @@ export function MyAssets({ locale }: { locale: Locale }) { // 个人中心「我
       {/* 三态互斥：加载 → 错误 → 空列表，其余渲染已购清单 */}
       {loading ? <ListSkeleton count={4} variant="row" /> : null} // 首屏行骨架：与真实清单同表面，加载完成原位替换
       {error ? ( // 错误条：重试递增 reloadTick 重新拉取我的资产
-        <div className="asset-error error-row">
+        <div className="asset-error error-row" role="status">
           <span>{error}</span>
           <button type="button" className="asset-btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{isZh ? '重试' : 'Retry'}</button>
         </div>
@@ -73,7 +73,7 @@ export function MyAssets({ locale }: { locale: Locale }) { // 个人中心「我
           <li key={`${item.code}-${item.created_at}`} className="asset-mine-item"> {/* 单条购买记录 */}
             {/* 缩略封面：无封面时退化为类型名 */}
             <span className="asset-mine-cover"> {/* 封面容器 */}
-              {item.cover_url ? <img src={assetUrl(item.cover_url)} srcSet={coverSrcset(item.cover_url)} alt="" loading="lazy" decoding="async" /> : <span>{KIND_LABEL[item.kind][isZh ? 'zh' : 'en']}</span>} {/* 有图用图，无图占位 */}
+              {item.cover_url ? <img src={assetUrl(item.cover_url)} srcSet={coverSrcset(item.cover_url)} alt={`${item.title} 封面`} loading="lazy" decoding="async" /> : <span>{KIND_LABEL[item.kind][isZh ? 'zh' : 'en']}</span>} {/* 有图用图，无图占位 */}
             </span> {/* 封面容器结束 */}
             {/* 文字区：类型、标题、简介、实付金额与购买时间 */}
             <div className="asset-mine-body"> {/* 文字区容器 */}
@@ -87,8 +87,16 @@ export function MyAssets({ locale }: { locale: Locale }) { // 个人中心「我
             </div> {/* 文字区结束 */}
             {/* 操作区：有文件直链就给「打开 / 下载」，始终保留回详情页的入口 */}
             <div className="asset-mine-actions"> {/* 操作区容器 */}
-              {item.file_url ? ( // 仅当服务端下发了访问地址
-                <a className="asset-btn primary" href={assetUrl(item.file_url)} target="_blank" rel="noreferrer"> {/* 文件直链 */}
+              {item.file_url ? ( // 仅当服务端下发了访问地址；下载前二次确认，复用前台既有 confirm 口径
+                <a
+                  className="asset-btn primary"
+                  href={assetUrl(item.file_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => { // 未确认则拦截跳转，避免误触新标签打开外部文件
+                    if (!window.confirm(isZh ? '将在新标签页打开下载文件，是否继续？' : 'Open the download in a new tab?')) event.preventDefault();
+                  }}
+                > {/* 文件直链 */}
                   {isZh ? '打开 / 下载' : 'Open / download'} {/* 按钮文案 */}
                 </a> // 直链结束
               ) : null}

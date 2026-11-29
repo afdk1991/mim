@@ -24,6 +24,7 @@ export interface UseImSocket {
   connected: boolean; // 是否已连接
   state: ConnectionState; // 连接状态详情
   send: (frame: Omit<ImFrame, 'id'> & { id?: string }) => string | undefined; // 发送帧
+  reconnect: () => void; // 手动重连：复位关闭标记并重开 WebSocket
   onFrame: (cb: (frame: ImFrame) => void) => () => void; // 注册帧回调，返回注销函数
   onMessage: (cb: (message: unknown) => void) => () => void; // 注册新消息回调
   onCall: (cb: (frame: ImFrame) => void) => () => void; // 注册通话信令回调
@@ -66,6 +67,11 @@ export function useImSocket(): UseImSocket {
     return socketRef.current?.send(frame); // 无实例时返回 undefined
   }, []); // 代码块结束
 
+  // 手动重连：连接被判定断开后由用户点击触发；connect() 内部复位 closedByUser 并重开握手
+  const reconnect = useCallback(() => {
+    socketRef.current?.connect(); // 无实例（未登录）时为空操作
+  }, []); // 代码块结束
+
   // 注册帧回调：返回注销函数，effect 清理时调用
   const onFrame = useCallback((cb: (frame: ImFrame) => void) => {
     frameCbs.current.add(cb); // 加入集合
@@ -90,6 +96,7 @@ export function useImSocket(): UseImSocket {
     connected: state === 'open', // 便捷的已连接布尔值
     state, // 完整状态
     send, // 发送方法
+    reconnect, // 手动重连入口
     onFrame, // 帧回调注册
     onMessage, // 消息回调注册
     onCall, // 通话回调注册

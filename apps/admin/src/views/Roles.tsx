@@ -2,11 +2,11 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react'; // 表单、编辑态、在途标记等局部状态全部由 useState 承载
 // 只引入本视图用到的类型与接口函数
-import type { Credential, PermissionView, RoleView } from '../api';
+import type { Credential, PermissionView, RoleView } from '../api'; // 业务步骤
 import { createRole, deleteRole, describeError, listPermissions, listRoles, replaceRolePermissions, updateRole } from '../api'; // RBAC 接口集：角色增删改查与权限点读取（读需 rbac:read、写需 rbac:write），describeError 统一错误文案
 // 通用异步加载钩子
 import { useAsync } from '../hooks';
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗
 
 // 组件入参
 interface RolesProps {
@@ -66,10 +66,59 @@ export function Roles({ credential, permissions }: RolesProps) {
   // 错误与成功提示
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null); // 成功提示文案，null 表示无提示
+  // 权限点检索词：编辑矩阵与新建表单共用同一过滤口径
+  const [permQuery, setPermQuery] = useState('');
+  // 待删除角色码：非空时弹出共享确认弹窗，确认后才走删除接口
+  const [confirmDeleteCode, setConfirmDeleteCode] = useState<string | null>(null);
 
   // 全部角色与权限点：加载完成前为空数组
   const roles = state.data?.roles ?? [];
   const allPermissions = state.data?.permissions ?? []; // 全部权限点：编辑矩阵与新建表单的勾选来源
+
+  // 按检索词过滤权限点：命中权限码或多语言名称即保留，空词不过滤
+  const filteredPermissions = allPermissions.filter((permission) => {
+    const q = permQuery.trim().toLowerCase(); // 归一化检索词
+    if (!q) return true; // 空检索词保留全部
+    return (
+      permission.code.toLowerCase().includes(q) || // 权限码命中
+      pickLocale(permission.name, permission.code).toLowerCase().includes(q) // 名称命中
+    );
+  }); // filteredPermissions 结束
+
+  /** 渲染一组权限勾选网格：按权限码冒号前的资源前缀分组，组内逐点复选项 */
+  function renderPermGrid(
+    items: PermissionView[],
+    selected: string[],
+    toggle: (code: string) => void,
+    disabled: boolean,
+  ) {
+    // 先按资源前缀聚合：catalog / rbac / community …
+    const byGroup = new Map<string, PermissionView[]>();
+    for (const permission of items) {
+      const prefix = permission.code.includes(':') ? permission.code.split(':')[0] : '其他'; // 无前缀归到「其他」
+      const bucket = byGroup.get(prefix) ?? [];
+      bucket.push(permission);
+      byGroup.set(prefix, bucket);
+    }
+    return Array.from(byGroup.entries()).map(([prefix, list]) => (
+      <div className="perm-group" key={prefix}>
+        <div className="perm-group-title">{prefix}</div>
+        <div className="perm-grid">
+          {list.map((permission) => (
+            <label className="perm-item" key={permission.code}>
+              <input
+                type="checkbox"
+                checked={selected.includes(permission.code)}
+                disabled={disabled}
+                onChange={() => toggle(permission.code)}
+              />
+              <span><code>{permission.code}</code></span>
+            </label>
+          ))}
+        </div>
+      </div>
+    ));
+  } // renderPermGrid 结束
 
   // 开始编辑某角色的权限
   function startEdit(role: RoleView) {
@@ -141,10 +190,8 @@ export function Roles({ credential, permissions }: RolesProps) {
     } // finally 结束
   } // saveRename 结束
 
-  // 删除角色
-  async function remove(code: string) {
-    // 二次确认：删除不可撤销，被引用时后端会拒绝
-    if (!window.confirm(`确认删除角色「${code}」？删除后不可恢复。`)) return;
+  // 实际删除角色：仅在共享确认弹窗确认后调用，被引用时后端会拒绝
+  async function doRemove(code: string) {
     // 清空提示
     setError(null); // 清掉旧错误
     setNotice(null); // 清掉旧成功提示
@@ -165,7 +212,16 @@ export function Roles({ credential, permissions }: RolesProps) {
       // 解除在途
       setBusy(null);
     } // finally 结束
-  } // remove 结束
+  } // doRemove 结束
+
+  // 复制为新角色：把名称与权限组合填进新建表单，角色码留空由运营新填；不新增端点
+  function copyAsNew(role: RoleView) {
+    setNewCode(''); // 角色码不可复用，留空待填
+    setNewName(pickLocale(role.name, role.code)); // 预填名称
+    setNewSelected([...role.permissions]); // 复制权限集合
+    setError(null); // 清掉旧错误
+    setNotice(null); // 清掉旧成功提示
+  } // copyAsNew 结束
 
   // 新建角色
   async function submitCreate(event: FormEvent) {
@@ -336,11 +392,19 @@ export function Roles({ credential, permissions }: RolesProps) {
                           > {/* 改名按钮属性区结束 */}
                             改名 {/* 按钮文案 */}
                           </button> {/* 改名按钮结束 */}
+                          <button /* 复制新建按钮 */
+                            className="btn ghost" /* 幽灵按钮：复制角色到新建表单 */
+                            type="button" /* 防误提交 */
+                            disabled={!canWrite || busy !== null} /* 无写权限或在途时禁用 */
+                            onClick={() => copyAsNew(role)} /* 复制名称与权限，走既有新建提交链路 */
+                          > {/* 复制新建按钮属性区结束 */}
+                            复制新建 {/* 按钮文案 */}
+                          </button> {/* 复制新建按钮结束 */}
                           <button /* 删除角色按钮 */
                             className="btn danger" /* 危险按钮：删除角色 */
                             type="button" /* 防误提交 */
                             disabled={!canWrite || role.builtin || busy !== null} /* 无权限 / 内置角色 / 在途时禁用 */
-                            onClick={() => void remove(role.code)} /* 删除角色（DELETE，需 rbac:write）；被用户引用时后端返回 409 */
+                            onClick={() => setConfirmDeleteCode(role.code)} /* 先弹共享确认，确认后才走 DELETE */
                           > {/* 删除按钮属性区结束 */}
                             删除 {/* 按钮文案 */}
                           </button> {/* 删除按钮结束 */}
@@ -378,22 +442,21 @@ export function Roles({ credential, permissions }: RolesProps) {
             // superadmin 固定全权限，后端也会拒绝覆盖
             <div className="hint">superadmin 为内置超管角色，权限不可调整</div>
           ) : null} {/* 非超管不渲染提示 */}
-          <div className="perm-grid"> {/* 权限点勾选网格 */}
-            {allPermissions.map((permission) => ( // 遍历内置权限点（catalog:read/write、rbac:read/write 等共 8 个）渲染复选项
-              // 每个权限点一个复选项
-              <label className="perm-item" key={permission.code}> {/* 单项容器，权限码作 key */}
-                <input /* 编辑态权限勾选框 */
-                  type="checkbox" /* 复选框 */
-                  checked={draft.includes(permission.code)} /* 勾选态取自权限草稿 */
-                  disabled={editing === 'superadmin' || busy !== null} /* 超管或在途时禁用 */
-                  onChange={() => setDraft((current) => toggleCode(current, permission.code))} /* 不可变方式勾选/取消该权限码 */
-                /> {/* 复选框结束 */}
-                <span> {/* 文案容器 */}
-                  <code>{permission.code}</code> {/* 权限码等宽展示，如 catalog:read */}
-                </span> {/* 文案容器结束 */}
-              </label> // 单项容器结束（回到 allPermissions.map 回调的 JS 上下文）
-            ))} {/* 权限点遍历结束 */}
-          </div> {/* 权限点网格结束 */}
+          <div className="form inline" style={{ marginBottom: 'var(--sp-2)' }}>
+            <label className="grow">权限点检索
+              <input
+                value={permQuery}
+                onChange={(event) => setPermQuery(event.target.value)}
+                placeholder="按权限码或名称过滤"
+              />
+            </label>
+          </div>
+          {renderPermGrid(
+            filteredPermissions,
+            draft,
+            (code) => setDraft((current) => toggleCode(current, code)),
+            editing === 'superadmin' || busy !== null,
+          )}
         </div> // 权限矩阵面板结束（回到 editing 三元分支的 JS 上下文）
       ) : null} {/* 非编辑态不渲染 */}
 
@@ -422,22 +485,21 @@ export function Roles({ credential, permissions }: RolesProps) {
               /> {/* 名称输入框结束 */}
             </label> {/* 名称字段结束 */}
           </div> {/* 字段行结束 */}
-          <div className="perm-grid"> {/* 初始权限勾选网格 */}
-            {allPermissions.map((permission) => ( // 遍历权限点渲染复选项
-              // 初始权限勾选
-              <label className="perm-item" key={permission.code}> {/* 单项容器，权限码作 key */}
-                <input /* 新建表单初始权限勾选框 */
-                  type="checkbox" /* 复选框 */
-                  checked={newSelected.includes(permission.code)} /* 勾选态取自 newSelected */
-                  disabled={!canWrite || busy !== null} /* 无写权限或在途时禁用 */
-                  onChange={() => setNewSelected((current) => toggleCode(current, permission.code))} /* 不可变方式勾选/取消该权限码 */
-                /> {/* 复选框结束 */}
-                <span> {/* 文案容器 */}
-                  <code>{permission.code}</code> {/* 权限码等宽展示 */}
-                </span> {/* 文案容器结束 */}
-              </label> // 单项容器结束（回到 allPermissions.map 回调的 JS 上下文）
-            ))} {/* 权限点遍历结束 */}
-          </div> {/* 初始权限网格结束 */}
+          <div className="form inline" style={{ marginBottom: 'var(--sp-2)' }}>
+            <label className="grow">权限点检索
+              <input
+                value={permQuery}
+                onChange={(event) => setPermQuery(event.target.value)}
+                placeholder="按权限码或名称过滤"
+              />
+            </label>
+          </div>
+          {renderPermGrid(
+            filteredPermissions,
+            newSelected,
+            (code) => setNewSelected((current) => toggleCode(current, code)),
+            !canWrite || busy !== null,
+          )}
           <div className="row"> {/* 提交按钮行 */}
             <button className="btn primary" type="submit" disabled={!canWrite || busy !== null}> {/* 提交按钮：无 rbac:write 或在途时禁用 */}
               {busy === 'create' ? '创建中…' : '创建角色'} {/* 在途时切换为进度文案，提示勿重复点击 */}
@@ -445,6 +507,20 @@ export function Roles({ credential, permissions }: RolesProps) {
           </div> {/* 提交按钮行结束 */}
         </form> {/* 新建表单结束 */}
       </div> {/* 新建角色面板结束 */}
+
+      {/* 删除确认：共享弹窗替代原生 confirm，确认后才走删除接口 */}
+      <AdminConfirmDialog
+        open={confirmDeleteCode !== null}
+        title="删除角色"
+        message={confirmDeleteCode ? `确认删除角色「${confirmDeleteCode}」？删除后不可恢复；被用户引用时后端会拒绝。` : ''}
+        confirmText="删除"
+        danger
+        onCancel={() => setConfirmDeleteCode(null)}
+        onConfirm={() => {
+          if (confirmDeleteCode) void doRemove(confirmDeleteCode);
+          setConfirmDeleteCode(null);
+        }}
+      />
     </div> // 页面根容器结束（回到 return 表达式的 JS 上下文）
   ); // return 结束
 } // Roles 组件结束

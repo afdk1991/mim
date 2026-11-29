@@ -45,6 +45,8 @@ export function PaymentReturn({ locale }: Props) {
   const [loading, setLoading] = useState(true);
   // 错误提示状态：查询失败或缺少意图编号时保存可读文案，null 表示无错误
   const [error, setError] = useState<string | null>(null);
+  // 手动刷新失败独立提示位：不覆盖结果面板，就近挂在刷新按钮下方
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   // 已轮询次数引用：跨轮询回调累加，达到 MAX_POLLS 即停表，不触发额外渲染
   const attemptsRef = useRef(0);
   // 重试计数：递增后重跑查询副作用，局部重试而非整页刷新
@@ -105,6 +107,15 @@ export function PaymentReturn({ locale }: Props) {
     }; // 清理函数结束
   }, [locale, reloadTick]); // locale 变化或主动重试时重跑：错误文案语言随当前语言刷新
 
+  /** 重新发起支付：优先携带原意图编号回收银台；意图缺失时按原用途 / 关联对象 / 渠道重建入口，不丢商品上下文 */
+  function retryPayment() {
+    if (!intent) { navigatePath(pathOf('checkout')); return; } // 无意图对象：回到空白收银台由用户重选
+    const query = intent.ref_id
+      ? `intent=${encodeURIComponent(intent.id)}` // 原意图仍在：直接带编号回收银台，保留原商品 / 渠道上下文
+      : `purpose=${encodeURIComponent(intent.purpose)}&ref=${encodeURIComponent(intent.ref_id)}&provider=${encodeURIComponent(intent.provider || 'alipay')}`;
+    navigatePath(pathOf('checkout', '', query)); // 携带上下文跳回收银台
+  }
+
   return ( // 进入页面 JSX 渲染
     <div className="page pay-return-page">{/* 回跳页外层容器 */}
       <header className="page-head">{/* 页面头部：标题 + 返回个人中心按钮 */}
@@ -138,15 +149,19 @@ export function PaymentReturn({ locale }: Props) {
                 type="button"
                 className="btn ghost"
                 onClick={() => {
-                  // 手动刷新：用户主动复核一次最新结果，不改变轮询计数
-                  void api.commerce.getIntent(intent.id).then((res) => {
-                    setIntent(res.intent); // 回填最新意图对象
-                    setStatus(classifyIntentStatus(res.intent.status)); // 重新归类界面状态
-                  }); // 手动查询回调结束
+                  setRefreshError(null); // 清空旧的手动刷新错误
+                  // 手动刷新：用户主动复核一次最新结果，不改变轮询计数；显式补 .catch 落到独立提示位
+                  void api.commerce.getIntent(intent.id)
+                    .then((res) => {
+                      setIntent(res.intent); // 回填最新意图对象
+                      setStatus(classifyIntentStatus(res.intent.status)); // 重新归类界面状态
+                    }) // 手动查询成功回调结束
+                    .catch((err) => setRefreshError(errorText(locale, err))); // 手动查询失败：就近提示，不吞异常
                 }}
               >
                 {tr(locale, 'web.checkout.refresh')}{/* 手动刷新按钮文案 */}
               </button>{/* 结束手动刷新按钮 */}
+              {refreshError ? <p className="chat-error" role="alert">{refreshError}</p> : null}{/* 手动刷新失败独立提示位 */}
             </>
           )}
           {/* 支付成功分支：成功提示 + 渠道金额 + 下一步（去订单 / 去社区） */}
@@ -158,10 +173,10 @@ export function PaymentReturn({ locale }: Props) {
               </p>{/* 渠道名与实付金额一行展示 */}
               <div className="deploy-columns">{/* 下一步操作行：查看订单 / 继续逛社区 */}
                 <button type="button" className="btn primary" onClick={() => navigatePath(pathOf('account'))}>{/* 查看订单：进个人中心订单分区 */}
-                  {locale === 'en-US' ? 'View orders' : '查看订单'}
+                  {tr(locale, 'web.return.viewOrders')}
                 </button>
                 <button type="button" className="btn ghost" onClick={() => navigatePath(pathOf('community'))}>{/* 去社区：完成支付后回到内容浏览 */}
-                  {locale === 'en-US' ? 'Browse community' : '去社区'}
+                  {tr(locale, 'web.return.browseCommunity')}
                 </button>
               </div>
             </>
@@ -170,9 +185,9 @@ export function PaymentReturn({ locale }: Props) {
           {status === 'failed' && (
             <>{/* 失败片段包裹 */}
               <strong className="danger">{tr(locale, 'web.return.failed')}</strong>{/* 失败主标题 */}
-              <p className="hint">{locale === 'en-US' ? 'Payment was not completed. You can try again.' : '支付未完成，可重新发起支付。'}</p>{/* 失败说明，按语言取一侧 */}
-              <button type="button" className="btn ghost" onClick={() => navigatePath(pathOf('checkout'))}>{/* 重新发起支付按钮 */}
-                {tr(locale, 'web.common.payNow')}{/* 重新发起支付按钮文案 */}
+              <p className="hint">{tr(locale, 'web.return.failedHint')}</p>{/* 失败说明，走本地字典双语 */}
+              <button type="button" className="btn ghost" onClick={retryPayment}>{/* 重新发起支付：携带原意图 / 商品上下文回收银台 */}
+                {tr(locale, 'web.return.retryPayment')}{/* 重新发起支付按钮文案 */}
               </button>{/* 结束失败态按钮 */}
             </>
           )}

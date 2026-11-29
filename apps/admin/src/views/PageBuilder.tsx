@@ -16,7 +16,7 @@ import {
 import type { AdminPageBlock, Credential } from '../api'; // 业务步骤
 // 通用异步加载钩子
 import { useAsync } from '../hooks'; // 业务步骤
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗
 
 /** 可装修页面：首页只对未登录访客渲染，论坛页保持现有视图 */
 const PAGES: Array<{ key: string; label: string; hint: string }> = [
@@ -133,6 +133,8 @@ export function PageBuilder({ credential, permissions }: PageBuilderProps) {
   const [page, setPage] = useState('home'); // 默认装修首页
   const [addKind, setAddKind] = useState('hero'); // 新增区块类型
   const [draft, setDraft] = useState<Draft | null>(null); // 当前编辑草稿
+  // 待删除区块：非空时弹出共享确认弹窗，确认后才走删除接口
+  const [confirmDelete, setConfirmDelete] = useState<AdminPageBlock | null>(null);
   const [busy, setBusy] = useState(false); // 写操作进行中
   const [error, setError] = useState(''); // 操作错误
   const [notice, setNotice] = useState(''); // 操作成功提示
@@ -246,11 +248,10 @@ export function PageBuilder({ credential, permissions }: PageBuilderProps) {
     ); // run 结束
   } // toggle 结束
 
-  /** 删除区块：二次确认后提交 */
-  function remove(block: AdminPageBlock): void {
-    if (!window.confirm(`确认删除「${summaryOf(block)}」？删除后需重新创建。`)) return; // 二次确认
+  /** 实际删除区块：仅在共享确认弹窗确认后提交 */
+  function doRemove(block: AdminPageBlock): void {
     void run(() => deletePageBlock(credential, page, block.id), '区块已删除', () => setDraft(null)); // 删除并关闭编辑器
-  } // remove 结束
+  } // doRemove 结束
 
   /** 渲染按区块类型定制的友好字段 */
   function renderFields(): ReactNode {
@@ -497,7 +498,7 @@ export function PageBuilder({ credential, permissions }: PageBuilderProps) {
               <button className="btn" disabled={busy || !canWrite} onClick={() => toggle(block)}>
                 {block.enabled ? '隐藏' : '恢复可见'}
               </button>
-              <button className="btn danger" disabled={busy || !canWrite} onClick={() => remove(block)}>
+              <button className="btn danger" disabled={busy || !canWrite} onClick={() => setConfirmDelete(block)}>
                 删除
               </button>
             </div>
@@ -525,6 +526,20 @@ export function PageBuilder({ credential, permissions }: PageBuilderProps) {
           </article>
         ))}
       </section>
+
+      {/* 删除确认：共享弹窗替代原生 confirm，确认后才走删除接口 */}
+      <AdminConfirmDialog
+        open={confirmDelete !== null}
+        title="删除区块"
+        message={confirmDelete ? `确认删除「${summaryOf(confirmDelete)}」？删除后需重新创建。` : ''}
+        confirmText="删除"
+        danger
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => {
+          if (confirmDelete) doRemove(confirmDelete);
+          setConfirmDelete(null);
+        }}
+      />
     </div>
   ); // return 结束
 } // PageBuilder 结束

@@ -18,7 +18,7 @@ import type { ImConversation, ImMember, ImMessage, ImUser } from '../api';
 // 聊天纯函数与常量：时间 / 体积 / 摘要 / 状态文案 / 撤回窗口 / 表情候选
 import { RECALL_WINDOW_MS, CHAT_EMOJIS, formatTime, messagePreview, statusMark } from './chat/format.js';
 // 聊天消息气泡：图片 / 文件
-import { ChatImageBubble, ChatFileBubble } from './chat/Bubbles.js';
+import { ChatImageBubble, ChatFileBubble, ChatTextBubble } from './chat/Bubbles.js';
 // IM socket hook：连接、发送、帧订阅
 import { useImSocket } from '../im/useImSocket';
 // 帧类型
@@ -43,7 +43,7 @@ export function Chat({ locale }: ChatProps) {
 
   // IM 实时套接字
   const im = useImSocket();
-  const { connected, send, onMessage, onCall, onFrame } = im; // 执行当前业务步骤
+  const { connected, state, reconnect, send, onMessage, onCall, onFrame } = im; // 执行当前业务步骤
 
   // ---------- 会话与消息状态 ----------
   const [conversations, setConversations] = useState<ImConversation[]>([]); // 会话列表
@@ -54,6 +54,9 @@ export function Chat({ locale }: ChatProps) {
   const [draft, setDraft] = useState(''); // 输入框文本
   const [sending, setSending] = useState(false); // 发送中
   const [error, setError] = useState<string | null>(null); // 错误提示
+  const [failedIds, setFailedIds] = useState<Set<string>>(new Set()); // 发送失败的本地消息 ID：保留气泡并给重发入口
+  // 直传阶段失败的附件草稿：保留 File 对象就地重试，不丢失待发文件；无既有上传进度端点，不硬造进度条
+  const [failedUploads, setFailedUploads] = useState<Array<{ key: string; file: File; kind: 'image' | 'file' }>>([]);
   const [loadingConversations, setLoadingConversations] = useState(true); // 会话列表首次加载中
   const [loadingMessages, setLoadingMessages] = useState(false); // 当前会话消息加载中
   const messagesEndRef = useRef<HTMLDivElement | null>(null); // 滚动锚点
@@ -61,6 +64,9 @@ export function Chat({ locale }: ChatProps) {
 
   // 发送请求序号 → 本地乐观消息 ID，ack 回来后据此替换
   const pendingRef = useRef<Map<string, string>>(new Map());
+  // 标记 / 清除本地消息失败态：失败消息保留在列表内，提供就地重发，不直接移除
+  const markFailed = (id: string) => setFailedIds((prev) => { const next = new Set(prev); next.add(id); return next; });
+  const clearFailed = (id: string) => setFailedIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
   // 会话列表快照：给回调取「进入前未读数」，避免把 conversations 放进依赖导致回调反复重建
   const conversationsRef = useRef<ImConversation[]>([]);
   // 当前会话快照：实时回调与重连补拉都要读最新值，不能依赖闭包里的旧 state
@@ -232,9 +238,9 @@ export function Chat({ locale }: ChatProps) {
           pendingRef.current.delete(frame.id); // 用掉即删
           setMessages((prev) => prev.map((m) => (m.id === localId ? { ...m, id: serverId, status: 'sent' } : m))); // 替换临时 ID
         } else if (localId) { // 代码块结束
-          pendingRef.current.delete(frame.id); // 发送失败：移除乐观消息并提示
-          setMessages((prev) => prev.filter((m) => m.id !== localId));
-          setError(isZh ? '发送失败，请重试' : 'Send failed, please retry');
+          pendingRef.current.delete(frame.id); // 发送失败：保留本地气泡并打失败标记，供就地重发
+          markFailed(localId);
+          setError(isZh ? '发送失败，可在消息上重发' : 'Send failed — retry on the message');
         } // ack 分支结束
         loadConversations(); // 刷新摘要
         return; // ack 处理完
@@ -382,9 +388,11 @@ export function Chat({ locale }: ChatProps) {
     async ( // 执行当前业务步骤
       body: { content_type: 'text' | 'image' | 'file'; content?: string; object_key?: string; object_mime?: string; object_name?: string; object_size?: number; reply_to_id?: string },
       optimistic: ImMessage,
+      /** 重发既有消息时传入原消息：不再重复追加，只更新原气泡 */
+      existing?: ImMessage,
     ) => {
       if (!activeId) return; // 无会话直接返回
-      setMessages((prev) => [...prev, optimistic]); // 乐观追加
+      if (!existing) setMessages((prev) => [...prev, optimistic]); // 首次投递：乐观追加；重发：原气泡已在列表
       if (connected) { // 条件分支：按判断结果选择后续处理路径
         const reqId = send({ type: 'message.send', payload: { conversation_id: activeId, ...body } }); // WS 发送（body 含 reply_to_id 引用目标）
         if (reqId) { // 条件分支：按判断结果选择后续处理路径
@@ -396,14 +404,35 @@ export function Chat({ locale }: ChatProps) {
       try { // 异常捕获起点：包裹可能抛出错误的操作
         const res = await api.im.sendMessage(activeId, body); // HTTP 兜底
         setMessages((prev) => prev.map((m) => (m.id === optimistic.id ? res.message : m))); // 用服务端对象替换
+        clearFailed(optimistic.id); // 发送成功：清除失败标记
         loadConversations(); // 刷新摘要
       } catch {
-        setMessages((prev) => prev.filter((m) => m.id !== optimistic.id)); // 移除乐观消息
-        setError(isZh ? '发送失败' : 'Send failed'); // 提示
+        // 失败保留本地气泡并打失败标记，给就地重发入口；不再直接移除，避免用户已输入内容丢失
+        markFailed(optimistic.id);
+        setError(isZh ? '发送失败，可在消息上重发' : 'Send failed — retry on the message'); // 提示
       } // try 结束
     }, // 代码块结束
     [activeId, connected, send, isZh, loadConversations],
   ); // deliver 结束
+
+  /** 重发失败消息：按原消息内容重建投递体，走同一 WS / HTTP 通道，成功后由 deliver 替换为服务端对象 */
+  const resendMessage = useCallback(
+    async (msg: ImMessage) => {
+      if (!activeId) return; // 无会话不重发
+      clearFailed(msg.id); // 先清失败标记，进入重试中态
+      const body = { // 从原消息回投递体，保留类型 / 对象键 / 引用关系
+        content_type: msg.content_type as 'text' | 'image' | 'file', // 重发只针对用户发出的三类消息，排除 system
+        content: msg.content || undefined,
+        object_key: msg.object_key || undefined,
+        object_mime: msg.object_mime || undefined,
+        object_name: msg.object_name || undefined,
+        object_size: msg.object_size ?? undefined,
+        reply_to_id: msg.reply_to_id ?? undefined,
+      };
+      await deliver(body, msg, msg); // 既有消息重发：不重复追加
+    },
+    [activeId, deliver],
+  ); // resendMessage 结束
 
   /** 发送文本：清空输入并投递 */
   const sendText = useCallback(async () => {
@@ -471,13 +500,24 @@ export function Chat({ locale }: ChatProps) {
           optimistic,
         ); // 投递消息
       } catch {
-        setError(isZh ? '图片/文件发送失败' : 'Upload failed'); // 失败提示
+        // 直传 / 凭证阶段失败：把 File 对象留作失败草稿，附件区给重试入口，不丢待发文件
+        setFailedUploads((prev) => [...prev, { key: `fail-${Date.now()}`, file, kind: isImage ? 'image' : 'file' }]);
+        setError(isZh ? '图片/文件发送失败，可在附件区重试' : 'Upload failed — retry in the attachment row');
       } finally {
         setSending(false); // 复位
       } // finally 结束
     }, // 代码块结束
     [activeId, currentUserId, session, isZh, deliver],
   ); // sendFile 结束
+
+  /** 重试失败附件：取走草稿后按原 File 重新走预签名直传 + 投递 */
+  const retryUpload = useCallback(
+    async (draft: { key: string; file: File }) => {
+      setFailedUploads((prev) => prev.filter((d) => d.key !== draft.key)); // 成功取走草稿；再失败会重新入列
+      await sendFile(draft.file);
+    },
+    [sendFile],
+  ); // retryUpload 结束
 
   /** 撤回消息：仅自己且 2 分钟内 */
   const recall = useCallback(
@@ -836,7 +876,16 @@ export function Chat({ locale }: ChatProps) {
           <>{/* 执行当前业务步骤 */}
             <header className="chat-header">{/* 执行当前业务步骤 */}
               <span className="chat-header-title">{activeConversation.title}</span>
-              <span className="chat-header-status">{connected ? (isZh ? '已连接' : 'Connected') : isZh ? '未连接' : 'Offline'}</span>
+              <span className="chat-header-status">
+                {state === 'open'
+                  ? (isZh ? '已连接' : 'Connected')
+                  : state === 'connecting'
+                    ? (isZh ? '重连中…' : 'Reconnecting…')
+                    : (isZh ? '未连接' : 'Offline')}
+              </span>
+              {state === 'closed' && (
+                <button type="button" className="btn ghost" onClick={reconnect}>{isZh ? '重连' : 'Reconnect'}</button>
+              )}
               {/* 会话内消息搜索 */}
               <input
                 type="text" // 赋值：更新变量 type 的取值
@@ -946,7 +995,7 @@ export function Chat({ locale }: ChatProps) {
                         {/* 引用块：展示被引用消息的固化摘要 */}
                         {m.reply_excerpt && <span className="chat-msg-quote">{m.reply_excerpt}</span>}
                         {m.content_type === 'text' ? (
-                          <span className="chat-msg-text">{m.content}</span>
+                          <ChatTextBubble text={m.content} isZh={isZh} />
                         ) : m.content_type === 'image' ? (
                           m.object_key ? (
                             <ChatImageBubble objectKey={m.object_key} name={m.object_name ?? undefined} isZh={isZh} /> // 有对象键就内联预览
@@ -962,6 +1011,12 @@ export function Chat({ locale }: ChatProps) {
                       <span className="chat-msg-time">{/* 执行当前业务步骤 */}
                         {formatTime(m.created_at)}
                         {mine && <span className={`chat-msg-status ${m.status}`}>{statusMark(m.status, isZh)}</span>}
+                        {failedIds.has(m.id) && (
+                          <>
+                            <span className="chat-msg-failed">{isZh ? '发送失败' : 'Failed'}</span>
+                            <button type="button" className="chat-reply-btn" onClick={() => void resendMessage(m)}>{isZh ? '重发' : 'Retry'}</button>
+                          </>
+                        )}
                         {!m.id.startsWith('pending-') && (
                           <button type="button" className="chat-reply-btn" onClick={() => setReplyTarget(m)}>{/* 执行当前业务步骤 */}
                             {isZh ? '引用' : 'Quote'}
@@ -993,6 +1048,14 @@ export function Chat({ locale }: ChatProps) {
                 </button>
               </div>
             )}
+
+            {/* 直传失败的附件草稿：就地展示文件名 + 重试入口，成功取走草稿；无上传进度端点，不展示进度条 */}
+            {failedUploads.map((draft) => (
+              <div className="chat-upload-failed" key={draft.key}>
+                <span>{draft.kind === 'image' ? (isZh ? '图片' : 'Image') : (isZh ? '文件' : 'File')} {draft.file.name}</span>
+                <button type="button" className="btn ghost small" onClick={() => void retryUpload(draft)}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ))}
 
             <div className="chat-input">{/* 执行当前业务步骤 */}
               {/* 表情：纯本地插入，插入后聚焦仍留在文本域 */}

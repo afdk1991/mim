@@ -16,6 +16,7 @@ import { coverSrcset, resolvePublicUrl } from '../api/request.js'; // 公开地�
 import type { GalleryCollection, GalleryItem } from '../api/gallery.js'; // 图库类型
 import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明
 import { ListSkeleton } from '../components/list-skeleton'; // 列表骨架统一组件
+import { readGalleryPrefs, writeGalleryPrefs } from '../lib/local-prefs.js'; // 本地偏好：排序 / 板块 / 收藏筛选记忆
 import './community-gallery.css'; // 灯箱 / 新增筛选控件样式：独立文件，不改共享 styles.css
 
 interface Props { // 接口 Props：约束对象的字段与类型形态
@@ -51,12 +52,16 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
   const [total, setTotal] = useState(0); // 总数
   const [loading, setLoading] = useState(true); // 加载态
   const [busy, setBusy] = useState(false); // 加载更多 / 收藏
-  const [error, setError] = useState<string | null>(null); // 错误提示
+  const [error, setError] = useState<string | null>(null); // 首读错误提示
+  const [moreError, setMoreError] = useState<string | null>(null); // 加载更多独立错误：不影响已渲染清单
   const [notice, setNotice] = useState<string | null>(null); // 成功提示
   const [q, setQ] = useState(''); // 关键词
-  const [sort, setSort] = useState<'latest' | 'oldest' | 'favorites'>('latest'); // 排序
-  const [favoritedOnly, setFavoritedOnly] = useState(false); // 只看我的收藏
-  const [boardSlug, setBoardSlug] = useState(''); // 板块筛选：与社区论坛的板块状态各自独立
+  const [sort, setSort] = useState<'latest' | 'oldest' | 'favorites'>(() => { // 排序：初值取本地偏好，非法档回落最新
+    const saved = readGalleryPrefs().sort; // 读取持久化排序
+    return saved === 'oldest' || saved === 'favorites' ? saved : 'latest'; // 枚举校验后回落默认
+  });
+  const [favoritedOnly, setFavoritedOnly] = useState(() => readGalleryPrefs().favorited_only === true); // 只看我的收藏：初值取本地偏好
+  const [boardSlug, setBoardSlug] = useState(() => readGalleryPrefs().board_slug ?? ''); // 板块筛选：与社区论坛的板块状态各自独立，初值取本地偏好
   const [dateFrom, setDateFrom] = useState(''); // 上传时间下界
   const [dateTo, setDateTo] = useState(''); // 上传时间上界
   const [authorFilter, setAuthorFilter] = useState<{ id: string; name: string } | null>(null); // 作者聚合入口
@@ -104,6 +109,10 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
 
   useEffect(() => { setLightboxId(null); }, [filters, sort, favoritedOnly, view]); // 筛选变化后关闭灯箱，避免看到已不属于当前结果集的图
 
+  useEffect(() => { // 偏好回写：排序 / 板块 / 收藏筛选变化时落本地，刷新后保持上次选择
+    writeGalleryPrefs({ sort, board_slug: boardSlug || undefined, favorited_only: favoritedOnly }); // 白名单清洗后持久化
+  }, [sort, boardSlug, favoritedOnly]); // 仅依赖持久化的三个字段
+
   const shown = useMemo(() => (view === 'items' ? total : collectionsTotal), [view, total, collectionsTotal]); // 当前视图总数
 
   /** 灯箱队列：只收可见且拿到地址的媒体，锁定项不进放大流。 */
@@ -139,6 +148,7 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
   async function loadMore() { // 加载更多
     if (busy) return; // 防重复
     setBusy(true); // 进入忙碌态
+    setMoreError(null); // 清掉上一轮翻页错误
     try { // 异常捕获起点
       if (view === 'items') { // 媒体列表
         const page = await fetchGalleryItems({ ...filters, sort, favorited: favoritedOnly, limit: 24, offset: items.length }); // 下一页
@@ -152,24 +162,32 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
         setCollections((prev) => [...prev, ...page.collections]); // 追加
         setCollectionsTotal(page.total); // 更新总数
       } // 结束条件分支
-    } catch (err) { // 异常捕获
-      setError(errorText(locale, err)); // 统一文案
+    } catch (err) { // 异常捕获：翻页失败只记独立错误条，已渲染清单保留
+      setMoreError(errorText(locale, err)); // 统一文案
     } finally { // 无论成败
       setBusy(false); // 退出忙碌态
     } // 结束异常处理
   } // 函数结束
 
-  async function toggleFavorite(item: GalleryItem) { // 收藏 / 取消收藏
+  async function toggleFavorite(item: GalleryItem) { // 收藏 / 取消收藏（乐观更新，失败回滚快照）
     if (!hasSession) { onRequireLogin(); return; } // 未登录先引导
     if (item.locked) { onOpenThread(item.thread_id); return; } // 锁定项先去原帖解锁
     setBusy(true); // 防重复
+    const snapshot = items; // 失败回滚快照：接口失败前的整份清单
+    const target = snapshot.find((row) => row.id === item.id); // 目标条目快照
+    const optimisticFavorited = !item.favorited; // 乐观翻转后的收藏态
+    // 先在本地翻转收藏态与计数，接口落定后再以服务端结果校正
+    setItems((cur) => cur.map((row) => (row.id === item.id
+      ? { ...row, favorited: optimisticFavorited, favorite_count: Math.max(0, row.favorite_count + (optimisticFavorited ? 1 : -1)) }
+      : row)));
     try { // 异常捕获起点
       const result = item.favorited ? await unfavoriteGalleryItem(item.id) : await favoriteGalleryItem(item.id); // 切换
-      setItems((prev) => prev.map((row) => (row.id === item.id // 同步本地状态
-        ? { ...row, favorited: result.favorited, favorite_count: Math.max(0, row.favorite_count + (result.favorited ? 1 : -1)) } // 更新计数
+      setItems((cur) => cur.map((row) => (row.id === item.id // 以服务端结果为准校正
+        ? { ...row, favorited: result.favorited, favorite_count: Math.max(0, (target?.favorite_count ?? row.favorite_count) + (result.favorited ? 1 : -1)) }
         : row))); // 结束映射
       setNotice(result.favorited ? '已加入收藏' : '已取消收藏'); // 提示
-    } catch (err) { // 异常捕获
+    } catch (err) { // 异常捕获：回滚到接口失败前的快照，不留下错误的本地态
+      setItems(snapshot); // 整份清单还原
       setError(errorText(locale, err)); // 统一文案
     } finally { // 无论成败
       setBusy(false); // 退出忙碌态
@@ -223,13 +241,22 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
       </div>
 
       {(error || notice) && (
-        <div className="community-flash">
+        <div className="community-flash" role="status">
           {error && <span className="is-error">{error}</span>}
           {notice && <span>{notice}</span>}
           {error && ( // 局部重试：递增 reloadTick 重跑首读，不整页刷新
             <button type="button" onClick={() => setReloadTick((tick) => tick + 1)}>重试</button>
           )}
           <button type="button" onClick={() => { setError(null); setNotice(null); }}>关闭</button>
+        </div>
+      )}
+
+      {/* 加载更多独立错误条：与首读错误分开，重试只重跑下一页 */}
+      {moreError && !loading && (
+        <div className="community-flash" role="status">
+          <span className="is-error">{moreError}</span>
+          <button type="button" onClick={() => void loadMore()}>重试</button>
+          <button type="button" onClick={() => setMoreError(null)}>关闭</button>
         </div>
       )}
 
@@ -241,7 +268,10 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
         <div className="community-gallery-grid">
           {items.map((item) => (
             <article key={item.id} className={`community-gallery-card${item.locked ? ' is-locked' : ''}`}>
-              <div className="community-gallery-media">
+              <div
+                className="community-gallery-media"
+                style={item.width > 0 && item.height > 0 ? { aspectRatio: `${item.width} / ${item.height}` } : undefined} // 有宽高按真实比例，缺省回落 CSS 卡片封面比例
+              >
                 {item.locked ? (
                   <button type="button" className="community-gallery-lock" onClick={() => onOpenThread(item.thread_id)}>
                     <span>付费内容</span>

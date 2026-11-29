@@ -373,8 +373,8 @@ export function App() {
   // ErrorBoundary 包住整棵布局：子树渲染抛错时切兜底 UI，接口错误仍由各视图 error 通道处理
   return (
     <ErrorBoundary locale={locale} onGoHome={() => go({ view: 'home' })}>
-    {/* 布局容器：data-list-style / data-nav-layout 仍把后台外观口径透传给列表与外壳选择器 */}
-    <div className="layout" data-list-style={theme.listStyle} data-nav-layout={theme.navLayout}>
+    {/* 布局容器：data-list-style 把后台列表样式口径透传给列表与外壳选择器 */}
+    <div className="layout" data-list-style={theme.listStyle}>
       <Shell
         locale={locale} // 当前语言
         mode={mode} // 当前明暗

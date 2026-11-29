@@ -149,6 +149,9 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
   const [promotions, setPromotions] = useState<PromotionItem[]>([]); // 推广计划
   const [feed, setFeed] = useState<ContentFeedItem[]>([]); // 全站内容流（原 /news）
   const [loaded, setLoaded] = useState(false); // 首屏是否完成拉取（用于空态区分加载中）
+  // 四个公开栏目各自的失败标记：allSettled 下互不阻塞，单栏失败给栏目级错误态 + 重试
+  const [colErrors, setColErrors] = useState<Record<ContentTab, boolean>>({ announcements: false, changelog: false, promotions: false, feed: false });
+  const [manageFailed, setManageFailed] = useState(false); // 三套管理清单全部失败：用于显式提示「无权限 / 不可用」
 
   // ===== 管理端状态：仅在 hasSession 时拉取与渲染 =====
   const [manageOpen, setManageOpen] = useState(false); // 管理面板展开态
@@ -166,7 +169,7 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
   const [busy, setBusy] = useState(false); // 提交忙碌态
   const [notice, setNotice] = useState<string | null>(null); // 成功 / 失败提示
 
-  /** 并行拉取四个公开栏目；各自失败回落空数组，互不影响。 */
+  /** 并行拉取四个公开栏目；各自失败回落空数组并记栏目级错误标记，互不影响。 */
   useEffect(() => {
     let cancelled = false; // 可变变量 cancelled：运行过程中会被重新赋值
     void Promise.allSettled([ // 执行当前业务步骤
@@ -181,10 +184,38 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
       setPromotions(promo.status === 'fulfilled' ? promo.value.items : []);
       // 内容流按发布时间倒序，与原 /news 页面一致
       setFeed(feedRes.status === 'fulfilled' ? [...feedRes.value.items].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')) : []);
+      setColErrors({ // 逐栏目记录失败态，供栏目级错误条 + 局部重试渲染
+        announcements: ann.status === 'rejected',
+        changelog: cl.status === 'rejected',
+        promotions: promo.status === 'rejected',
+        feed: feedRes.status === 'rejected',
+      });
       setLoaded(true);
     });
     return () => { cancelled = true; }; // 返回当前函数的处理结果
   }, []);
+
+  /** 单栏目局部重试：只重拉当前栏目，不影响其他已渲染清单。 */
+  async function reloadColumn(col: ContentTab): Promise<void> {
+    try {
+      if (col === 'announcements') { // 公告栏目
+        const d = await api.content.announcements(20);
+        setAnnouncements(d.items);
+      } else if (col === 'changelog') { // 更新日志栏目
+        const d = await api.content.changelog(30);
+        setChangelog(d.items);
+      } else if (col === 'promotions') { // 推广计划栏目
+        const d = await api.content.promotions();
+        setPromotions(d.items);
+      } else { // 社区动态栏目
+        const d = await api.content.feed(60);
+        setFeed([...d.items].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')));
+      }
+      setColErrors((prev) => ({ ...prev, [col]: false })); // 重试成功：清掉该栏目错误标记
+    } catch {
+      setColErrors((prev) => ({ ...prev, [col]: true })); // 重试仍失败：保留错误态
+    }
+  } // reloadColumn 结束
 
   /** 拉取三栏目管理清单（含草稿 / 归档）；未登录或无权限时静默隐藏管理面板。 */
   async function loadManage() {
@@ -197,8 +228,10 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
     setManageAnn(ann.status === 'fulfilled' ? ann.value.items : []);
     setManageCl(cl.status === 'fulfilled' ? cl.value.items : []);
     setManagePromo(promo.status === 'fulfilled' ? promo.value.items : []);
-    // 三套管理清单同一权限码；任一可访问即视为有权，全部失败（401/403/离线）则隐藏管理入口
-    setAdminAllowed([ann, cl, promo].some((r) => r.status === 'fulfilled'));
+    // 三套管理清单同一权限码；任一可访问即视为有权；全部失败（401/403/离线）记管理不可用
+    const settled = [ann, cl, promo];
+    setAdminAllowed(settled.some((r) => r.status === 'fulfilled'));
+    setManageFailed(settled.every((r) => r.status === 'rejected'));
   } // 代码块结束
 
   // ===== 公告管理 =====
@@ -246,6 +279,7 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
   } // 代码块结束
 
   async function removeAnn(id: string) { // 函数 removeAnn：封装一段可复用的处理逻辑
+    if (!window.confirm(tr(locale, '确认删除该公告？删除后不可恢复。', 'Delete this announcement? This cannot be undone.'))) return; // 复用前台既有 confirm 口径，二次确认后再落删除
     setBusy(true);
     try { // 异常捕获起点：包裹可能抛出错误的操作
       await api.content.deleteAnnouncement(id); // 异步等待：挂起至 Promise 落定后再继续
@@ -305,6 +339,7 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
   } // 代码块结束
 
   async function removeCl(id: string) { // 函数 removeCl：封装一段可复用的处理逻辑
+    if (!window.confirm(tr(locale, '确认删除该更新日志？删除后不可恢复。', 'Delete this changelog entry? This cannot be undone.'))) return; // 二次确认后再落删除
     setBusy(true);
     try { // 异常捕获起点：包裹可能抛出错误的操作
       await api.content.deleteChangelog(id); // 异步等待：挂起至 Promise 落定后再继续
@@ -364,6 +399,7 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
   } // 代码块结束
 
   async function removePromo(id: string) { // 函数 removePromo：封装一段可复用的处理逻辑
+    if (!window.confirm(tr(locale, '确认删除该推广计划？删除后不可恢复。', 'Delete this promotion? This cannot be undone.'))) return; // 二次确认后再落删除
     setBusy(true);
     try { // 异常捕获起点：包裹可能抛出错误的操作
       await api.content.deletePromotion(id); // 异步等待：挂起至 Promise 落定后再继续
@@ -414,6 +450,16 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
           </button>
         ))}
       </nav>
+
+      {/* 栏目级错误态：当前栏目接口失败时显式错误条 + 局部重试，不再静默回落空数组 */}
+      {loaded && colErrors[tab] && (
+        <section className="panel" role="status">
+          <div className="asset-error error-row">
+            <span>{tr(locale, '本栏目内容加载失败。', 'Failed to load this section.')}</span>
+            <button type="button" className="btn ghost small" onClick={() => void reloadColumn(tab)}>{tr(locale, '重试', 'Retry')}</button>
+          </div>
+        </section>
+      )}
 
       {!loaded ? (
         <ListSkeleton count={4} variant="row" /> // 首屏行骨架：各栏目加载完成原位替换
@@ -653,6 +699,13 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
               )}
             </>
           )}
+        </section>
+      )}
+
+      {/* 已登录但三套管理清单全部失败：显式提示无权限 / 不可用，不再静默隐藏 */}
+      {hasSession && !adminAllowed && manageFailed && (
+        <section className="panel" role="status">
+          <p className="muted">{tr(locale, '当前账号无内容管理权限，或管理接口暂不可用。', 'You do not have content management permission, or the admin API is unavailable.')}</p>
         </section>
       )}
     </div>

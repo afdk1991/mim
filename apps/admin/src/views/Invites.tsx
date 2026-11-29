@@ -3,7 +3,7 @@ import { useState } from 'react'; // 表单状态
 import type { Credential, InviteRedemption, InviteRow, InviteStats } from '../api'; // 类型
 import { createInvites, describeError, disableInvite, listInviteRedemptions, listInvites } from '../api'; // 邀请码 API
 import { useAsync } from '../hooks'; // 统一异步加载
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗
 
 interface Props { // 组件入参
   credential: Credential; // 当前凭证
@@ -25,6 +25,33 @@ export function Invites({ credential, permissions }: Props) { // 业务步骤
   const [error, setError] = useState(''); // 错误提示
   const [notice, setNotice] = useState(''); // 成功提示
   const [busy, setBusy] = useState(false); // 操作中
+  // 待禁用邀请码：非空时弹出共享确认弹窗，确认后才走禁用接口
+  const [confirmDisableCode, setConfirmDisableCode] = useState<string | null>(null);
+
+  /** 本地复制文本：逐条 / 批量复制都走剪贴板，不新增导出端点；失败给可读提示 */
+  async function copyText(text: string, label: string) {
+    try {
+      await navigator.clipboard?.writeText(text); // 写入剪贴板
+      setNotice(`已复制${label}`); // 成功提示
+    } catch {
+      setError('复制失败，请手动选择文本复制'); // 剪贴板被浏览器拒绝时兜底
+    }
+  } // copyText 结束
+
+  /** 实际禁用邀请码：仅在共享确认弹窗确认后调用 */
+  async function doDisable(code: string) {
+    setBusy(true); // 操作中
+    setError(''); // 清空错误
+    try {
+      await disableInvite(credential, code); // 禁用
+      setNotice(`已禁用 ${code}`); // 成功提示
+      listState.reload(); // 刷新
+    } catch (err) {
+      setError(describeError(err)); // 错误
+    } finally {
+      setBusy(false); // 退出
+    } // 业务步骤
+  } // doDisable 结束
 
   /** 生成邀请码：成功后回显明文码，便于复制分发 */
   async function generate() {
@@ -92,14 +119,27 @@ export function Invites({ credential, permissions }: Props) { // 业务步骤
         </div>
         {generated.length > 0 && (
           <div className="panel hint">{/* 执行当前业务步骤 */}
-            <div className="panel-head"><h3>本次生成</h3><button type="button" className="btn ghost" onClick={() => void navigator.clipboard?.writeText(generated.join('\n'))}>复制全部</button></div>
+            <div className="panel-head"><h3>本次生成</h3><button type="button" className="btn ghost" onClick={() => void copyText(generated.join('\n'), '全部邀请码')}>复制全部</button></div>
             <div className="perm-grid">{generated.map((code) => <span className="perm-item" key={code}>{code}</span>)}</div>
           </div>
         )}
       </section>
 
       <section className="panel">{/* 执行当前业务步骤 */}
-        <div className="panel-head"><h3>邀请码列表</h3><button type="button" className="btn ghost" onClick={listState.reload}>刷新</button></div>
+        <div className="panel-head">
+          <h3>邀请码列表</h3>
+          <div className="row">
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={invites.length === 0}
+              onClick={() => void copyText(invites.map((r) => `${r.code}\t${r.status}\t${r.used_count}/${r.max_uses}\t${r.note ?? ''}`).join('\n'), '列表文本')}
+            >
+              复制列表文本
+            </button>
+            <button type="button" className="btn ghost" onClick={listState.reload}>刷新</button>
+          </div>
+        </div>
         {listState.loading && <AdminSkeleton variant="row" count={3} />}
         {Boolean(listState.error) && <AdminErrorBar message={describeError(listState.error)} onRetry={listState.reload} />}
         {invites.length === 0 && !listState.loading ? (
@@ -118,21 +158,22 @@ export function Invites({ credential, permissions }: Props) { // 业务步骤
                     <td>{row.expires_at ? row.expires_at.slice(0, 10) : '长期'}</td>
                     <td>{row.note ?? '—'}</td>
                     <td>{/* 执行当前业务步骤 */}
+                      <button
+                        type="button"
+                        className="btn ghost small"
+                        onClick={() => void copyText(row.code, ` ${row.code}`)}
+                      >
+                        复制
+                      </button>
                       {row.status === 'active' && (
-                        <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => void (async () => {{/* 执行当前业务步骤 */}
-                          if (!window.confirm(`确认禁用邀请码 ${row.code}？禁用后立即失效且不可恢复。`)) return; // 二次确认：破坏性操作
-                          setBusy(true); // 操作中
-                          setError(''); // 清空错误
-                          try { // 业务步骤
-                            await disableInvite(credential, row.code); // 禁用
-                            setNotice(`已禁用 ${row.code}`); // 成功提示
-                            listState.reload(); // 刷新
-                          } catch (err) {
-                            setError(describeError(err)); // 错误
-                          } finally {
-                            setBusy(false); // 退出
-                          } // 业务步骤
-                        })()}>禁用</button>
+                        <button
+                          type="button"
+                          className="btn ghost small"
+                          disabled={busy || !canWrite}
+                          onClick={() => setConfirmDisableCode(row.code)}
+                        >
+                          禁用
+                        </button>
                       )}
                     </td>
                   </tr>
@@ -160,6 +201,20 @@ export function Invites({ credential, permissions }: Props) { // 业务步骤
           </div>
         )}
       </section>
+
+      {/* 禁用确认：共享弹窗替代原生 confirm，确认后才走禁用接口 */}
+      <AdminConfirmDialog
+        open={confirmDisableCode !== null}
+        title="禁用邀请码"
+        message={confirmDisableCode ? `确认禁用邀请码 ${confirmDisableCode}？禁用后立即失效且不可恢复。` : ''}
+        confirmText="禁用"
+        danger
+        onCancel={() => setConfirmDisableCode(null)}
+        onConfirm={() => {
+          if (confirmDisableCode) void doDisable(confirmDisableCode);
+          setConfirmDisableCode(null);
+        }}
+      />
     </div>
   ); // 执行当前业务步骤
 } // Invites 结束

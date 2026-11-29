@@ -3,7 +3,7 @@ import { Component, useCallback, useEffect, useState } from 'react'; // 业务�
 // 仅类型导入：子节点结构，避免把类型打进产物
 import type { ReactNode } from 'react';
 // 身份与错误类型：/admin/me 提供 bootstrap 标记与实时权限码
-import { ApiError, describeError, getAdminMe, loadCredential, saveCredential } from './api'; // 业务步骤
+import { ApiError, describeError, getAdminMe, loadCredential, onUnauthorized, saveCredential } from './api'; // 业务步骤
 // 仅需类型导入，避免把运行时值打进产物
 import type { AdminIdentity, Credential } from './api'; // 业务步骤
 // 通用异步加载钩子：统一 loading / error / reload
@@ -55,6 +55,16 @@ type ViewKey = 'overview' | 'themeSettings' | 'withdrawals' | 'shipments' | 'rol
 
 /** 侧栏分组键：按 zibll 子比主题后台的分组口径重排，组名与顺序即信息架构口径 */
 type NavGroupKey = 'global' | 'pages' | 'content' | 'users' | 'shop' | 'pay' | 'system';
+
+/** 审计视图直达参数：从实名审核等视图带操作人 / 目标条件跳进审计流水，不新增端点 */
+interface AuditPreset {
+  // 对象类型，如 realname / user
+  target_type?: string;
+  // 对象主键
+  target_id?: string;
+  // 操作人标识
+  actor_id?: string;
+} // AuditPreset 结束
 
 /** 侧栏条目：permission 为 null 表示无需权限即可见 */
 interface NavItem {
@@ -270,6 +280,8 @@ interface ConsoleProps {
 function Console({ credential, onLogout }: ConsoleProps) { // 业务步骤
   // 当前视图；默认概览，权限不足时会自动回落
   const [view, setView] = useState<ViewKey>('overview');
+  // 审计视图直达参数：从实名审核等视图跳入时携带的筛选条件，无则为空
+  const [auditPreset, setAuditPreset] = useState<AuditPreset | null>(null);
   // 当前明暗：以已写入的 data-theme 为准，按钮文案显示切换目标
   const [mode, setMode] = useState<ThemeMode>(() => currentThemeMode());
   // 展开的分组：窄屏（≤860px，侧栏已变顶部横条）默认全部收起，避免进面板前先滚过一屏导航；
@@ -297,12 +309,18 @@ function Console({ credential, onLogout }: ConsoleProps) { // 业务步骤
     setOpenGroups((prev) => (prev.has(group) ? prev : new Set(prev).add(group)));
   } // openItem 结束
 
+  /** 视图跳转：切换目标视图并可选携带审计直达参数；概览与各视图统一走此入口 */
+  const navigate = useCallback((next: ViewKey, preset?: AuditPreset) => {
+    setAuditPreset(preset ?? null); // 记录直达条件，无则清空
+    setView(next); // 切换视图
+  }, []); // 空依赖：回调引用稳定，子组件不会因重渲染重复订阅
+
   /** 概览快捷入口：按目标视图归属分组复用 openItem，最近使用组与侧栏保持一致 */
-  function openFromOverview(view: ViewKey) {
-    const group = NAV_GROUPS.find((item) => item.items.some((child) => child.key === view));
-    const target = group?.items.find((item) => item.key === view);
+  function openFromOverview(next: ViewKey) {
+    const group = NAV_GROUPS.find((item) => item.items.some((child) => child.key === next));
+    const target = group?.items.find((item) => item.key === next);
     if (group && target) openItem(target, group.key);
-    else setView(view);
+    else navigate(next);
   } // openFromOverview 结束
 
   // 切换明暗：立即写入 data-theme 并持久化，与前台共用同一偏好
@@ -325,6 +343,12 @@ function Console({ credential, onLogout }: ConsoleProps) { // 业务步骤
     } // 401 分支结束：非 401 错误不自动退出，留给页面内错误态处理
     // 依赖错误对象与退出回调（后者已用 useCallback 固定）
   }, [identityState.error, onLogout]);
+
+  // 视图内任意请求命中 401：请求层全局通知，外壳统一踢回登录页，避免各视图各自处理
+  useEffect(() => {
+    // 订阅 401 事件；退订函数作为 effect 清理，卸载时解绑
+    return onUnauthorized(() => onLogout('登录凭证已失效，请重新登录'));
+  }, [onLogout]); // 退出回调已用 useCallback 固定，依赖稳定
 
   // 当前视图所属分组自动展开：从概览或权限回落进入组内页时不会藏在收起项里
   useEffect(() => {
@@ -375,7 +399,7 @@ function Console({ credential, onLogout }: ConsoleProps) { // 业务步骤
   const subject = identity.bootstrap ? '引导令牌' : identity.user?.display_name ?? '未知用户'; // 业务步骤
 
   // 视图分发：集中在一处便于对照权限
-  const content = renderView(activeKey, credential, identity, openFromOverview); // 业务步骤
+  const content = renderView(activeKey, credential, identity, navigate, auditPreset); // 业务步骤
 
   // 渲染三段式布局：侧栏 + 主区
   return (
@@ -441,9 +465,15 @@ function Console({ credential, onLogout }: ConsoleProps) { // 业务步骤
 } // Console 组件结束
 
 /** 视图分发：key 已在调用方做过权限过滤，这里只做映射 */
-function renderView(key: ViewKey, credential: Credential, identity: AdminIdentity, onOpen: (view: ViewKey) => void) { // 业务步骤
+function renderView(
+  key: ViewKey,
+  credential: Credential,
+  identity: AdminIdentity,
+  onNavigate: (view: ViewKey, preset?: AuditPreset) => void,
+  auditPreset: AuditPreset | null,
+) { // 业务步骤
   // 概览：身份统计 + 常用入口
-  if (key === 'overview') return <Overview identity={identity} onOpen={onOpen} />;
+  if (key === 'overview') return <Overview identity={identity} onOpen={onNavigate} />;
   // 提现审核：申请队列、通过 / 驳回 / 标记到账、创作分成结算
   if (key === 'withdrawals') return <Withdrawals credential={credential} permissions={identity.permissions} />;
   // 发货与售后：待发货录单、物流推进与售后审批
@@ -456,8 +486,8 @@ function renderView(key: ViewKey, credential: Credential, identity: AdminIdentit
   if (key === 'priceBatches') return <PriceBatches credential={credential} permissions={identity.permissions} />;
   // 邀请码：生成 / 列表 / 禁用 / 核销记录
   if (key === 'invites') return <Invites credential={credential} permissions={identity.permissions} />;
-  // 实名审核：脱敏队列与通过 / 驳回
-  if (key === 'realname') return <Realname credential={credential} permissions={identity.permissions} />;
+  // 实名审核：脱敏队列与通过 / 驳回，可直达审计流水留痕
+  if (key === 'realname') return <Realname credential={credential} permissions={identity.permissions} onNavigate={onNavigate} />;
   // 内容运营：公告 / 更新日志 / 推广计划
   if (key === 'contentOps') return <ContentOps credential={credential} permissions={identity.permissions} />;
   // 社区运营：板块审核、首页指向、审核开关、推荐权重、Tab 配置
@@ -470,14 +500,14 @@ function renderView(key: ViewKey, credential: Credential, identity: AdminIdentit
   if (key === 'growthDm') return <GrowthDm credential={credential} permissions={identity.permissions} />;
   // 商品管理：商品台账、上架状态与单价
   if (key === 'products') return <Products credential={credential} permissions={identity.permissions} />;
-  // 订单管理：全部商城订单总览
-  if (key === 'orders') return <Orders credential={credential} permissions={identity.permissions} />;
+  // 订单管理：全部商城订单总览，可直达发货售后工作台
+  if (key === 'orders') return <Orders credential={credential} permissions={identity.permissions} onNavigate={onNavigate} />;
   // 权益：会员套餐与权益清单
   if (key === 'entitlements') return <Entitlements credential={credential} permissions={identity.permissions} />;
-  // 审计流水：敏感操作留痕查询（只读）
-  if (key === 'auditLogs') return <AuditLogs credential={credential} permissions={identity.permissions} />;
+  // 审计流水：敏感操作留痕查询（只读），可接收来自其他视图的直达筛选条件
+  if (key === 'auditLogs') return <AuditLogs credential={credential} permissions={identity.permissions} initialFilters={auditPreset} />;
   // 账号注销：待删除队列、清理策略与手动清理（写操作另需 privacy:write）
   if (key === 'deletions') return <Deletions credential={credential} permissions={identity.permissions} />;
   // 兜底：理论上不可达，仍返回概览保证不白屏
-  return <Overview identity={identity} onOpen={onOpen} />;
+  return <Overview identity={identity} onOpen={onNavigate} />;
 } // renderView 结束：全部视图分发完毕

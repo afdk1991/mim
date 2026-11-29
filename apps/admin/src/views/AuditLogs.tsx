@@ -1,14 +1,37 @@
 // 审计流水：查询后台敏感操作的留痕（操作人 / 动作 / 对象 / 结果 / 时间）
-import { useState } from 'react'; // 本地筛选与分页状态
+import { useEffect, useState } from 'react'; // 本地筛选、分页状态与直达条件同步
 import type { Credential } from '../api'; // 凭证类型
 import { describeError, listAuditLogs } from '../api'; // 审计查询 + 统一错误文案
 import { useAsync } from '../hooks'; // 统一异步加载
 import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
+/** 其他视图跳入审计流水时携带的直达筛选条件；缺省字段按空串处理 */
+export interface AuditPresetFilters {
+  // 对象类型，如 realname / user
+  target_type?: string;
+  // 对象主键
+  target_id?: string;
+  // 操作人标识
+  actor_id?: string;
+} // AuditPresetFilters 结束
+
 interface Props { // 视图入参
   credential: Credential; // 后台凭证
   permissions: string[]; // 当前身份权限码，用于提示只读
+  // 直达筛选条件：从实名审核等视图跳入时预置，不新增端点
+  initialFilters?: AuditPresetFilters | null;
 } // Props 结束
+
+/** 把直达条件归一化为筛选状态；未提供的字段回落为空串 */
+function presetToFilters(preset: AuditPresetFilters | null | undefined) {
+  return {
+    action: '', // 动作码由视图侧手动再筛
+    target_type: preset?.target_type ?? '',
+    target_id: preset?.target_id ?? '',
+    actor_id: preset?.actor_id ?? '',
+    result: '' as '' | 'success' | 'failure',
+  };
+} // presetToFilters 结束
 
 /** 单页条数：审计行信息密度中等，20 条兼顾翻页成本与可读性 */
 const PAGE_SIZE = 20;
@@ -28,15 +51,23 @@ function formatDetail(detail: Record<string, unknown>): string {
 } // formatDetail 结束
 
 /** 审计流水视图主体 */
-export function AuditLogs({ credential, permissions }: Props) {
+export function AuditLogs({ credential, permissions, initialFilters }: Props) {
   // 只读身份（缺 rbac:read）时后端会 403，这里先给提示避免误以为页面坏了
   const canRead = permissions.includes('rbac:read');
-  // 已提交的筛选条件：与输入框分离，避免每次敲键盘都发请求
-  const [filters, setFilters] = useState({ action: '', target_type: '', target_id: '', actor_id: '', result: '' as '' | 'success' | 'failure' });
+  // 已提交的筛选条件：与输入框分离，避免每次敲键盘都发请求；初始可由其他视图直达预置
+  const [filters, setFilters] = useState(() => presetToFilters(initialFilters));
   // 输入框草稿：点「查询」才写入 filters
   const [draft, setDraft] = useState(filters);
   // 当前页偏移
   const [offset, setOffset] = useState(0);
+
+  // 直达条件变化（从其他视图跳入）时同步筛选并回到第一页
+  useEffect(() => {
+    const next = presetToFilters(initialFilters); // 归一化预置条件
+    setFilters(next); // 生效条件同步
+    setDraft(next); // 输入框草稿同步
+    setOffset(0); // 回到第一页，避免越界
+  }, [initialFilters]);
   // 流水查询：条件或分页变化时重新拉取
   const pageState = useAsync(
     () => listAuditLogs(credential, {
@@ -53,16 +84,17 @@ export function AuditLogs({ credential, permissions }: Props) {
 
   /** 提交筛选：条件变化时回到第一页，避免落在越界偏移上 */
   function apply() {
-    setFilters(draft);
-    setOffset(0);
+    setFilters(draft); // 草稿写入生效条件
+    setOffset(0); // 重置分页
   } // apply 结束
 
   /** 重置筛选：清空草稿与已生效条件 */
   function reset() {
+    // 空条件对象：动作 / 对象 / 操作人 / 结果全部回落空串
     const empty = { action: '', target_type: '', target_id: '', actor_id: '', result: '' as '' | 'success' | 'failure' };
-    setDraft(empty);
-    setFilters(empty);
-    setOffset(0);
+    setDraft(empty); // 清空草稿
+    setFilters(empty); // 清空生效条件
+    setOffset(0); // 回到第一页
   } // reset 结束
 
   // 当前页数据与总数
@@ -71,13 +103,16 @@ export function AuditLogs({ credential, permissions }: Props) {
 
   return (
     <div className="page">
+      {/* 页头：标题与敏感操作说明 */}
       <header className="page-head">
         <h1>审计流水</h1>
         <p className="page-desc">记录建号、重置口令、角色授予与撤销、提现审核打款、商品改价、套餐增删等敏感操作；口令、令牌、证件号与收款账号等敏感值不会写入明细。</p>
       </header>
 
+      {/* 只读身份提示：缺 rbac:read 时后端 403，先给可读说明 */}
       {!canRead && <div className="panel hint">当前账号缺少 rbac:read 权限，无法查看审计流水。</div>}
 
+      {/* 筛选面板：动作码 / 对象类型 / 对象主键 / 操作人 / 结果，草稿点查询后生效 */}
       <section className="panel">
         <div className="panel-head">
           <h3>筛选</h3>
@@ -124,24 +159,28 @@ export function AuditLogs({ credential, permissions }: Props) {
         </div>
       </section>
 
+      {/* 流水面板：逐条展示审计条目，明细默认折叠在 details 内 */}
       <section className="panel">
         <div className="panel-head">
           <h3>流水</h3>
           <span className="muted">共 {total} 条</span>
         </div>
 
+        {/* 加载 / 错误 / 空态三种前置状态 */}
         {pageState.loading && <AdminSkeleton variant="row" count={3} />}
         {Boolean(pageState.error) && <AdminErrorBar message={describeError(pageState.error)} onRetry={pageState.reload} />}
         {items.length === 0 && !pageState.loading && !pageState.error ? (
           <AdminEmptyState kind="search" title="当前筛选下没有审计记录" hint="调整上方筛选条件后重新查询。" />
         ) : null}
 
+        {/* 逐条渲染：标题行给动作与对象，徽标标成功/失败，元信息行给时间/操作人/区域/IP/请求号 */}
         {items.map((row) => (
           <article className="panel" key={row.id} style={{ marginBottom: 'var(--sp-3)' }}>
             <div className="panel-head">
               <h3>{row.action} · {row.target_type}{row.target_id ? `:${row.target_id}` : ''}</h3>
               <span className={`badge ${row.result === 'success' ? 'success' : 'warning'}`}>{RESULT_LABEL[row.result]}</span>
             </div>
+            {/* 元信息键值行：缺省字段回显短横线 */}
             <div className="deploy-kv">
               <span>时间 {row.created_at.slice(0, 19).replace('T', ' ')}</span>
               <span>操作人 {row.actor_id ?? '—'}</span>
@@ -149,13 +188,15 @@ export function AuditLogs({ credential, permissions }: Props) {
               <span>IP {row.ip ?? '—'}</span>
               <span>请求 {row.request_id ?? '—'}</span>
             </div>
+            {/* 明细折叠区：请求/响应摘要，展开后本地阅读 */}
             <details style={{ marginTop: 'var(--sp-2)' }}>
-              <summary className="muted">操作明细</summary>
+              <summary className="muted">操作明细（请求 / 响应摘要，本地展开）</summary>
               <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}>{formatDetail(row.detail)}</pre>
             </details>
           </article>
         ))}
 
+        {/* 分页条：上一页 / 当前区间 / 下一页，按 PAGE_SIZE 翻页 */}
         <div className="pager">
           <button className="btn ghost" type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</button>
           <span className="muted">{total === 0 ? '0 / 0' : `${offset + 1}-${Math.min(offset + PAGE_SIZE, total)} / ${total}`}</span>

@@ -83,6 +83,30 @@ export class ApiError extends Error {
   } // 代码块结束
 } // 代码块结束
 
+// ── 401 全局拦截：视图外的被动退出由外壳统一订阅，避免每个视图各自处理 401 ──
+
+/** 凭证失效回调：收到 401 的 ApiError，由外壳决定是否踢回登录页 */
+type UnauthorizedHandler = (error: ApiError) => void;
+// 订阅者清单：模块级单例，外壳在挂载时注册、卸载时退订
+const unauthorizedHandlers: UnauthorizedHandler[] = [];
+
+/**
+ * 订阅凭证失效（HTTP 401）事件；返回退订函数。
+ * 仅在已登录外壳内注册：登录页自身的匿名请求 401 不触发退出。
+ */
+export function onUnauthorized(handler: UnauthorizedHandler): () => void {
+  unauthorizedHandlers.push(handler); // 登记回调
+  return () => {
+    const index = unauthorizedHandlers.indexOf(handler); // 定位回调
+    if (index >= 0) unauthorizedHandlers.splice(index, 1); // 退订
+  };
+} // onUnauthorized 结束
+
+/** 通知全部订阅者；401 仍照常抛出，视图内错误通道不被吞掉 */
+function notifyUnauthorized(error: ApiError): void {
+  for (const handler of unauthorizedHandlers) handler(error); // 逐个回调
+} // notifyUnauthorized 结束
+
 /** 单次请求的可选参数 */
 interface RequestOptions {
   // HTTP 方法，默认 GET
@@ -166,8 +190,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (!response.ok) {
     // 取出扁平信封字段，缺失时给出可读兜底
     const body = (payload ?? {}) as { code?: string; message?: string; request_id?: string; details?: unknown };
-    // 抛出结构化错误，视图按 code/status 分支处理
-    throw new ApiError(
+    // 构造结构化错误，视图按 code/status 分支处理
+    const error = new ApiError(
       // HTTP 状态码
       response.status,
       // 业务错误码兜底为 HTTP_ERROR
@@ -178,7 +202,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       body.request_id ?? '',
       // 附加详情原样透出
       body.details,
-    ); // 执行当前业务步骤
+    );
+    // 401 视为凭证失效：先通知外壳统一踢回登录页，再照常抛出供视图错误通道处理
+    if (response.status === 401) notifyUnauthorized(error);
+    throw error; // 执行当前业务步骤
   } // 代码块结束
   // 空响应体（如 204）按 undefined 处理
   return (payload ?? undefined) as T;

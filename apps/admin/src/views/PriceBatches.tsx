@@ -3,7 +3,7 @@ import { useState } from 'react'; // 表单与提示状态
 import type { PriceBatchDirection, PriceBatchMode, PriceBatchTarget, PriceBatchView, Credential } from '../api'; // 本视图使用的类型
 import { createPriceBatch, describeError, listPriceBatches, rollbackPriceBatch } from '../api'; // 调价 API
 import { useAsync } from '../hooks'; // 统一异步加载
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗
 
 interface Props { // 组件入参
   credential: Credential; // 当前后台凭证
@@ -35,6 +35,8 @@ export function PriceBatches({ credential, permissions }: Props) { // 业务步�
   const [notice, setNotice] = useState(''); // 成功提示
   const [error, setError] = useState(''); // 失败提示
   const [busy, setBusy] = useState(false); // 提交中
+  // 待回滚批次：非空时弹出共享确认弹窗，确认后才走回滚接口
+  const [confirmRollback, setConfirmRollback] = useState<PriceBatchView | null>(null);
 
   /** 提交一批调价：金额统一按元输入、按分提交 */
   async function submit() {
@@ -63,6 +65,21 @@ export function PriceBatches({ credential, permissions }: Props) { // 业务步�
       setBusy(false); // 退出提交态
     } // 业务步骤
   } // submit 结束
+
+  /** 实际按快照回滚批次：仅在共享确认弹窗确认后调用；回滚影响线上售卖 */
+  async function doRollback(batch: PriceBatchView) {
+    setBusy(true); // 回滚期间禁用按钮
+    setError(''); // 清空旧错误
+    try { // 业务步骤
+      await rollbackPriceBatch(credential, batch.id); // 按快照回滚
+      setNotice('批次已回滚'); // 成功提示
+      batchesState.reload(); // 刷新列表
+    } catch (err) {
+      setError(describeError(err)); // 统一错误
+    } finally {
+      setBusy(false); // 退出忙碌态
+    }
+  } // doRollback 结束
 
   return ( // 返回当前函数的处理结果
     <div className="page">{/* 执行当前业务步骤 */}
@@ -148,24 +165,25 @@ export function PriceBatches({ credential, permissions }: Props) { // 业务步�
               </div>
             )}
             {!batch.rolled_back_at && (
-              <button type="button" className="btn ghost" disabled={!canWrite || busy} onClick={() => void (async () => {{/* 执行当前业务步骤 */}
-                if (!window.confirm('确认按该批次快照回滚商品价格？回滚后本批次不可再次执行。')) return; // 二次确认：价格回滚影响线上售卖
-                setBusy(true); // 回滚期间禁用按钮
-                setError(''); // 清空旧错误
-                try { // 业务步骤
-                  await rollbackPriceBatch(credential, batch.id); // 按快照回滚
-                  setNotice('批次已回滚'); // 成功提示
-                  batchesState.reload(); // 刷新列表
-                } catch (err) {
-                  setError(describeError(err)); // 统一错误
-                } finally {
-                  setBusy(false); // 退出忙碌态
-                } // 业务步骤
-              })()}>按快照回滚</button>
+              <button type="button" className="btn ghost" disabled={!canWrite || busy} onClick={() => setConfirmRollback(batch)}>按快照回滚</button>
             )}
           </article>
         ))}
       </section>
+
+      {/* 回滚确认：共享弹窗替代原生 confirm，确认后才走回滚接口 */}
+      <AdminConfirmDialog
+        open={confirmRollback !== null}
+        title="按快照回滚"
+        message="确认按该批次快照回滚商品价格？回滚后本批次不可再次执行。"
+        confirmText="回滚"
+        danger
+        onCancel={() => setConfirmRollback(null)}
+        onConfirm={() => {
+          if (confirmRollback) void doRollback(confirmRollback);
+          setConfirmRollback(null);
+        }}
+      />
     </div>
   ); // 执行当前业务步骤
 } // PriceBatches 结束

@@ -10,7 +10,7 @@ import { api } from '../../api';
 // 公开地址归一化：签名下载链接在跨源构建下补 API 源
 import { resolvePublicUrl } from '../../api/request.js';
 // 文件体积格式化复用纯函数模块
-import { formatBytes } from './format.js';
+import { COLLAPSE_THRESHOLD, formatBytes, isLongText, splitTextSegments } from './format.js';
 
 /** 图片气泡：按 object_key 向服务端申请下载签名，取到后内联渲染缩略图，点击可看原图
  *  - 签名地址有时效，故按 object_key 缓存一次结果，消息列表重渲染不重复申请
@@ -39,7 +39,7 @@ export function ChatImageBubble({ objectKey, name, isZh }: { objectKey: string; 
   if (failed) return <span className="chat-image-fallback">{`[图片] ${name ?? ''}`}</span>; // 失败占位
   if (!url) return <span className="chat-image-loading">{isZh ? '图片加载中…' : 'Loading…'}</span>; // 加载中占位
   return ( // 返回当前函数的处理结果
-    <a className="chat-image" href={url} target="_blank" rel="noreferrer" title={name ?? ''}>{/* 执行当前业务步骤 */}
+    <a className="chat-image" href={url} target="_blank" rel="noopener noreferrer" title={name ?? ''}>{/* 执行当前业务步骤 */}
       <img src={url} alt={name ?? (isZh ? '图片' : 'image')} loading="lazy" />{/* 缩略展示，点击开原图 */}
     </a>
   ); // 执行当前业务步骤
@@ -74,7 +74,7 @@ export function ChatFileBubble({ objectKey, name, size, isZh }: { objectKey: str
       <span className="chat-file-name">{label}</span>{/* 文件名 */}
       {size ? <span className="chat-file-size">{formatBytes(size)}</span> : null}{/* 体积 */}
       {url ? (
-        <a className="btn ghost small chat-file-download" href={url} download={label} target="_blank" rel="noreferrer">{/* 执行当前业务步骤 */}
+        <a className="btn ghost small chat-file-download" href={url} download={label} target="_blank" rel="noopener noreferrer">{/* 执行当前业务步骤 */}
           {isZh ? '下载' : 'Download'}
         </a>
       ) : (
@@ -82,4 +82,59 @@ export function ChatFileBubble({ objectKey, name, size, isZh }: { objectKey: str
       )}{/* 下载入口 */}
     </span>
   ); // 执行当前业务步骤
+}
+
+/** 文本气泡：行内安全外链可点击、长文本折叠、一键复制消息
+ *  - 链接仅放行 http/https（伪协议在 splitTextSegments 内拦截），新标签打开并带 noopener
+ *  - 超过折叠阈值默认收起首段，「展开 / 收起」本地切换，不改变消息内容
+ *  - 复制走剪贴板 API；非安全上下文 / 权限拒绝时静默降级为手动选中复制，不弹错误
+ */
+export function ChatTextBubble({ text, isZh }: { text: string; isZh: boolean }) {
+  const [expanded, setExpanded] = useState(false); // 长文本展开状态：默认收起
+  const [copied, setCopied] = useState(false); // 复制成功短暂反馈标记
+  const long = isLongText(text); // 是否达到折叠阈值
+  // 收起态截取首段并补省略号；展开态保留全文，链接分段按展示文本解析
+  const shown = long && !expanded ? `${text.slice(0, COLLAPSE_THRESHOLD)}…` : text;
+  const segments = splitTextSegments(shown); // 切出普通文本 / 外链片段
+
+  async function copyMessage() { // 复制全文到剪贴板
+    try {
+      await navigator.clipboard.writeText(text); // 写入原始全文（非收起截断版）
+      setCopied(true); // 进入「已复制」反馈
+      window.setTimeout(() => setCopied(false), 1600); // 1.6 秒后复位反馈
+    } catch {
+      /* 剪贴板不可用：保留文本可手动选中复制，不抛错 */
+    }
+  }
+
+  return (
+    <span className="chat-text-bubble">
+      <span className="chat-msg-text">
+        {segments.map((seg, index) =>
+          seg.kind === 'link' && seg.url ? (
+            <a key={index} href={seg.url} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
+              {seg.value}
+            </a>
+          ) : (
+            <span key={index}>{seg.value}</span>
+          ),
+        )}
+      </span>
+      <span className="chat-bubble-actions">
+        {long ? (
+          <button type="button" className="chat-bubble-toggle" onClick={(event) => { event.stopPropagation(); setExpanded((v) => !v); }}>
+            {expanded ? (isZh ? '收起' : 'Less') : (isZh ? '展开' : 'More')}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="chat-bubble-copy"
+          aria-label={isZh ? '复制消息' : 'Copy message'}
+          onClick={(event) => { event.stopPropagation(); void copyMessage(); }}
+        >
+          {copied ? (isZh ? '已复制' : 'Copied') : (isZh ? '复制' : 'Copy')}
+        </button>
+      </span>
+    </span>
+  );
 }

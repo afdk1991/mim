@@ -16,7 +16,7 @@ import { // 业务步骤
   setRecommendWeights,
 } from '../api'; // 社区运营 API
 import { useAsync } from '../hooks'; // 统一异步加载
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件 + 字段错误
 
 interface Props { // 入参
   credential: Credential; // 凭证
@@ -38,6 +38,25 @@ export function CommunityAdmin({ credential, permissions }: Props) { // 业务�
   const [tabSlug, setTabSlug] = useState(''); // 板块 slug
   const [tabs, setTabs] = useState<BoardTab[] | null>(null); // Tab 编辑态
   const [tabsText, setTabsText] = useState(''); // 原始 JSON 文本，便于一次调整多项
+  // 权重字段级错误：views / replies / favorites / rating / halfLifeDays 就地红字
+  const [weightErrors, setWeightErrors] = useState<Partial<Record<keyof RecommendWeights, string>>>({});
+  // 首页指向 / 审核开关的本地草稿：切换即反映到控件与预览，保存跟随既有写接口
+  const [homeDraft, setHomeDraft] = useState<'community' | 'portal' | null>(null);
+  const [reviewDraft, setReviewDraft] = useState<boolean | null>(null);
+
+  /** 权重本地校验：数值必须不小于 0，半衰期天数必须为整数；返回逐字段错误 */
+  function validateWeights(weights: RecommendWeights): Partial<Record<keyof RecommendWeights, string>> {
+    const errors: Partial<Record<keyof RecommendWeights, string>> = {};
+    (Object.keys(weights) as Array<keyof RecommendWeights>).forEach((key) => {
+      const value = weights[key];
+      if (typeof value !== 'number' || Number.isNaN(value) || value < 0) {
+        errors[key] = '需为不小于 0 的数字'; // 数值下界
+      } else if (key === 'halfLifeDays' && !Number.isInteger(value)) {
+        errors[key] = '需为整数天数'; // 半衰期按天计
+      }
+    });
+    return errors;
+  } // validateWeights 结束
 
   /** 统一执行写操作：成功后刷新对应数据 */
   async function run(action: () => Promise<unknown>, success: string, reload: () => void) {
@@ -134,12 +153,20 @@ export function CommunityAdmin({ credential, permissions }: Props) { // 业务�
         {homeState.loading ? <p className="muted">加载中…</p> : (
           <div className="form inline">{/* 执行当前业务步骤 */}
             <label>首页指向{/* 执行当前业务步骤 */}
-              <select value={homeState.data ?? 'portal'} disabled={busy || !canWrite} onChange={(event) => void run(() => setCommunityHome(credential, event.target.value as 'community' | 'portal'), '首页指向已更新', homeState.reload)}>{/* 执行当前业务步骤 */}
+              <select
+                value={homeDraft ?? homeState.data ?? 'portal'}
+                disabled={busy || !canWrite}
+                onChange={(event) => {
+                  const next = event.target.value as 'community' | 'portal';
+                  setHomeDraft(next); // 本地草稿即时反映选择
+                  void run(() => setCommunityHome(credential, next), '首页指向已更新', homeState.reload);
+                }}
+              >{/* 执行当前业务步骤 */}
                 <option value="portal">门户首页（商城）</option>
                 <option value="community">论坛首页</option>
               </select>
             </label>
-            <span className="muted">论坛首页会启用 Tab 栏目 + 模块化区块组合。</span>
+            <span className="muted">当前：{(homeDraft ?? homeState.data ?? 'portal') === 'community' ? '论坛首页' : '门户首页（商城）'}；切换后即时生效。</span>
           </div>
         )}
       </section>
@@ -149,7 +176,15 @@ export function CommunityAdmin({ credential, permissions }: Props) { // 业务�
         {Boolean(reviewState.error) && <AdminErrorBar message={`审核开关加载失败：${describeError(reviewState.error)}`} onRetry={reviewState.reload} />}
         {reviewState.loading ? <p className="muted">加载中…</p> : (
           <label className="check">{/* 执行当前业务步骤 */}
-            <input type="checkbox" checked={reviewState.data ?? false} disabled={busy || !canWrite} onChange={(event) => void run(() => setCommunityReview(credential, event.target.checked), '审核开关已更新', reviewState.reload)} />
+            <input
+              type="checkbox"
+              checked={reviewDraft ?? reviewState.data ?? false}
+              disabled={busy || !canWrite}
+              onChange={(event) => {
+                setReviewDraft(event.target.checked); // 本地草稿即时反映勾选
+                void run(() => setCommunityReview(credential, event.target.checked), '审核开关已更新', reviewState.reload);
+              }}
+            />
             新建板块必须经过运营审核后才上架
           </label>
         )}
@@ -163,11 +198,26 @@ export function CommunityAdmin({ credential, permissions }: Props) { // 业务�
           <div className="form inline">{/* 执行当前业务步骤 */}
             {(['views', 'replies', 'favorites', 'rating', 'halfLifeDays'] as const).map((key) => (
               <label key={key}>{key}{/* 执行当前业务步骤 */}
-                <input value={String(currentWeights[key])} inputMode="decimal" onChange={(event) => setWeights({ ...currentWeights, [key]: Number(event.target.value) || 0 })} />
+                <input
+                  value={String(currentWeights[key])}
+                  inputMode="decimal"
+                  aria-invalid={Boolean(weightErrors[key])}
+                  onChange={(event) => {
+                    setWeights({ ...currentWeights, [key]: Number(event.target.value) || 0 });
+                    setWeightErrors((prev) => ({ ...prev, [key]: undefined })); // 输入即清掉该字段红字
+                  }}
+                />
+                <AdminFieldError text={weightErrors[key]} />
               </label>
             ))}
-            <button type="button" className="btn primary" disabled={busy || !canWrite} onClick={() => void run(() => setRecommendWeights(credential, currentWeights), '推荐权重已保存', weightsState.reload)}>保存权重</button>
-            <button type="button" className="btn ghost" onClick={() => setWeights(null)}>重置编辑</button>
+            <button type="button" className="btn primary" disabled={busy || !canWrite} onClick={() => {
+              // 保存前本地校验权重，错误就地挂字段，不发请求
+              const errors = validateWeights(currentWeights);
+              setWeightErrors(errors);
+              if (Object.values(errors).some(Boolean)) { setError('请检查权重填写'); return; }
+              void run(() => setRecommendWeights(credential, currentWeights), '推荐权重已保存', weightsState.reload);
+            }}>保存权重</button>
+            <button type="button" className="btn ghost" onClick={() => { setWeights(null); setWeightErrors({}); }}>重置编辑</button>
           </div>
         )}
       </section>

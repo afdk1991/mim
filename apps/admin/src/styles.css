@@ -283,3 +283,51 @@ textarea { border-radius: var(--control-radius); } /* 多行文本只统一圆�
   font-size: var(--fs-xs); /* 标识略小，弱于业务字段 */
   opacity: 0.8; /* 降低视觉权重 */
 }
+
+/* ── 共享确认弹窗（AdminConfirmDialog）────────────────────────────────────── */
+.confirm-overlay {
+  position: fixed; /* 覆盖整视口，不随后台外壳滚动 */
+  inset: 0;
+  z-index: 1000; /* 浮层高于侧栏与主区 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4, 16px);
+  background: rgba(17, 24, 39, 0.42); /* 半透明遮罩，压暗背后内容 */
+}
+.confirm-dialog {
+  width: min(420px, 100%);
+  background: var(--surface-1, var(--surface-2));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 12px);
+  box-shadow: var(--shadow-lg);
+  padding: 20px;
+  outline: none; /* 焦点由组件内部管理，不靠 UA outline */
+}
+.confirm-dialog-title {
+  margin: 0 0 8px;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+.confirm-dialog-message {
+  margin: 0 0 16px;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  word-break: break-word;
+}
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2, 8px);
+}
+
+/* 权限点分组：资源前缀小标题 + 组内网格 */
+.perm-group { margin-bottom: var(--sp-3, 12px); }
+.perm-group-title {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  margin: 0 0 6px;
+  letter-spacing: 0.04em;
+}
+.perm-group:last-child { margin-bottom: 0; }

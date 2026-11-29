@@ -25,7 +25,7 @@ import {
 } from '../api-shop-admin';
 // 引入异步数据钩子：统一封装加载中 / 错误 / 刷新
 import { useAsync } from '../hooks'; // 统一 loading / error / reload
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件 + 字段错误
 
 // 发货筛选页签：覆盖运营日常关注的三个档位
 const FILTER_TABS: Array<{ value: ShipmentFilter; label: string }> = [
@@ -99,6 +99,8 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
   // 录单在途与错误
   const [shipping, setShipping] = useState(false);
   const [shipError, setShipError] = useState<string | null>(null);
+  // 录单字段级错误：物流公司 / 运单号就地红字
+  const [shipFieldErrors, setShipFieldErrors] = useState<{ orderId?: string; carrier?: string; trackingNo?: string }>({});
   // 状态推进在途的物流单 ID，避免重复点击
   const [advancingId, setAdvancingId] = useState<string | null>(null);
 
@@ -127,9 +129,18 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
     event.preventDefault(); // 阻止表单默认提交刷新页面
     setShipError(null); // 清掉旧录单错误
     const orderId = shipOrderId.trim(); // 归一化订单 ID 去空白
-    // 三项均为必填：缺任一项拦截并提示，不发起请求
-    if (!orderId || !carrier.trim() || !trackingNo.trim()) {
-      setShipError('订单 ID、物流公司、运单号均为必填');
+    const carrierValue = carrier.trim(); // 物流公司去空白
+    const trackingValue = trackingNo.trim(); // 运单号去空白
+    // 字段级本地校验：必填 + 物流公司长度 + 运单号字符集
+    const fieldErrors: { orderId?: string; carrier?: string; trackingNo?: string } = {};
+    if (!orderId) fieldErrors.orderId = '请先选择待发货订单'; // 订单 ID 缺失
+    if (!carrierValue) fieldErrors.carrier = '请填写物流公司';
+    else if (carrierValue.length < 2 || carrierValue.length > 30) fieldErrors.carrier = '物流公司名称 2-30 位';
+    if (!trackingValue) fieldErrors.trackingNo = '请填写运单号';
+    else if (!/^[A-Za-z0-9][A-Za-z0-9-_ ]{3,39}$/.test(trackingValue)) fieldErrors.trackingNo = '运单号需 4-40 位字母、数字、-、_ 或空格';
+    setShipFieldErrors(fieldErrors);
+    if (Object.values(fieldErrors).some(Boolean)) {
+      setShipError('请检查录单填写');
       return;
     }
     setShipping(true); // 进入录单在途态
@@ -144,6 +155,7 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
       setShipOrderId('');
       setCarrier('');
       setTrackingNo('');
+      setShipFieldErrors({});
       listState.reload();
     } catch (error) {
       // 录单失败：翻译错误文案展示，在途态在 finally 复位
@@ -338,17 +350,20 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
               {/* 字段：订单 ID，录单在途时禁用 */}
               <label className="field">
                 <span>订单 ID</span>
-                <input value={shipOrderId} onChange={(event) => setShipOrderId(event.target.value)} placeholder="order-xxx" disabled={shipping} />
+                <input value={shipOrderId} onChange={(event) => setShipOrderId(event.target.value)} placeholder="order-xxx" disabled={shipping} aria-invalid={Boolean(shipFieldErrors.orderId)} />
+                <AdminFieldError text={shipFieldErrors.orderId} />
               </label>
               {/* 字段：物流公司 */}
               <label className="field">
                 <span>物流公司</span>
-                <input value={carrier} onChange={(event) => setCarrier(event.target.value)} placeholder="如：顺丰速运" disabled={shipping} />
+                <input value={carrier} onChange={(event) => setCarrier(event.target.value)} placeholder="如：顺丰速运" disabled={shipping} aria-invalid={Boolean(shipFieldErrors.carrier)} />
+                <AdminFieldError text={shipFieldErrors.carrier} />
               </label>
               {/* 字段：运单号 */}
               <label className="field">
                 <span>运单号</span>
-                <input value={trackingNo} onChange={(event) => setTrackingNo(event.target.value)} placeholder="如：SF1234567890" disabled={shipping} />
+                <input value={trackingNo} onChange={(event) => setTrackingNo(event.target.value)} placeholder="如：SF1234567890" disabled={shipping} aria-invalid={Boolean(shipFieldErrors.trackingNo)} />
+                <AdminFieldError text={shipFieldErrors.trackingNo} />
               </label>
               {/* 录单错误提示 */}
               {shipError ? <AdminErrorBar message={shipError} /> : null}
@@ -413,12 +428,16 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
                           实付 {formatYuan(row.payable_cents)} · 订单 {row.order_status}
                         </div>
                       </td>
-                      {/* 理由列：申请人填写的售后说明 */}
-                      <td>{row.reason}</td>
-                      {/* 状态列：售后状态徽章 + 管理员备注 */}
+                      {/* 理由列：申请人填写的售后说明 + 申请人昵称 */}
+                      <td>
+                        {row.reason || '—'}
+                        {row.user_nickname ? <div className="muted">申请人 {row.user_nickname}</div> : null}
+                      </td>
+                      {/* 状态列：售后状态徽章 + 管理员备注 + 处理时间 */}
                       <td>
                         <span className="badge draft">{AFTER_SALES_STATUS_LABEL[row.status] ?? row.status}</span>
-                        {row.admin_note ? <div className="muted">{row.admin_note}</div> : null}
+                        {row.admin_note ? <div className="muted">备注：{row.admin_note}</div> : null}
+                        {row.handled_at ? <div className="muted">处理于 {row.handled_at.slice(0, 16)}</div> : null}
                       </td>
                       {/* 操作列：待处理时展示备注输入与同意 / 驳回按钮 */}
                       <td>

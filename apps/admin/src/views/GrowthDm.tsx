@@ -15,7 +15,7 @@ import {
   sendGrowthDm, // 幂等发送
 } from '../api'; // 接口方法
 import { useAsync } from '../hooks'; // 异步加载
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗 + 字段错误
 
 /** 界面入参：当前凭证与权限集合 */
 interface Props {
@@ -52,6 +52,23 @@ export function GrowthDm({ credential, permissions }: Props) {
   const [error, setError] = useState<string | null>(null); // 错误文案
   const [notice, setNotice] = useState<string | null>(null); // 成功提示
   const campaignsState = useAsync(() => listGrowthDmCampaigns(credential, 20), [credential]); // 批次台账
+  // 链接字段级错误：跳转地址 / 按钮文案就地红字
+  const [linkErrors, setLinkErrors] = useState<{ linkUrl?: string; linkLabel?: string }>({});
+  // 待确认群发：非空时弹出共享确认弹窗，确认后才真正发信
+  const [confirmSend, setConfirmSend] = useState(false);
+
+  /** 跳转地址本地校验：留空视为不带链接；站内路径以 / 开头，外链必须 http/https；返回错误文案，通过返回 null */
+  function validateLinkUrl(url: string): string | null {
+    const value = url.trim();
+    if (!value) return null;
+    if (value.startsWith('/')) return null;
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? null : '仅支持 http/https 链接或站内路径';
+    } catch {
+      return '链接格式不正确';
+    }
+  } // validateLinkUrl 结束
 
   /** 组装受众条件：指定名单优先，否则用筛选条件；空条件返回 null 避免误发全量 */
   const buildAudience = (): GrowthDmAudienceInput | null => {
@@ -91,15 +108,21 @@ export function GrowthDm({ credential, permissions }: Props) {
       setPreview(await previewGrowthDm(credential, audience));
     });
 
-  /** 发送：dedupe_key 相同即幂等，重复点击只回执既有批次 */
-  const handleSend = () =>
+  /** 发送前校验：链接字段本地校验通过后弹出共享确认弹窗；不直接发信 */
+  const requestSend = () => {
+    const urlError = validateLinkUrl(linkUrl); // 跳转地址校验
+    const labelError = linkLabel.trim() && !linkUrl.trim() ? '填写了按钮文案但缺少跳转地址' : null; // 有文案无地址
+    setLinkErrors({ linkUrl: urlError ?? undefined, linkLabel: labelError ?? undefined });
+    if (urlError || labelError) { setError('请检查链接填写'); return; }
+    setConfirmSend(true); // 进入确认弹窗
+  }; // requestSend 结束
+
+  /** 实际发送：dedupe_key 相同即幂等，重复点击只回执既有批次；仅在确认弹窗确认后调用 */
+  const doSend = () =>
     run(async () => {
       const audience = buildAudience();
       if (!audience) throw new Error('请先选择用户或填写至少一个筛选条件');
       if (!title.trim() || !body.trim()) throw new Error('标题与正文不能为空');
-      // 二次确认：群发不可撤回，先把受众规模告诉运营
-      const size = preview ? `预计 ${preview.count} 人` : mode === 'users' ? `指定 ${selected.length} 人` : '按当前筛选条件';
-      if (!window.confirm(`确认发送系统私信？受众：${size}。发送后不可撤回。`)) return;
       const result = await sendGrowthDm(credential, {
         dedupe_key: dedupeKey.trim(),
         title: title.trim(),
@@ -116,6 +139,9 @@ export function GrowthDm({ credential, permissions }: Props) {
       setPreview(null); // 发送后清空预览
       campaignsState.reload(); // 刷新台账
     });
+
+  /** 确认弹窗受众规模文案：预览优先，其次按指定名单 / 筛选条件 */
+  const confirmSize = preview ? `预计 ${preview.count} 人` : mode === 'users' ? `指定 ${selected.length} 人` : '按当前筛选条件';
 
   /** 指定用户检索：复用现有用户列表接口 */
   const handleSearchUsers = () =>
@@ -150,8 +176,24 @@ export function GrowthDm({ credential, permissions }: Props) {
         </div>
         <label className="field">正文<textarea value={body} maxLength={1000} rows={4} onChange={(e) => setBody(e.target.value)} placeholder="用户将在会话中看到的系统私信内容" /></label>
         <div className="form inline">
-          <label className="grow">跳转地址<input value={linkUrl} maxLength={500} onChange={(e) => setLinkUrl(e.target.value)} placeholder="/pages/... 或 https://..." /></label>
-          <label className="grow">按钮文案<input value={linkLabel} maxLength={24} onChange={(e) => setLinkLabel(e.target.value)} placeholder="查看详情" /></label>
+          <label className="grow">跳转地址<input
+            value={linkUrl}
+            maxLength={500}
+            aria-invalid={Boolean(linkErrors.linkUrl)}
+            onChange={(e) => { setLinkUrl(e.target.value); setLinkErrors((prev) => ({ ...prev, linkUrl: undefined })); }}
+            placeholder="/pages/... 或 https://..."
+          />
+            <AdminFieldError text={linkErrors.linkUrl} />
+          </label>
+          <label className="grow">按钮文案<input
+            value={linkLabel}
+            maxLength={24}
+            aria-invalid={Boolean(linkErrors.linkLabel)}
+            onChange={(e) => { setLinkLabel(e.target.value); setLinkErrors((prev) => ({ ...prev, linkLabel: undefined })); }}
+            placeholder="查看详情"
+          />
+            <AdminFieldError text={linkErrors.linkLabel} />
+          </label>
         </div>
       </section>
 
@@ -196,7 +238,7 @@ export function GrowthDm({ credential, permissions }: Props) {
         )}
         <div className="deploy-columns">
           <button type="button" className="btn ghost" disabled={busy || !canWrite} onClick={() => void handlePreview()}>预览人数</button>
-          <button type="button" className="btn primary" disabled={busy || !canWrite} onClick={() => void handleSend()}>发送私信</button>
+          <button type="button" className="btn primary" disabled={busy || !canWrite} onClick={requestSend}>发送私信</button>
         </div>
         {preview && (
           <div className="panel hint">
@@ -229,6 +271,19 @@ export function GrowthDm({ credential, permissions }: Props) {
           </div>
         ))}
       </section>
+
+      {/* 群发确认：共享弹窗替代原生 confirm，确认后才真正发信 */}
+      <AdminConfirmDialog
+        open={confirmSend}
+        title="发送系统私信"
+        message={`确认发送系统私信？受众：${confirmSize}。发送后不可撤回。`}
+        confirmText="发送"
+        onCancel={() => setConfirmSend(false)}
+        onConfirm={() => {
+          setConfirmSend(false);
+          void doSend();
+        }}
+      />
     </div>
   );
 } // GrowthDm 结束

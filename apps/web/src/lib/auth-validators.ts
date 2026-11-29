@@ -40,8 +40,8 @@ export function validateIdentifier(provider: Provider, value: string, locale: Lo
 } // 标识校验函数结束
 
 /**
- * 口令校验：登录只要求非空；注册按后端口径至少 8 位。
- * @param mode 当前登录方式，仅 register 走长度门槛
+ * 口令校验：登录只要求非空；注册按后端口径至少 8 位，且同时含字母与数字。
+ * @param mode 当前登录方式，仅 register 走长度与强度门槛
  * @param value 用户输入的口令
  * @param locale 当前语言
  * @returns 校验失败返回错误文案；通过返回 undefined
@@ -51,8 +51,25 @@ export function validatePassword(mode: AuthMode, value: string, locale: Locale):
   if (!value) return locale === 'en-US' ? 'Please enter your password.' : '请输入密码';
   // 注册模式不足 8 位：返回长度错误文案
   if (mode === 'register' && value.length < 8) return locale === 'en-US' ? 'Password must be at least 8 characters.' : '密码至少 8 位';
+  // 注册强度：至少含一个字母与一个数字，规则对齐后端 /auth/register 的字母 + 数字要求
+  if (mode === 'register' && (!/[A-Za-z]/.test(value) || !/\d/.test(value))) {
+    return locale === 'en-US' ? 'Password must contain both letters and digits.' : '密码需同时包含字母和数字'; // 字母数字强度不足
+  } // 强度分支结束
   return undefined; // 通过
 } // 口令校验函数结束
+
+/**
+ * 确认密码校验：非空且与口令一致（纯前端一致性核对，后端不重复接收确认字段）。
+ * @param password 口令字段当前值
+ * @param confirm 确认口令字段当前值
+ * @param locale 当前语言
+ * @returns 校验失败返回错误文案；通过返回 undefined
+ */
+export function validatePasswordConfirm(password: string, confirm: string, locale: Locale): string | undefined {
+  if (!confirm) return locale === 'en-US' ? 'Please confirm your password.' : '请再次输入密码'; // 确认口令为空
+  if (confirm !== password) return locale === 'en-US' ? 'The two passwords do not match.' : '两次输入的密码不一致'; // 两次口令不一致
+  return undefined; // 通过
+} // 确认口令校验函数结束
 
 /**
  * 短信 / 邮件验证码校验：6 位数字。

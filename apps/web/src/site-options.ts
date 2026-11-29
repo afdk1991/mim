@@ -216,6 +216,3 @@ export async function loadSiteOptions(): Promise<SiteOptions> {
   for (const listener of listeners) listener(cached); // 通知订阅者
   return cached; // 返回最终取值
 } // loadSiteOptions 结束
-
-/** 图库 / 卡片圆角档位 → CSS 变量值：与前端外观令牌同族 */
-export const RADIUS_TOKEN: Record<SiteOptions['cardRadius'], string> = { sm: '8px', md: '12px', lg: '18px' }; // 档位映射

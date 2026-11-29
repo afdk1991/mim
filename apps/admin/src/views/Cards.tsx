@@ -5,7 +5,7 @@ import type { Credential } from '../api'; // 凭证类型
 import { createAdminCardBatch, deleteAdminCard, listAdminCards, voidAdminCard } from '../api-shop-admin'; // 卡密四类操作
 import type { AdminCard } from '../api-shop-admin'; // 卡密视图类型
 import { useAsync } from '../hooks'; // 统一异步加载
-import { AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗
 
 /** 入参：凭证与实时权限码 */
 interface Props {
@@ -48,6 +48,18 @@ export function Cards({ credential, permissions }: Props) {
   const [batch, setBatch] = useState<AdminCard[]>([]); // 最近一批生成的卡密
   const cards = state.data?.cards ?? []; // 最近 500 张
   const stats = state.data?.stats; // 用量统计
+  // 待作废卡密：非空时弹出共享确认弹窗，确认后才走作废接口
+  const [confirmVoid, setConfirmVoid] = useState<AdminCard | null>(null);
+
+  /** 本地复制文本：逐条 / 批量复制都走剪贴板，不新增导出端点；失败给可读提示 */
+  async function copyText(text: string, label: string) {
+    try {
+      await navigator.clipboard?.writeText(text); // 写入剪贴板
+      setNotice(`已复制${label}`);
+    } catch {
+      setError('复制失败，请手动选择文本复制');
+    }
+  } // copyText 结束
 
   /** 统一执行写操作：成功后提示并刷新列表，失败统一转文案 */
   async function run(action: () => Promise<unknown>, success: string) {
@@ -81,10 +93,8 @@ export function Cards({ credential, permissions }: Props) {
     }, `已生成 ${total} 张面额 ${formatYuan(cents as number)} 的卡密`); // 成功文案
   }
 
-  /** 作废：破坏性操作先二次确认；已兑换卡密后端会拒绝 */
-  function voidCard(row: AdminCard) {
-    const ok = window.confirm(`确认作废卡密「${row.code}」？作废后不可再兑换，且不可撤销。`); // 二次确认
-    if (!ok) return; // 用户取消
+  /** 实际作废卡密：仅在共享确认弹窗确认后调用；已兑换卡密后端会拒绝 */
+  function doVoid(row: AdminCard) {
     void run(() => voidAdminCard(credential, row.code), `卡密 ${row.code} 已作废`); // 执行作废
   }
 
@@ -145,6 +155,13 @@ export function Cards({ credential, permissions }: Props) {
             <div className="panel-head">
               <h3>最近一批 · 共 {batch.length} 张</h3>
               <span className="muted">刷新页面后本批回显会消失，卡密仍保存在下方列表</span>
+              <button
+                type="button"
+                className="btn ghost small"
+                onClick={() => void copyText(batch.map((card) => card.code).join('\n'), '本批卡密')}
+              >
+                复制本批
+              </button>
             </div>
             <textarea readOnly value={batch.map((card) => card.code).join('\n')} rows={Math.min(batch.length, 6)} />
           </div>
@@ -157,6 +174,14 @@ export function Cards({ credential, permissions }: Props) {
           <span className="muted">
             {stats ? `共 ${stats.total} 张 · 未使用 ${stats.unused} · 已兑换 ${stats.used} · 已作废 ${stats.voided}` : '统计加载中…'}
           </span>
+          <button
+            type="button"
+            className="btn ghost small"
+            disabled={cards.length === 0}
+            onClick={() => void copyText(cards.map((row) => row.code).join('\n'), '列表卡密')}
+          >
+            复制列表
+          </button>
         </div>
 
         <div className="hint">作废：保留台账并把卡密标记为不可兑换，可随时回查；删除：从数据库物理清除、不可恢复，仅未兑换或已作废的卡密可删（用于清理测试或探针记录）。删除会写入审计流水。</div>
@@ -204,9 +229,16 @@ export function Cards({ credential, permissions }: Props) {
                           <button
                             type="button"
                             className="btn ghost small"
+                            onClick={() => void copyText(row.code, ` ${row.code}`)}
+                          >
+                            复制
+                          </button>
+                          <button
+                            type="button"
+                            className="btn ghost small"
                             disabled={busy || locked}
                             title={locked ? '已兑换或已作废的卡密不能再次作废' : '作废后不可再兑换'}
-                            onClick={() => voidCard(row)}
+                            onClick={() => setConfirmVoid(row)}
                           >
                             作废
                           </button>
@@ -233,6 +265,20 @@ export function Cards({ credential, permissions }: Props) {
 
         {cards.length > 0 ? <div className="hint">仅展示最近 500 张；更早的卡密请按需在数据库中检索。</div> : null}
       </section>
+
+      {/* 作废确认：共享弹窗替代原生 confirm，确认后才走作废接口 */}
+      <AdminConfirmDialog
+        open={confirmVoid !== null}
+        title="作废卡密"
+        message={confirmVoid ? `确认作废卡密「${confirmVoid.code}」？作废后不可再兑换，且不可撤销。` : ''}
+        confirmText="作废"
+        danger
+        onCancel={() => setConfirmVoid(null)}
+        onConfirm={() => {
+          if (confirmVoid) doVoid(confirmVoid);
+          setConfirmVoid(null);
+        }}
+      />
     </>
   );
 }

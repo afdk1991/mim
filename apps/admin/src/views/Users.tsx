@@ -25,10 +25,17 @@ import {
 import type { Credential, UserListRow, UserRoleRow } from '../api';
 // 通用异步加载钩子：统一处理 loading / error / reload
 import { useAsync } from '../hooks';
-import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
+import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗 + 字段错误
 
 // 每页条数：与后端默认上限对齐，避免单次拉取过多记录拖慢首屏
 const PAGE_SIZE = 20;
+
+/** 口令强度本地校验：与后端 assertPasswordStrength 同口径，8-128 位且同时含字母与数字；返回错误文案，通过返回 null */
+function validatePasswordStrength(password: string): string | null {
+  if (password.length < 8 || password.length > 128) return '口令需 8-128 位'; // 长度档位
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return '口令需同时包含字母与数字'; // 字符种类
+  return null; // 校验通过
+} // validatePasswordStrength 结束
 
 // 组件入参
 interface UsersProps {
@@ -96,6 +103,10 @@ export function Users({ credential, permissions }: UsersProps) {
   const [resetPassword, setResetPassword] = useState('');
   // 重置请求进行中
   const [resetting, setResetting] = useState(false);
+  // 字段级错误：建号 / 重置表单就地红字，键为字段名
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
+  // 待撤销的角色码：非空时弹出共享确认弹窗，确认后才走撤销接口
+  const [confirmRevokeRole, setConfirmRevokeRole] = useState<string | null>(null);
   // 写权限：授予与撤销角色都需要 rbac:write
   const canWrite = permissions.includes('rbac:write');
 
@@ -203,12 +214,10 @@ export function Users({ credential, permissions }: UsersProps) {
     } // catch 结束：失败已转为页面反馈
   }; // submitGrant 结束
 
-  // 撤销指定角色：按钮直接携带角色码，破坏性操作需二次确认
-  const revoke = async (roleCode: string): Promise<void> => {
+  // 实际撤销指定角色：仅在共享确认弹窗确认后调用
+  const doRevoke = async (roleCode: string): Promise<void> => {
     // 未选中用户时不应触发，作防御性返回
     if (!selected) return;
-    // 二次确认：撤销后该用户立即失去对应权限
-    if (!window.confirm(`确认撤销该用户的 ${roleCode} 角色？撤销后其相关权限立即失效。`)) return;
     // 调用删除接口
     try {
       // 执行撤销
@@ -223,19 +232,31 @@ export function Users({ credential, permissions }: UsersProps) {
       // 失败提示
       setFeedback({ tone: 'error', text: describeError(error) });
     } // catch 结束
-  }; // revoke 结束
+  }; // doRevoke 结束
 
   // 提交建号：成功后清空表单并刷新列表，新账号可立即用该口令登录
   const submitCreate = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     // 阻止表单默认提交
     event.preventDefault();
-    // 前置校验：标识与口令均为必填
-    if (!createForm.identifier.trim() || !createForm.password) {
-      // 提示补齐必填项
-      setFeedback({ tone: 'error', text: '请填写登录标识与初始口令' });
-      // 结束本次提交
+    // 字段级本地校验：标识格式 + 口令强度，错误就地挂到对应字段
+    const nextErrors: Record<string, string> = {};
+    const identifier = createForm.identifier.trim();
+    if (!identifier) {
+      nextErrors.identifier = '请填写登录标识'; // 标识必填
+    } else if (createForm.provider === 'email' || (!createForm.provider && identifier.includes('@'))) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) nextErrors.identifier = '邮箱格式不正确'; // 邮箱形态校验
+    }
+    if (!createForm.password) {
+      nextErrors.password = '请填写初始口令'; // 口令必填
+    } else {
+      const passwordError = validatePasswordStrength(createForm.password); // 强度同后端口径
+      if (passwordError) nextErrors.password = passwordError;
+    }
+    setFieldErrors(nextErrors); // 渲染字段红字
+    if (Object.keys(nextErrors).length > 0) {
+      setFeedback({ tone: 'error', text: '请检查表单填写' }); // 汇总提示，细节看字段
       return;
-    } // 前置校验失败分支结束
+    } // 本地校验失败不发请求
     // 标记请求进行中
     setCreating(true);
     // 清空上一轮提示，避免旧结果混淆
@@ -260,6 +281,7 @@ export function Users({ credential, permissions }: UsersProps) {
       setFeedback({ tone: 'success', text: `已创建账号 ${result.user.member_no ?? '未分配编号'}（${result.user.id}）` });
       // 清空表单，防止误重复提交
       setCreateForm({ region: 'cn', provider: '', identifier: '', password: '', display_name: '', roleCode: '' });
+      setFieldErrors({}); // 清掉字段级错误
       // 刷新列表，让新账号出现在第一页
       setOffset(0);
       // 触发列表重新拉取
@@ -279,6 +301,8 @@ export function Users({ credential, permissions }: UsersProps) {
     setResetFor(userId);
     // 清空上次输入
     setResetPassword('');
+    // 清掉重置字段的旧红字
+    setFieldErrors((prev) => ({ ...prev, resetPassword: undefined }));
     // 清空上一轮提示
     setFeedback(null);
   }; // startReset 结束
@@ -287,8 +311,15 @@ export function Users({ credential, permissions }: UsersProps) {
   const submitReset = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     // 阻止表单默认提交
     event.preventDefault();
-    // 未展开目标或未填口令时不发请求
-    if (!resetFor || !resetPassword) return;
+    // 未展开目标时不发请求
+    if (!resetFor) return;
+    // 新口令强度本地校验，错误就地挂到重置字段
+    const passwordError = resetPassword ? validatePasswordStrength(resetPassword) : '请填写新口令';
+    setFieldErrors((prev) => ({ ...prev, resetPassword: passwordError ?? undefined }));
+    if (passwordError) {
+      setFeedback({ tone: 'error', text: '请检查新口令填写' });
+      return;
+    }
     // 标记请求进行中
     setResetting(true);
     try { // 调用重置接口
@@ -381,8 +412,10 @@ export function Users({ credential, permissions }: UsersProps) {
                 <input // 受控输入：手机号或邮箱
                   value={createForm.identifier} // 绑定标识
                   placeholder="手机号或邮箱" // 占位提示
+                  aria-invalid={Boolean(fieldErrors.identifier)}
                   onChange={(event) => setCreateForm({ ...createForm, identifier: event.target.value })} // 记录标识
                 /> {/* 输入框结束 */}
+                <AdminFieldError text={fieldErrors.identifier} />
               </label> {/* 字段结束 */}
             </div> {/* 第一行结束 */}
 
@@ -393,8 +426,10 @@ export function Users({ credential, permissions }: UsersProps) {
                   type="password" // 掩码展示，避免旁人窥屏
                   value={createForm.password} // 绑定口令
                   placeholder="8-128 位，含字母与数字" // 占位提示强度要求
+                  aria-invalid={Boolean(fieldErrors.password)}
                   onChange={(event) => setCreateForm({ ...createForm, password: event.target.value })} // 记录口令
                 /> {/* 输入框结束 */}
+                <AdminFieldError text={fieldErrors.password} />
               </label> {/* 字段结束 */}
               <label className="field"> {/* 展示名 */}
                 <span>展示名（选填）</span> {/* 标签 */}
@@ -494,8 +529,10 @@ export function Users({ credential, permissions }: UsersProps) {
                                     autoFocus // 展开即聚焦，减少一次点击
                                     value={resetPassword} // 绑定新口令
                                     placeholder="8-128 位，含字母与数字" // 与后端强度校验一致
+                                    aria-invalid={Boolean(fieldErrors.resetPassword)}
                                     onChange={(event) => setResetPassword(event.target.value)} // 记录新口令
                                   /> {/* 输入框结束 */}
+                                  <AdminFieldError text={fieldErrors.resetPassword} />
                                 </label> {/* 字段结束 */}
                                 <button className="btn primary" type="submit" disabled={resetting}>{resetting ? '提交中…' : '确认重置'}</button> {/* 提交：POST /admin/users/:id/password */}
                                 <button className="btn ghost" type="button" onClick={() => setResetFor(null)}>取消</button> {/* 收起且不提交 */}
@@ -586,7 +623,7 @@ export function Users({ credential, permissions }: UsersProps) {
                             className="btn danger" // 危险操作红色样式
                             type="button" // 非提交按钮
                             disabled={!canWrite} // 无 rbac:write 权限时禁用
-                            onClick={() => void revoke(row.role_code)} // 点击撤销：走 DELETE /admin/users/:id/roles/:code；void 丢弃 Promise
+                            onClick={() => setConfirmRevokeRole(row.role_code)} // 先弹共享确认，确认后才走撤销接口
                           > {/* 属性区结束，进入按钮文案 */}
                             撤销 {/* 按钮文案 */}
                           </button> {/* 撤销按钮结束 */}
@@ -600,6 +637,20 @@ export function Users({ credential, permissions }: UsersProps) {
           ) : null} {/* 未选用户时不渲染右侧内容 */}
         </div> {/* 右侧面板结束 */}
       </div> {/* 分栏容器结束 */}
+
+      {/* 撤销角色确认：共享弹窗替代原生 confirm，确认后才走撤销接口 */}
+      <AdminConfirmDialog
+        open={confirmRevokeRole !== null}
+        title="撤销角色"
+        message={confirmRevokeRole ? `确认撤销该用户的 ${confirmRevokeRole} 角色？撤销后其相关权限立即失效。` : ''}
+        confirmText="撤销"
+        danger
+        onCancel={() => setConfirmRevokeRole(null)}
+        onConfirm={() => {
+          if (confirmRevokeRole) void doRevoke(confirmRevokeRole);
+          setConfirmRevokeRole(null);
+        }}
+      />
     </div> // 页面容器结束（回到 return 的 JS 上下文）
   ); // Users 的 JSX 返回结束
 } // Users 组件结束

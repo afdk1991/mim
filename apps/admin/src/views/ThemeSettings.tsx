@@ -9,7 +9,7 @@ import type { Credential } from '../api'; // 请求凭证
 import { getAppearanceOverview, saveAppearanceSetting } from '../api-ops'; // 站点信息与主题读写
 import { getSiteOptions, resetSiteOptions, saveSiteOptions, uploadSiteImage } from '../api-site-options'; // 站点选项读写与图片上传
 import type { OptionField, OptionGroup, OptionValue, OptionValues } from '../api-site-options'; // 选项结构与取值类型
-import { AdminErrorBar } from '../components'; // 共享错误条组件
+import { AdminErrorBar, AdminSkeleton } from '../components'; // 共享错误条组件 + 骨架屏
 
 /** 控件类型：在注册表六种类型之外补一个 color（主色 / 底色用原生取色器） */
 type PanelFieldType = 'switch' | 'text' | 'textarea' | 'number' | 'select' | 'url' | 'color';
@@ -148,6 +148,8 @@ export function ThemeSettings({ credential, permissions }: Props) {
   const [error, setError] = useState<string | null>(null); // 错误文案
   const [notice, setNotice] = useState<string | null>(null); // 成功提示
   const [updatedAt, setUpdatedAt] = useState<string | null>(null); // 选项最后保存时间
+  // 上传中的本地预览：选中文件后先在浏览器内读成 data URL 即时预览，不等后端落盘
+  const [localPreview, setLocalPreview] = useState<{ fieldKey: string; dataUrl: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false; // 卸载后丢弃异步结果
@@ -312,6 +314,7 @@ export function ThemeSettings({ credential, permissions }: Props) {
         reader.onerror = () => reject(new Error('图片读取失败')); // 读取失败
         reader.readAsDataURL(file); // 以 data URL 形态读取
       }); // Promise 结束
+      setLocalPreview({ fieldKey: field.key, dataUrl }); // 本地即时预览，不等后端落盘
       const uploaded = await uploadSiteImage(credential, dataUrl); // 后端落盘
       changeField(group, field, uploaded.url); // 回填公开地址
       setNotice(`图片已上传（${Math.round(uploaded.size / 1024)} KB），记得保存本组`); // 提示需保存
@@ -366,9 +369,10 @@ export function ThemeSettings({ credential, permissions }: Props) {
     } // textarea 分支结束
     if (isImageField(field)) {
       const url = String(value ?? ''); // 当前图片地址
+      const previewUrl = localPreview?.fieldKey === field.key ? localPreview.dataUrl : url; // 上传中先显本地 data URL
       return (
         <div className="set-image"> {/* 图片：预览 + 地址 + 上传 + 清除 */}
-          <div className="set-image-preview">{url ? <img src={url} alt={field.label} /> : <span className="muted">无图片</span>}</div> {/* 预览：无图时给文字占位，不留空框 */}
+          <div className="set-image-preview">{previewUrl ? <img src={previewUrl} alt={field.label} /> : <span className="muted">无图片</span>}</div> {/* 预览：无图时给文字占位，不留空框 */}
           <div className="set-image-actions"> {/* 操作行 */}
             <input className="set-input" value={url} placeholder="图片地址，或点右侧上传" disabled={disabled} onChange={(event) => changeField(group, field, event.target.value)} /> {/* 地址可直接粘贴 */}
             <label className={disabled ? 'btn small disabled' : 'btn small'}> {/* 上传按钮：原生 file 输入隐藏在外层 label 后 */}
@@ -377,6 +381,7 @@ export function ThemeSettings({ credential, permissions }: Props) {
             </label>
             {url ? <button className="btn small" type="button" disabled={disabled} onClick={() => changeField(group, field, '')}>移除</button> : null} {/* 有图才给移除 */}
           </div>
+          <p className="hint">图片不超过 2MB；建议 PNG / JPG，需要透明背景时用 PNG。</p> {/* 尺寸与格式提示 */}
         </div>
       ); // 图片结束
     } // 图片分支结束
@@ -390,7 +395,7 @@ export function ThemeSettings({ credential, permissions }: Props) {
     return (
       <div className="page">
         <header className="page-head"><h1>主题设置</h1></header> {/* 加载态保留页头，避免标题跳动 */}
-        <p className="muted">正在读取站点设置…</p>
+        <AdminSkeleton variant="row" count={6} /> {/* 骨架屏占位，避免白屏与标题跳动 */}
       </div>
     ); // 加载态结束
   } // loading 分支结束
@@ -399,7 +404,7 @@ export function ThemeSettings({ credential, permissions }: Props) {
     return (
       <div className="page">
         <header className="page-head"><h1>主题设置</h1></header>
-        <AdminErrorBar message={error ?? '站点设置读取失败'} />{/* 读取失败给出原因 */}
+        <AdminErrorBar message={error ?? '站点设置读取失败'} onRetry={() => window.location.reload()} />{/* 读取失败给出原因，可刷新重试 */}
       </div>
     ); // 失败态结束
   } // 空结构分支结束
