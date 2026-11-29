@@ -8,7 +8,9 @@
 import { describe, expect, it } from 'vitest'; // vitest 编排
 import { validateCode, validateIdentifier, validatePassword } from './auth-validators.js'; // 待测纯函数
 
+// 账号标识校验分组：手机号 / 邮箱两条规则
 describe('validateIdentifier：账号标识校验', () => {
+  // 用例：中国区手机号边界（空、位数不足、超长、合法）
   it('中国区手机号：空值报错，11 位合法号码通过', () => {
     expect(validateIdentifier('phone', '   ', 'zh-CN')).toBe('请输入手机号'); // 空白标识判空
     expect(validateIdentifier('phone', '123', 'zh-CN')).toBe('请输入 11 位手机号'); // 位数不足
@@ -17,6 +19,7 @@ describe('validateIdentifier：账号标识校验', () => {
     expect(validateIdentifier('phone', '13800138000', 'zh-CN')).toBeUndefined(); // 合法 11 位手机号
   });
 
+  // 用例：Global 区邮箱格式边界（空、缺后缀、缺 @、合法）
   it('Global 区邮箱：非法格式报错，合法邮箱通过', () => {
     expect(validateIdentifier('email', '', 'en-US')).toBe('Please enter your phone number or email.'); // 空标识英文报错
     expect(validateIdentifier('email', 'you@', 'zh-CN')).toBe('请输入有效邮箱地址'); // 缺后缀
@@ -24,18 +27,22 @@ describe('validateIdentifier：账号标识校验', () => {
     expect(validateIdentifier('email', 'you@example.com', 'zh-CN')).toBeUndefined(); // 合法邮箱
   });
 
+  // 用例：错误文案按 locale 分流，与输入语种无关
   it('文案按当前语言分流，不随输入语种变化', () => {
     expect(validateIdentifier('phone', '123', 'en-US')).toBe('Enter a valid 11-digit phone number.'); // 英文报错
     expect(validateIdentifier('email', 'bad', 'en-US')).toBe('Enter a valid email address.'); // 英文邮箱报错
   });
 });
 
+// 口令校验分组：登录非空、注册 8 位门槛
 describe('validatePassword：口令校验', () => {
+  // 用例：登录模式口令只判空，单字符也通过
   it('登录口令只要求非空，长度不设门槛', () => {
     expect(validatePassword('password', '', 'zh-CN')).toBe('请输入密码'); // 空口令报错
     expect(validatePassword('password', '1', 'zh-CN')).toBeUndefined(); // 单字符登录通过
   });
 
+  // 用例：注册模式口令长度门槛（7 位拒、8 位过、空值报错）
   it('注册口令至少 8 位，7 位报错、8 位通过', () => {
     expect(validatePassword('register', '1234567', 'zh-CN')).toBe('密码至少 8 位'); // 7 位不通过
     expect(validatePassword('register', '12345678', 'zh-CN')).toBeUndefined(); // 8 位通过
@@ -43,7 +50,9 @@ describe('validatePassword：口令校验', () => {
   });
 });
 
+// 验证码校验分组：6 位数字口径
 describe('validateCode：验证码校验', () => {
+  // 用例：空、5/7 位、含字母拒；6 位数字与带首尾空白通过
   it('空值与非 6 位数字报错，6 位数字通过，首尾空白被容忍', () => {
     expect(validateCode('', 'zh-CN')).toBe('请输入验证码'); // 空验证码
     expect(validateCode('12345', 'zh-CN')).toBe('请输入 6 位数字验证码'); // 5 位

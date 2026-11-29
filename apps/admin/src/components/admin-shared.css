@@ -3,6 +3,7 @@
    本文件由 main.tsx 在 polish 层之后引入，类名前缀 admin-* 避免与既有视图类冲突。 */
 
 /* ---------- 空态：插图位 + 标题 + 说明 + 操作槽 ---------- */
+/* 空态容器：纵向居中、虚线描边占位 */
 .admin-empty {
   display: flex; /* 纵向居中排布 */
   flex-direction: column; /* 主方向纵向 */
@@ -14,8 +15,9 @@
   background: var(--surface-3); /* 三级表面占位底 */
   border: 1px dashed var(--border-strong); /* 虚线描边标识空区 */
   border-radius: var(--radius-md); /* 圆角走令牌 */
-}
+} /* 空态容器结束 */
 
+/* 空态插图位：正圆淡底居中容纳图标 */
 .admin-empty-icon {
   display: flex; /* 居中容纳内部占位条 */
   align-items: center; /* 垂直居中 */
@@ -26,29 +28,33 @@
   background: var(--primary-soft); /* 主色淡底 */
   color: var(--link); /* 图标主色：链接安全档 */
   margin-bottom: var(--sp-1); /* 与标题拉开 */
-}
+} /* 插图位结束 */
 
+/* 空态标题：小节标题档半粗 */
 .admin-empty-title {
   font-size: var(--fs-md); /* 小节标题档 */
   font-weight: var(--fw-semibold); /* 半粗 */
   color: var(--text); /* 主文字令牌 */
-}
+} /* 标题结束 */
 
+/* 空态说明：次要字号、限宽不拉满 */
 .admin-empty-hint {
   font-size: var(--fs-sm); /* 次要字号 */
   line-height: var(--lh-base); /* 正文行高 */
   max-width: 52ch; /* 说明不拉满整行 */
-}
+} /* 说明结束 */
 
+/* 空态操作槽：横向按钮组、窄屏换行 */
 .admin-empty-action {
   display: flex; /* 操作槽横向排布 */
   gap: var(--sp-2); /* 按钮间距 */
   margin-top: var(--sp-2); /* 与说明拉开 */
   flex-wrap: wrap; /* 窄屏换行 */
   justify-content: center; /* 居中对齐 */
-}
+} /* 操作槽结束 */
 
 /* ---------- 错误条：文案 + 可选重试槽 ---------- */
+/* 错误条容器：危险软底描边、两端对齐 */
 .admin-error-bar {
   display: flex; /* 文案与重试按钮横向排布 */
   align-items: center; /* 垂直居中 */
@@ -64,26 +70,30 @@
   line-height: var(--lh-base); /* 正文行高 */
   word-break: break-word; /* 长错误码允许换行 */
   margin: var(--sp-3) 0; /* 上下间距 */
-}
+} /* 错误条容器结束 */
 
+/* 重试按钮：不参与压缩 */
 .admin-error-bar__action {
   flex: none; /* 按钮不参与压缩 */
-}
+} /* 重试按钮结束 */
 
 /* ---------- 骨架占位：纯 CSS 扫光，尺寸贴合真实行 / 卡 ---------- */
+/* 骨架纵向容器：占位块纵向堆叠 */
 .admin-skeleton {
   display: flex; /* 纵向排布占位块 */
   flex-direction: column; /* 主方向纵向 */
   gap: var(--sp-3); /* 块间距 */
-}
+} /* 骨架容器结束 */
 
+/* 骨架占位块：中性底 + 小方角 */
 .admin-skeleton__block {
   position: relative; /* 扫光定位参照 */
   overflow: hidden; /* 裁掉扫光溢出 */
   background: var(--surface-3); /* 中性占位底 */
   border-radius: var(--control-radius); /* 控件小方角 */
-}
+} /* 占位块结束 */
 
+/* 扫光伪元素：从左到右循环亮带 */
 .admin-skeleton__block::after {
   content: ''; /* 扫光需要内容占位 */
   position: absolute; /* 覆盖整块 */
@@ -91,11 +101,12 @@
   transform: translateX(-100%); /* 起点在左侧外 */
   background: linear-gradient(90deg, transparent, var(--surface-2), transparent); /* 亮带 */
   animation: admin-skeleton-sweep 1.4s var(--ease) infinite; /* 循环扫光 */
-}
+} /* 扫光伪元素结束 */
 
+/* 扫光关键帧：亮带平移到右侧外 */
 @keyframes admin-skeleton-sweep {
   to { transform: translateX(100%); } /* 移到右侧外 */
-}
+} /* 关键帧结束 */
 
 /* 卡片形态：封面占位 + 两行文案 */
 .admin-skeleton-card {
@@ -106,12 +117,13 @@
   background: var(--surface); /* 一级表面 */
   border: 1px solid var(--border); /* 细描边 */
   border-radius: var(--radius-md); /* 卡片圆角 */
-}
+} /* 卡片骨架结束 */
 
+/* 卡片封面占位：16:7 比例、独立圆角 */
 .admin-skeleton-card .admin-skeleton__cover {
   aspect-ratio: 16 / 7; /* 封面比例，与后台卡片观感对齐 */
   border-radius: var(--radius-sm); /* 封面圆角 */
-}
+} /* 封面占位结束 */
 
 /* 行形态：标题行 + 元信息短行，对齐表格 / 台账行 */
 .admin-skeleton-row {
@@ -120,7 +132,7 @@
   gap: var(--sp-3); /* 列间距 */
   padding: var(--sp-2) 0; /* 上下留白 */
   border-bottom: 1px solid var(--border); /* 行分隔线 */
-}
+} /* 行骨架结束 */
 
 .admin-skeleton-row .admin-skeleton__title { flex: 1; height: 14px; } /* 标题占位占满剩余宽度 */
 .admin-skeleton-row .admin-skeleton__meta { width: 96px; height: 12px; } /* 元信息短占位 */
@@ -131,15 +143,16 @@
   flex-direction: column; /* 主方向 */
   gap: var(--sp-3); /* 块间距 */
   padding: var(--sp-2) 0; /* 上下留白 */
-}
+} /* 详情骨架结束 */
 
 .admin-skeleton-detail .admin-skeleton__heading { height: 24px; width: 56%; } /* 大标题占位 */
 .admin-skeleton-detail .admin-skeleton__line { height: 12px; } /* 正文行占位 */
 .admin-skeleton-detail .admin-skeleton__line--short { width: 38%; } /* 短行占位 */
 
+/* 降低动效偏好：关闭扫光，只留静态占位 */
 @media (prefers-reduced-motion: reduce) {
   .admin-skeleton__block::after { animation: none; } /* 降低动效偏好：只保留静态占位 */
-}
+} /* 动效降级媒体查询结束 */
 
 /* ---------- 字段级错误：紧跟输入框的就地红字 ---------- */
 .admin-field-error {
@@ -147,4 +160,4 @@
   font-size: var(--fs-xs); /* 最小字号档 */
   line-height: var(--lh-base); /* 正文行高 */
   word-break: break-word; /* 长错误文案允许换行 */
-}
+} /* 字段错误结束 */

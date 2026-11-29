@@ -27,14 +27,17 @@ const CODE_RE = /^\d{6}$/;
  */
 export function validateIdentifier(provider: Provider, value: string, locale: Locale): string | undefined {
   const v = value.trim(); // 去首尾空白后判定
+  // 空标识：按语言返回就近提示文案
   if (!v) return locale === 'en-US' ? 'Please enter your phone number or email.' : provider === 'phone' ? '请输入手机号' : '请输入邮箱';
   if (provider === 'phone') { // 中国区：手机号口径
+    // 手机号不匹配 11 位规则：返回格式错误文案
     if (!PHONE_RE.test(v)) return locale === 'en-US' ? 'Enter a valid 11-digit phone number.' : '请输入 11 位手机号';
   } else if (!EMAIL_RE.test(v)) { // Global 区：邮箱基础格式
+    // 邮箱不匹配基础格式：返回格式错误文案
     return locale === 'en-US' ? 'Enter a valid email address.' : '请输入有效邮箱地址';
-  }
+  } // 邮箱分支结束
   return undefined; // 通过
-}
+} // 标识校验函数结束
 
 /**
  * 口令校验：登录只要求非空；注册按后端口径至少 8 位。
@@ -44,10 +47,12 @@ export function validateIdentifier(provider: Provider, value: string, locale: Lo
  * @returns 校验失败返回错误文案；通过返回 undefined
  */
 export function validatePassword(mode: AuthMode, value: string, locale: Locale): string | undefined {
+  // 空口令：按语言返回提示文案
   if (!value) return locale === 'en-US' ? 'Please enter your password.' : '请输入密码';
+  // 注册模式不足 8 位：返回长度错误文案
   if (mode === 'register' && value.length < 8) return locale === 'en-US' ? 'Password must be at least 8 characters.' : '密码至少 8 位';
   return undefined; // 通过
-}
+} // 口令校验函数结束
 
 /**
  * 短信 / 邮件验证码校验：6 位数字。
@@ -56,7 +61,9 @@ export function validatePassword(mode: AuthMode, value: string, locale: Locale):
  * @returns 校验失败返回错误文案；通过返回 undefined
  */
 export function validateCode(value: string, locale: Locale): string | undefined {
+  // 空验证码：按语言返回提示文案
   if (!value.trim()) return locale === 'en-US' ? 'Please enter the verification code.' : '请输入验证码';
+  // 非 6 位数字：返回格式错误文案
   if (!CODE_RE.test(value.trim())) return locale === 'en-US' ? 'Enter the 6-digit code.' : '请输入 6 位数字验证码';
   return undefined; // 通过
-}
+} // 验证码校验函数结束

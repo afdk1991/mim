@@ -15,14 +15,17 @@ interface AdminErrorBarProps {
 
 /** 错误条渲染：危险软底 + 危险描边 + 危险文字，右侧可选重试按钮 */
 export function AdminErrorBar({ message, onRetry, retryLabel = '重试' }: AdminErrorBarProps) {
+  // 返回错误条结构：文案 + 可选重试按钮
   return (
     <div className="admin-error-bar" role="alert">{/* alert 语义：屏幕阅读器即时播报错误 */}
       <span>{message}</span>{/* 错误文案：长错误码由样式层换行 */}
+      {/* 有重试回调才渲染重试按钮，否则占位 null */}
       {onRetry ? (
+        /* 重试按钮：样式复用既有 ghost small 按钮 */
         <button type="button" className="btn ghost small admin-error-bar__action" onClick={onRetry}>
           {retryLabel}{/* 重试按钮：样式复用既有 ghost small 按钮 */}
-        </button>
-      ) : null}
-    </div>
-  );
+        </button> /* 重试按钮闭合 */
+      ) : null} /* 无回调分支结束 */
+    </div> /* 错误条容器闭合 */
+  ); /* 返回闭合 */
 } // AdminErrorBar 结束

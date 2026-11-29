@@ -33,7 +33,7 @@ const EXTRA_FILES = ['Mim-PRD.html'];
 const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.css', '.html']);
 
 // 扫描时跳过的目录：依赖、产物、版本库元数据，均属铁律十一豁免项。
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', '.git', '.vite', '.turbo']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', '.git', '.vite', '.turbo', 'playwright-report', 'test-results']);
 
 // 默认达标阈值；逐行注释是目标，0.8 作为「可接受基线」，--strict 下用于门禁判定。
 const DEFAULT_THRESHOLD = 0.8;
