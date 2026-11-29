@@ -19,6 +19,8 @@ import { classifyIntentStatus, parseIntentQuery, type IntentUiStatus } from '../
 import { providerLabel } from '../lib/checkout';
 // 引入词条翻译函数：按 locale 取页面文案
 import { tr } from '../lib/messages';
+// 引入详情骨架：首屏占位与真实结果面板同表面
+import { DetailSkeleton } from '../components/list-skeleton';
 
 // 组件对外契约：接收当前语言用于文案与金额格式化
 interface Props {
@@ -45,6 +47,8 @@ export function PaymentReturn({ locale }: Props) {
   const [error, setError] = useState<string | null>(null);
   // 已轮询次数引用：跨轮询回调累加，达到 MAX_POLLS 即停表，不触发额外渲染
   const attemptsRef = useRef(0);
+  // 重试计数：递增后重跑查询副作用，局部重试而非整页刷新
+  const [reloadTick, setReloadTick] = useState(0);
 
   // 副作用：解析意图编号 → 首次查询 → 处理中则周期轮询；卸载时取消回调并清表
   useEffect(() => {
@@ -99,7 +103,7 @@ export function PaymentReturn({ locale }: Props) {
       cancelled = true; // 标记已卸载，阻断后续状态写入
       if (timer !== null) window.clearInterval(timer); // 清理周期轮询句柄
     }; // 清理函数结束
-  }, [locale]); // locale 变化时重跑：错误文案语言需随当前语言刷新
+  }, [locale, reloadTick]); // locale 变化或主动重试时重跑：错误文案语言随当前语言刷新
 
   return ( // 进入页面 JSX 渲染
     <div className="page pay-return-page">{/* 回跳页外层容器 */}
@@ -110,8 +114,15 @@ export function PaymentReturn({ locale }: Props) {
         </button>{/* 结束返回按钮 */}
       </header>{/* 结束页面头部 */}
 
-      {loading ? <div className="hint">{tr(locale, 'web.player.loading')}</div> : null}{/* 首次加载中展示提示条 */}
-      {error ? <section className="panel danger"><p className="error">{error}</p></section> : null}{/* 错误面板：红色提示错误文案 */}
+      {loading ? <DetailSkeleton /> : null} // 首次加载中展示详情骨架，加载完成原位替换
+      {error ? ( // 错误面板：文案旁给局部重试，递增 reloadTick 重新查询意图
+        <section className="panel danger">
+          <p className="error error-row">
+            <span>{error}</span>
+            <button type="button" className="btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{tr(locale, 'web.common.retry')}</button>
+          </p>
+        </section>
+      ) : null}
 
       {/* 意图已回填且无错误时才渲染结果面板 */}
       {intent && !error && (

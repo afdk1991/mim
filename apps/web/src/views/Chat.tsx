@@ -27,6 +27,8 @@ import type { ImFrame } from '../im/socket';
 import { VideoCall, type CallSession } from '../components/VideoCall';
 // 空态共享组件：插图 + 标题 + 说明
 import { EmptyState } from '../empty-state';
+// 列表骨架统一组件：会话 / 消息首屏占位
+import { ListSkeleton } from '../components/list-skeleton';
 
 /** 组件入参 */
 interface ChatProps {
@@ -196,6 +198,13 @@ export function Chat({ locale }: ChatProps) {
       setLoadingMore(false); // 复位
     } // finally 结束
   }, [activeId, messages, loadingMore, isZh]); // loadMore 结束
+
+  /** 错误条局部重试：有当前会话则回读消息，否则回读会话列表；不整页刷新 */
+  function retryFailed() { // 重试入口
+    setError(null); // 先清掉旧错误提示
+    if (activeIdRef.current) void openConversation(activeIdRef.current); // 有会话：重拉当前消息
+    else void loadConversations(); // 无会话：重拉会话列表
+  } // retryFailed 结束
 
   // ---------- 实时事件 ----------
 
@@ -791,7 +800,7 @@ export function Chat({ locale }: ChatProps) {
         {/* 会话列表 */}
         <div className="chat-conversations">{/* 执行当前业务步骤 */}
           {loadingConversations && conversations.length === 0 ? (
-            <p className="chat-hint">{isZh ? '会话加载中…' : 'Loading conversations…'}</p>
+            <ListSkeleton count={5} variant="row" /> // 会话列表首屏行骨架，加载完成原位替换
           ) : conversations.length === 0 ? (
             <EmptyState kind="post" title={isZh ? '还没有会话' : 'No conversations yet'} hint={isZh ? '搜索用户开始聊天' : 'Search a user to start chatting'} />
           ) : (
@@ -890,7 +899,7 @@ export function Chat({ locale }: ChatProps) {
                 </button>
               )}
               {loadingMessages && messages.length === 0 && (
-                <p className="chat-hint">{isZh ? '消息加载中…' : 'Loading messages…'}</p>
+                <ListSkeleton count={4} variant="row" /> // 消息首屏行骨架，加载完成原位替换
               )}
               {!loadingMessages && messages.length === 0 && (
                 <EmptyState kind="post" title={isZh ? '暂无消息' : 'No messages yet'} hint={isZh ? '发一条打个招呼吧' : 'Say hello to break the ice'} />
@@ -1043,6 +1052,7 @@ export function Chat({ locale }: ChatProps) {
         {error && (
           <div className="chat-error">
             <span>{error}</span>
+            <button type="button" className="btn ghost small" onClick={retryFailed}>{isZh ? '重试' : 'Retry'}</button>
             <button type="button" className="chat-error-close" onClick={() => setError(null)} aria-label={isZh ? '关闭' : 'Dismiss'}>×</button>
           </div>
         )}

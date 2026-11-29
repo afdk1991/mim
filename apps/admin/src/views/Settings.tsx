@@ -9,6 +9,7 @@ import type { Credential } from '../api';
 import { getAppearanceOverview, saveAppearanceSetting } from '../api-ops';
 // 引入异步数据钩子：封装加载中 / 错误 / 数据三态请求编排
 import { useAsync } from '../hooks';
+import { AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 /** 入参：凭证与实时权限码 */
 interface Props {
@@ -105,7 +106,7 @@ export function Settings({ credential, permissions }: Props) {
       {/* 成功提示条：保存成功后展示 */}
       {notice ? <div className="success">{notice}</div> : null}
       {/* 错误提示条：校验或请求失败时展示 */}
-      {error ? <div className="error">{error}</div> : null}
+      {error ? <AdminErrorBar message={error} /> : null}
 
       <div className="panel">
         {/* 面板头：标题与落库位置说明 */}
@@ -115,9 +116,9 @@ export function Settings({ credential, permissions }: Props) {
         </div>
 
         {/* 加载中占位：概览数据未返回前展示 */}
-        {state.loading ? <p className="muted">加载中…</p> : null}
+        {state.loading ? <AdminSkeleton variant="detail" /> : null}
         {/* 概览读取失败提示 */}
-        {state.error ? <div className="error">{describeError(state.error)}</div> : null}
+        {state.error ? <AdminErrorBar message={describeError(state.error)} onRetry={state.reload} /> : null}
 
         <div className="form">
           {/* 字段：站点主名，只读权限下禁用输入 */}

@@ -30,6 +30,8 @@ import { providerLabel } from '../lib/checkout';
 import { tr } from '../lib/messages';
 // 引入二维码组件：把支付码文本渲染成可扫码图像
 import { QrCode } from '../components/QrCode';
+// 引入详情骨架：首屏占位与真实收银台面板同表面
+import { DetailSkeleton } from '../components/list-skeleton';
 
 // 组件对外契约：接收当前语言用于文案、金额与渠道名展示
 interface Props {
@@ -63,6 +65,7 @@ export function Checkout({ locale }: Props) {
   const [couponCode, setCouponCode] = useState(''); // 优惠码输入值
   const [couponResult, setCouponResult] = useState<{ valid: boolean; discount_cents: number } | null>(null); // 核验结果
   const [couponError, setCouponError] = useState<string | null>(null); // 核验失败文案
+  const [reloadTick, setReloadTick] = useState(0); // 重试计数：递增后重跑创建/查询编排，局部刷新不整页 reload
 
   /** 核验优惠码：按当前应付金额预览命中规则与实减；失败回显服务端原因，不阻断支付 */
   async function applyCoupon() {
@@ -139,7 +142,7 @@ export function Checkout({ locale }: Props) {
       cancelled = true; // 标记已卸载，阻断后续状态写入
       stopPolling(); // 清理周期轮询句柄
     }; // 清理函数结束
-  }, [load, locale, stopPolling]); // 依赖：查询函数、语言、停表函数变化时重跑编排
+  }, [load, locale, stopPolling, reloadTick]); // 依赖：查询函数、语言、停表函数、重试计数变化时重跑编排
 
   // 唤起方案解析：按渠道、支付链接、二维码文本与设备 UA 得到 scheme 唤起 / 外链 / 提示分支；无意图时为 null
   const launch = intent
@@ -172,15 +175,17 @@ export function Checkout({ locale }: Props) {
         </button>{/* 结束返回按钮 */}
       </header>{/* 结束页面头部 */}
 
-      {/* 加载中提示条：意图加载完成前展示 */}
-      {loading ? <div className="hint">{tr(locale, 'web.player.loading')}</div> : null}
-      {/* 错误面板：创建 / 查询失败时展示红色提示与重试按钮 */}
+      {/* 加载中提示条：意图加载完成前展示详情骨架占位 */}
+      {loading ? <DetailSkeleton /> : null}
+      {/* 错误面板：创建 / 查询失败时展示红色提示与局部重试按钮 */}
       {error ? (
         <section className="panel danger">{/* 错误面板容器 */}
-          <p className="error">{error}</p>{/* 错误文案 */}
-          <button type="button" className="btn ghost" onClick={() => window.location.reload()}>{/* 重试按钮：刷新整页重新编排 */}
-            {tr(locale, 'web.common.retry')}{/* 重试按钮文案 */}
-          </button>
+          <p className="error error-row">{/* 错误文案 + 重试同行 */}
+            <span>{error}</span>
+            <button type="button" className="btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{/* 局部重试：重跑创建/查询编排，不整页刷新 */}
+              {tr(locale, 'web.common.retry')}{/* 重试按钮文案 */}
+            </button>
+          </p>
         </section>
       ) : null}
 

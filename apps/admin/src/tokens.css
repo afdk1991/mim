@@ -75,6 +75,7 @@
   --radius-md: 12px; /* 常规卡片 */
   --radius-lg: 16px; /* 主推卡片、弹窗 */
   --radius-pill: 999px; /* 胶囊标签 */
+  --radius-full: 50%; /* 正圆：头像、圆点、环形标记 */
 
   /* ---------- 阴影：柔和环境阴影 ---------- */
   --shadow-xs: 0 1px 2px rgba(17, 24, 39, 0.04); /* 贴地阴影 */
@@ -87,6 +88,7 @@
   --control-h: 34px; /* 按钮与页签高度 */
   --field-h: 40px; /* 输入框 / 下拉高度 */
   --control-radius: 4px; /* 控件圆角 */
+  --touch-target: 44px; /* 触控热区最小高度：移动端可点目标 */
 
   /* ---------- 字体与字号阶梯 ---------- */
   --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; /* 中英文系统字体栈 */
@@ -98,6 +100,8 @@
   --fs-lg: 18px; /* 区块标题 */
   --fs-xl: 22px; /* 页面主标题 */
   --fs-2xl: 28px; /* 首屏大标题 */
+  --fs-3xl: 34px; /* 展示档：概览大数字 / 空态插图旁标题 */
+  --fs-4xl: 42px; /* 展示档：首屏 hero 级标题 */
   --lh-tight: 1.35; /* 标题行高 */
   --lh-base: 1.6; /* 正文行高 */
   --lh-loose: 1.75; /* 长段落行高 */
@@ -105,6 +109,7 @@
   --fw-medium: 500; /* 中等字重 */
   --fw-semibold: 600; /* 半粗 */
   --fw-bold: 700; /* 加粗 */
+  --ls-overline: 0.14em; /* 小标 / 分组标题字距：拉开字距弱化层级 */
 
   /* ---------- 间距节奏 ---------- */
   --sp-1: 4px; /* 紧凑间隙 */
@@ -113,7 +118,10 @@
   --sp-4: 16px; /* 卡片内边距 */
   --sp-5: 20px; /* 区块间距 */
   --sp-6: 24px; /* 大区块间距 */
+  --sp-7: 28px; /* 区块间距补号：介于 24 与 32 之间 */
   --sp-8: 32px; /* 页面留白 */
+  --sp-10: 40px; /* 页面级补号：卡片大间距 */
+  --sp-12: 48px; /* 页面级补号：整段留白 */
   --page-max: 1400px; /* 后台内容最大宽度 */
 
   /* ---------- 动效 ---------- */
@@ -130,6 +138,7 @@
   --surface: color-mix(in srgb, #ffffff 97%, hsl(var(--theme-h) 62% 52%)); /* 一级表面 */
   --surface-2: color-mix(in srgb, #ffffff 93%, hsl(var(--theme-h) 58% 52%)); /* 二级表面：表头、悬停底 */
   --surface-3: color-mix(in srgb, #ffffff 88%, hsl(var(--theme-h) 52% 52%)); /* 三级表面 */
+  --surface-hover: color-mix(in srgb, var(--primary) 5%, var(--surface-2)); /* 悬停表面：二级面上压一层极淡主色 */
   --text: hsl(var(--theme-h) calc(var(--theme-s) * 0.55) 25%); /* 主文字：白底 ≈ 12:1 */
   --text-secondary: hsl(var(--theme-h) calc(var(--theme-s) * 0.6) 32%); /* 正文：≈ 9:1 */
   --text-muted: hsl(var(--theme-h) calc(var(--theme-s) * 0.45) 38%); /* 次要文字：≈ 6:1 */
@@ -198,6 +207,7 @@
   --surface: hsl(var(--theme-h) 14% 21%); /* 一级表面 */
   --surface-2: hsl(var(--theme-h) 14% 24%); /* 二级表面 */
   --surface-3: hsl(var(--theme-h) 14% 18%); /* 三级表面 */
+  --surface-hover: color-mix(in srgb, var(--primary) 10%, var(--surface-2)); /* 悬停表面：暗底提高主色混入比例 */
   --text: hsl(var(--theme-h) calc(var(--theme-s) * 0.5) 88%); /* 主文字：暗底 ≈ 11:1 */
   --text-secondary: hsl(var(--theme-h) calc(var(--theme-s) * 0.45) 79%); /* 正文：≈ 8:1 */
   --text-muted: hsl(var(--theme-h) calc(var(--theme-s) * 0.4) 71%); /* 次要文字：≈ 6:1 */

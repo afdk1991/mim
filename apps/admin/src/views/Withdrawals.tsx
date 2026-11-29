@@ -9,6 +9,7 @@ import { describeError } from '../api'; // 统一错误文案
 import { approveWithdrawal, listAdminWithdrawals, markWithdrawalPaid, rejectWithdrawal, settleCreatorEarnings } from '../api-withdrawals'; // 提现 API
 // 引入异步数据钩子：封装队列请求的加载中 / 错误 / 数据三态
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 // 组件入参契约：凭证随请求鉴权，权限码判定可写
 interface Props { // 入参
@@ -131,15 +132,17 @@ export function Withdrawals({ credential, permissions }: Props) {
         </div>
 
         {/* 队列加载中占位 */}
-        {queueState.loading && <p className="muted">加载中…</p>}
+        {queueState.loading && <AdminSkeleton variant="row" count={3} />}
         {/* 队列读取失败提示 */}
-        {Boolean(queueState.error) && <p className="error">{describeError(queueState.error)}</p>}
+        {Boolean(queueState.error) && <AdminErrorBar message={describeError(queueState.error)} onRetry={queueState.reload} />}
         {/* 空队列提示：非加载 / 非错误且无行时展示 */}
-        {queue.length === 0 && !queueState.loading && !queueState.error ? <p className="empty">当前筛选下没有提现申请</p> : null}
+        {queue.length === 0 && !queueState.loading && !queueState.error ? (
+          <AdminEmptyState kind="search" title="当前筛选下没有提现申请" hint="调整上方筛选条件后重新查询。" />
+        ) : null}
 
         {/* 队列卡片列表：每条申请一张卡片，承载信息与操作 */}
         {queue.map((row) => (
-          <article className="panel" key={row.id} style={{ marginBottom: 12 }}>
+          <article className="panel" key={row.id} style={{ marginBottom: 'var(--sp-3)' }}>
             {/* 卡片头：申请人 / 金额与状态徽章 */}
             <div className="panel-head">
               <h3>{row.display_name || row.user_id} · {yuan(row.amount_cents)}</h3>

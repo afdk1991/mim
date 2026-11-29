@@ -3,6 +3,7 @@ import { useState } from 'react'; // 表单与提示状态
 import type { PriceBatchDirection, PriceBatchMode, PriceBatchTarget, PriceBatchView, Credential } from '../api'; // 本视图使用的类型
 import { createPriceBatch, describeError, listPriceBatches, rollbackPriceBatch } from '../api'; // 调价 API
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 interface Props { // 组件入参
   credential: Credential; // 当前后台凭证
@@ -113,11 +114,13 @@ export function PriceBatches({ credential, permissions }: Props) { // 业务步�
 
       <section className="panel">{/* 执行当前业务步骤 */}
         <div className="panel-head"><h3>最近批次</h3><button type="button" className="btn ghost" onClick={batchesState.reload}>刷新</button></div>
-        {batchesState.loading && <p className="muted">加载中…</p>}
-        {Boolean(batchesState.error) && <p className="error">{describeError(batchesState.error)}</p>}
-        {(batchesState.data ?? []).length === 0 && !batchesState.loading && !batchesState.error ? <p className="empty">暂无调价批次</p> : null}
+        {batchesState.loading && <AdminSkeleton variant="row" count={3} />}
+        {Boolean(batchesState.error) && <AdminErrorBar message={describeError(batchesState.error)} onRetry={batchesState.reload} />}
+        {(batchesState.data ?? []).length === 0 && !batchesState.loading && !batchesState.error ? (
+          <AdminEmptyState kind="data" title="暂无调价批次" hint="提交固定价 / 百分比 / 金额增减调价后，批次快照会出现在这里。" />
+        ) : null}
         {(batchesState.data ?? []).map((batch) => (
-          <article className="panel" key={batch.id} style={{ marginBottom: 12 }}>{/* 执行当前业务步骤 */}
+          <article className="panel" key={batch.id} style={{ marginBottom: 'var(--sp-3)' }}>{/* 执行当前业务步骤 */}
             <div className="panel-head">{/* 执行当前业务步骤 */}
               <h3>商品 · {batch.mode} · {batch.direction}</h3>
               <span className={`badge ${batch.rolled_back_at ? 'danger' : 'success'}`}>{batch.rolled_back_at ? '已回滚' : '已生效'}</span>

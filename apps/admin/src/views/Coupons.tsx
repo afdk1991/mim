@@ -10,6 +10,7 @@ import { // 优惠码四类操作
 } from '../api-shop-admin';
 import type { AdminCoupon, CouponKind, CouponPayload } from '../api-shop-admin'; // 视图与入参类型
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件
 
 /** 入参：凭证与实时权限码 */
 interface Props {
@@ -84,12 +85,6 @@ function validateNumbers(kind: CouponKind, valueRaw: string, minRaw: string, max
     else value = percent; // 通过校验
   }
   return { errors, value, minCents, maxUses }; // 汇总校验结果
-}
-
-/** 字段级错误提示：紧跟输入框，避免用户提交后才知道哪里错 */
-function FieldError({ text }: { text?: string }) {
-  if (!text) return null; // 无错误时不占位
-  return <span style={{ color: 'var(--danger)', fontSize: 'var(--fs-xs)' }}>{text}</span>; // 就地红字
 }
 
 /** 优惠码面板：嵌在商品管理的「优惠码」页签内 */
@@ -188,7 +183,7 @@ export function Coupons({ credential, permissions }: Props) {
     <>
       {!canWrite ? <div className="hint">当前身份缺少 commerce:write 权限，只能查看优惠码，不能新建或修改。</div> : null}
       {notice ? <div className="success">{notice}</div> : null}
-      {error ? <div className="error">{error}</div> : null}
+      {error ? <AdminErrorBar message={error} /> : null}
 
       <section className="panel">
         <div className="panel-head">
@@ -204,7 +199,7 @@ export function Coupons({ credential, permissions }: Props) {
               placeholder="WELCOME10"
               aria-invalid={Boolean(errors.code)}
             />
-            <FieldError text={errors.code} />
+            <AdminFieldError text={errors.code} />
           </label>
           <label>
             类型
@@ -222,7 +217,7 @@ export function Coupons({ credential, permissions }: Props) {
               inputMode="decimal"
               aria-invalid={Boolean(errors.value)}
             />
-            <FieldError text={errors.value} />
+            <AdminFieldError text={errors.value} />
           </label>
           <label>
             使用门槛（元）
@@ -233,7 +228,7 @@ export function Coupons({ credential, permissions }: Props) {
               inputMode="decimal"
               aria-invalid={Boolean(errors.min)}
             />
-            <FieldError text={errors.min} />
+            <AdminFieldError text={errors.min} />
           </label>
           <label>
             次数上限
@@ -244,14 +239,14 @@ export function Coupons({ credential, permissions }: Props) {
               inputMode="numeric"
               aria-invalid={Boolean(errors.maxUses)}
             />
-            <FieldError text={errors.maxUses} />
+            <AdminFieldError text={errors.maxUses} />
           </label>
           <label className="check">
             <input type="checkbox" checked={draft.active} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} />
             立即启用
           </label>
         </div>
-        <div className="row" style={{ marginTop: 12 }}>
+        <div className="row" style={{ marginTop: 'var(--sp-3)' }}>
           <button type="button" className="btn primary" disabled={busy || !canWrite} onClick={submitCreate}>
             创建优惠码
           </button>
@@ -276,7 +271,7 @@ export function Coupons({ credential, permissions }: Props) {
                 inputMode="decimal"
                 aria-invalid={Boolean(editErrors.value)}
               />
-              <FieldError text={editErrors.value} />
+              <AdminFieldError text={editErrors.value} />
             </label>
             <label>
               使用门槛（元）
@@ -286,7 +281,7 @@ export function Coupons({ credential, permissions }: Props) {
                 inputMode="decimal"
                 aria-invalid={Boolean(editErrors.min)}
               />
-              <FieldError text={editErrors.min} />
+              <AdminFieldError text={editErrors.min} />
             </label>
             <label>
               次数上限
@@ -296,14 +291,14 @@ export function Coupons({ credential, permissions }: Props) {
                 inputMode="numeric"
                 aria-invalid={Boolean(editErrors.maxUses)}
               />
-              <FieldError text={editErrors.maxUses} />
+              <AdminFieldError text={editErrors.maxUses} />
             </label>
             <label className="check">
               <input type="checkbox" checked={editDraft.active} onChange={(event) => setEditDraft({ ...editDraft, active: event.target.checked })} />
               启用
             </label>
           </div>
-          <div className="row" style={{ marginTop: 12 }}>
+          <div className="row" style={{ marginTop: 'var(--sp-3)' }}>
             <button type="button" className="btn primary" disabled={busy || !canWrite} onClick={submitEdit}>
               保存修改
             </button>
@@ -320,14 +315,14 @@ export function Coupons({ credential, permissions }: Props) {
           <span className="muted">共 {rows.length} 张</span>
         </div>
 
-        {state.loading ? <p className="muted">加载中…</p> : null}
-        {state.error ? <p className="error">列表加载失败：{describeError(state.error)}</p> : null}
+        {state.loading ? <AdminSkeleton variant="row" count={3} /> : null}
+        {state.error ? <AdminErrorBar message={`列表加载失败：${describeError(state.error)}`} onRetry={state.reload} /> : null}
         {!state.loading && !state.error && rows.length === 0 ? (
-          <div className="empty">
-            还没有优惠码，因为后台从未创建过。
-            <br />
-            下一步：用上方「新建优惠码」填写编码与面值，创建后用户即可在下单结算时输入该编码抵扣。
-          </div>
+          <AdminEmptyState
+            kind="data"
+            title="还没有优惠码"
+            hint="下一步：用上方「新建优惠码」填写编码与面值，创建后用户即可在下单结算时输入该编码抵扣。"
+          />
         ) : null}
 
         {rows.length > 0 ? (

@@ -10,6 +10,7 @@ import { assetUrl, fetchMyAssets, type AssetKind, type MyAssetItem } from '../ap
 import { coverSrcset } from '../api/request.js'; // catalog 封面 2x 档派生
 import { navigatePath, pathOf } from '../router'; // 站内深链接
 import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明
+import { ListSkeleton } from '../components/list-skeleton'; // 列表骨架统一组件
 import './community-assets.css'; // 与资产列表 / 详情共用同一份样式
 
 const KIND_LABEL: Record<AssetKind, { zh: string; en: string }> = { // 类型展示名
@@ -30,8 +31,9 @@ export function MyAssets({ locale }: { locale: Locale }) { // 个人中心「我
   const [items, setItems] = useState<MyAssetItem[]>([]); // 已购资产
   const [loading, setLoading] = useState(true); // 加载态
   const [error, setError] = useState(''); // 错误文案
+  const [reloadTick, setReloadTick] = useState(0); // 重试计数：递增后重新拉取
 
-  useEffect(() => { // 挂载时拉取；locale 变化重新请求一次
+  useEffect(() => { // 挂载时拉取；locale / 重试计数变化重新请求一次
     let alive = true; // 卸载后不再写状态
     setLoading(true); // 进入加载态
     fetchMyAssets() // 需登录：401 由统一出口触发续期 / 登出
@@ -39,7 +41,7 @@ export function MyAssets({ locale }: { locale: Locale }) { // 个人中心「我
       .catch((err) => { if (alive) setError(errorText(locale, err)); }) // 失败：统一错误文案
       .finally(() => { if (alive) setLoading(false); }); // 无论成败都退出加载
     return () => { alive = false; }; // 卸载时置灰，防止竞态
-  }, [locale]);
+  }, [locale, reloadTick]);
 
   return ( // 渲染页签
     <section className="asset-mine"> {/* 页签根容器 */}
@@ -54,8 +56,13 @@ export function MyAssets({ locale }: { locale: Locale }) { // 个人中心「我
       </div> {/* 说明条结束 */}
 
       {/* 三态互斥：加载 → 错误 → 空列表，其余渲染已购清单 */}
-      {loading ? <div className="asset-empty">{/* 加载占位 */}{isZh ? '加载中…' : 'Loading…'}</div> : null}
-      {error ? <div className="asset-error">{/* 错误条 */}{error}</div> : null}
+      {loading ? <ListSkeleton count={4} variant="row" /> : null} // 首屏行骨架：与真实清单同表面，加载完成原位替换
+      {error ? ( // 错误条：重试递增 reloadTick 重新拉取我的资产
+        <div className="asset-error error-row">
+          <span>{error}</span>
+          <button type="button" className="asset-btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{isZh ? '重试' : 'Retry'}</button>
+        </div>
+      ) : null}
       {!loading && !error && items.length === 0 ? ( // 空态：给出可执行的下一步
         <EmptyState kind="order" title={isZh ? '还没有购买过资产' : 'No purchases yet'} hint={isZh ? '去资产商店看看付费阅读、下载资源与图集。' : 'Explore articles, downloads and galleries in the asset store.'} />
       ) : null}
@@ -66,7 +73,7 @@ export function MyAssets({ locale }: { locale: Locale }) { // 个人中心「我
           <li key={`${item.code}-${item.created_at}`} className="asset-mine-item"> {/* 单条购买记录 */}
             {/* 缩略封面：无封面时退化为类型名 */}
             <span className="asset-mine-cover"> {/* 封面容器 */}
-              {item.cover_url ? <img src={assetUrl(item.cover_url)} srcSet={coverSrcset(item.cover_url)} alt="" loading="lazy" /> : <span>{KIND_LABEL[item.kind][isZh ? 'zh' : 'en']}</span>} {/* 有图用图，无图占位 */}
+              {item.cover_url ? <img src={assetUrl(item.cover_url)} srcSet={coverSrcset(item.cover_url)} alt="" loading="lazy" decoding="async" /> : <span>{KIND_LABEL[item.kind][isZh ? 'zh' : 'en']}</span>} {/* 有图用图，无图占位 */}
             </span> {/* 封面容器结束 */}
             {/* 文字区：类型、标题、简介、实付金额与购买时间 */}
             <div className="asset-mine-body"> {/* 文字区容器 */}

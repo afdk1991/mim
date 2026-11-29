@@ -3,6 +3,7 @@ import { useState } from 'react'; // 本地筛选与分页状态
 import type { Credential } from '../api'; // 凭证类型
 import { describeError, listAuditLogs } from '../api'; // 审计查询 + 统一错误文案
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 interface Props { // 视图入参
   credential: Credential; // 后台凭证
@@ -129,12 +130,14 @@ export function AuditLogs({ credential, permissions }: Props) {
           <span className="muted">共 {total} 条</span>
         </div>
 
-        {pageState.loading && <p className="muted">加载中…</p>}
-        {Boolean(pageState.error) && <p className="error">{describeError(pageState.error)}</p>}
-        {items.length === 0 && !pageState.loading && !pageState.error ? <p className="empty">当前筛选下没有审计记录</p> : null}
+        {pageState.loading && <AdminSkeleton variant="row" count={3} />}
+        {Boolean(pageState.error) && <AdminErrorBar message={describeError(pageState.error)} onRetry={pageState.reload} />}
+        {items.length === 0 && !pageState.loading && !pageState.error ? (
+          <AdminEmptyState kind="search" title="当前筛选下没有审计记录" hint="调整上方筛选条件后重新查询。" />
+        ) : null}
 
         {items.map((row) => (
-          <article className="panel" key={row.id} style={{ marginBottom: 12 }}>
+          <article className="panel" key={row.id} style={{ marginBottom: 'var(--sp-3)' }}>
             <div className="panel-head">
               <h3>{row.action} · {row.target_type}{row.target_id ? `:${row.target_id}` : ''}</h3>
               <span className={`badge ${row.result === 'success' ? 'success' : 'warning'}`}>{RESULT_LABEL[row.result]}</span>
@@ -146,7 +149,7 @@ export function AuditLogs({ credential, permissions }: Props) {
               <span>IP {row.ip ?? '—'}</span>
               <span>请求 {row.request_id ?? '—'}</span>
             </div>
-            <details style={{ marginTop: 8 }}>
+            <details style={{ marginTop: 'var(--sp-2)' }}>
               <summary className="muted">操作明细</summary>
               <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}>{formatDetail(row.detail)}</pre>
             </details>

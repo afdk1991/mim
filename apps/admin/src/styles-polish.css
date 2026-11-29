@@ -40,9 +40,9 @@
   content: ''; /* 伪元素需要内容占位 */
   width: 34px; /* 图标宽 34px */
   height: 34px; /* 图标高 34px */
-  border-radius: 10px; /* 圆角 10px，方块感更柔和 */
-  background: linear-gradient(135deg, #4f46e5, #2f7cf6 55%, #0d9488); /* 品牌三段渐变 */
-  box-shadow: 0 6px 16px rgba(47, 124, 246, 0.28); /* 品牌色投影 */
+  border-radius: var(--radius-md); /* 圆角走令牌阶梯 */
+  background: linear-gradient(135deg, var(--primary), var(--primary-hover) 55%, var(--primary-active)); /* 品牌渐变：主色三档派生，随后台主色下发 */
+  box-shadow: 0 6px 16px var(--primary-ring); /* 品牌色投影：走焦点环令牌，暗色自动提亮 */
   flex: none; /* 不参与压缩 */
 } /* 图标结束 */
 
@@ -119,10 +119,10 @@
 } /* 悬停结束 */
 
 .nav-item.active { /* 选中条目 */
-  background: linear-gradient(112deg, rgba(79, 70, 229, 0.12), rgba(13, 148, 136, 0.1)); /* 品牌淡渐变底 */
+  background: var(--primary-soft); /* 选中淡主色底，走令牌派生 */
   color: var(--text, #1b2230); /* 文字加深 */
   font-weight: 600; /* 加粗 */
-  box-shadow: inset 3px 0 0 #4f46e5; /* 左侧 3px 主色标记 */
+  box-shadow: inset 3px 0 0 var(--primary); /* 左侧 3px 主色标记，走主色令牌 */
 } /* 选中结束 */
 
 .sidebar-footer { /* 侧栏页脚（当前管理员） */
@@ -191,7 +191,7 @@
   letter-spacing: -0.01em; /* 大字轻微收紧 */
   line-height: 1.25; /* 行高 1.25 */
   margin: 0; /* 去掉默认外边距 */
-  background: linear-gradient(96deg, #4f46e5, #2f7cf6 50%, #0d9488); /* 覆盖彩色层的粉紫渐变，改回品牌三段 */
+  background: linear-gradient(96deg, var(--primary), var(--primary-hover) 50%, var(--primary-active)); /* 品牌三段渐变：主色三档派生，随后台主色下发 */
   -webkit-background-clip: text; /* 文字裁形 */
   background-clip: text; /* 标准兜底 */
   -webkit-text-fill-color: transparent; /* 透出渐变 */
@@ -231,9 +231,9 @@
   align-items: center; /* 居中 */
   padding: 1px 8px; /* 胶囊内边距 */
   border-radius: 999px; /* 胶囊 */
-  background: rgba(79, 70, 229, 0.1); /* 品牌淡底 */
+  background: var(--primary-soft); /* 品牌淡底，走主色软底令牌 */
   -webkit-text-fill-color: currentColor; /* 覆盖彩色层渐变字 */
-  color: #4f46e5; /* 品牌色文字 */
+  color: var(--link); /* 品牌色文字：走链接安全档 */
   font-size: 12px; /* 小字号 */
   font-weight: 600; /* 加粗 */
 } /* 结束 */
@@ -298,8 +298,8 @@
   position: absolute; /* 绝对定位 */
   inset: 0 0 auto; /* 贴顶 */
   height: 2px; /* 线高 2px */
-  border-radius: 14px 14px 0 0; /* 与卡片圆角对齐 */
-  background: linear-gradient(90deg, #4f46e5, #2f7cf6 55%, #0d9488); /* 品牌渐变 */
+  border-radius: var(--radius-md) var(--radius-md) 0 0; /* 与卡片圆角对齐 */
+  background: linear-gradient(90deg, var(--primary), var(--primary-hover) 55%, var(--primary-active)); /* 品牌渐变：主色三档派生 */
   opacity: 0.9; /* 轻微透明，避免抢眼 */
 } /* 结束 */
 
@@ -332,7 +332,7 @@
 
 .nav-group-items > .nav-item.active { /* 选中条目 */
   border-left: 0; /* 选中也不再用彩色条 */
-  box-shadow: inset 3px 0 0 #4f46e5; /* 统一品牌主色标记 */
+  box-shadow: inset 3px 0 0 var(--primary); /* 统一品牌主色标记，走主色令牌 */
 } /* 结束 */
 
 .cards > .card { /* 统计卡 */
@@ -340,7 +340,7 @@
 } /* 结束 */
 
 .cards > .card::before { /* 统计卡顶部线 */
-  background: linear-gradient(90deg, #4f46e5, #2f7cf6 55%, #0d9488); /* 四张统一品牌渐变 */
+  background: linear-gradient(90deg, var(--primary), var(--primary-hover) 55%, var(--primary-active)); /* 四张统一品牌渐变，主色派生 */
 } /* 结束 */
 
 .split { /* 双栏面板 */
@@ -412,7 +412,7 @@
 } /* 结束 */
 
 .table tbody tr:hover td { /* 行悬停 */
-  background: rgba(79, 70, 229, 0.04); /* 品牌淡底提示行位置 */
+  background: var(--surface-hover); /* 悬停表面令牌，暗色自动适配 */
 } /* 结束 */
 
 .table td.num, .table th.num { /* 数字列 */
@@ -467,8 +467,8 @@ input, select, textarea { /* 通用输入控件 */
 } /* 结束 */
 
 input:focus, select:focus, textarea:focus { /* 聚焦态 */
-  border-color: #4f46e5; /* 主色描边 */
-  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14); /* 4px 主色焦点环 */
+  border-color: var(--primary); /* 主色描边，走主色令牌 */
+  box-shadow: 0 0 0 4px var(--primary-ring); /* 4px 主色焦点环，走焦点环令牌 */
 } /* 结束 */
 
 input::placeholder, textarea::placeholder { /* 占位文字 */
@@ -503,13 +503,13 @@ input::placeholder, textarea::placeholder { /* 占位文字 */
 } /* 结束 */
 
 .btn.primary { /* 主按钮 */
-  background: linear-gradient(112deg, #4f46e5, #2f7cf6 55%, #0d9488); /* 品牌渐变 */
-  color: #fff; /* 白字 */
-  box-shadow: 0 8px 18px rgba(47, 124, 246, 0.28); /* 品牌投影 */
+  background: linear-gradient(112deg, var(--primary), var(--primary-hover) 55%, var(--primary-active)); /* 品牌渐变：主色三档派生 */
+  color: var(--on-primary); /* 主色填充上的文字令牌 */
+  box-shadow: 0 8px 18px var(--primary-ring); /* 品牌投影：焦点环令牌派生 */
 } /* 结束 */
 
 .btn.primary:hover:not(:disabled) { /* 主按钮悬停 */
-  box-shadow: 0 12px 24px rgba(47, 124, 246, 0.34); /* 投影加深 */
+  box-shadow: 0 12px 24px var(--primary-ring); /* 投影加深，仍走焦点环令牌 */
 } /* 结束 */
 
 .btn.ghost { /* 次按钮 */
@@ -519,14 +519,14 @@ input::placeholder, textarea::placeholder { /* 占位文字 */
 } /* 结束 */
 
 .btn.ghost:hover:not(:disabled) { /* 次按钮悬停 */
-  border-color: rgba(79, 70, 229, 0.45); /* 主色描边 */
-  color: #4f46e5; /* 主色文字 */
+  border-color: var(--primary-ring); /* 主色描边，走焦点环令牌 */
+  color: var(--link); /* 主色文字，走链接安全档 */
 } /* 结束 */
 
 .btn.danger { /* 危险按钮 */
-  background: rgba(194, 42, 53, 0.1); /* 危险淡底 */
-  color: #c22a35; /* 危险色文字 */
-  border-color: rgba(194, 42, 53, 0.2); /* 危险淡描边 */
+  background: var(--danger-soft); /* 危险淡底，走危险软底令牌 */
+  color: var(--danger); /* 危险色文字，走危险令牌 */
+  border-color: var(--danger-border); /* 危险描边，走危险描边令牌 */
 } /* 结束 */
 
 .btn.small { /* 小按钮 */
@@ -559,28 +559,28 @@ input::placeholder, textarea::placeholder { /* 占位文字 */
 } /* 结束 */
 
 .badge.active, .badge.published, .badge.success { /* 正常态 */
-  background: rgba(13, 148, 136, 0.12); /* 青绿淡底 */
-  color: #0b7c6f; /* 青绿文字，达到 4.5:1 */
+  background: var(--success-soft); /* 成功淡底，走成功软底令牌 */
+  color: var(--success); /* 成功文字，走成功令牌 */
 } /* 结束 */
 
 .badge.pending, .badge.warning { /* 待处理态 */
-  background: rgba(217, 119, 6, 0.12); /* 琥珀淡底 */
-  color: #a15c05; /* 琥珀文字 */
+  background: var(--warning-soft); /* 警告淡底，走警告软底令牌 */
+  color: var(--warning); /* 警告文字，走警告令牌 */
 } /* 结束 */
 
 .badge.draft, .badge.archived, .badge.exhausted { /* 失效态 */
-  background: rgba(120, 130, 150, 0.14); /* 中性淡底 */
-  color: #5b6478; /* 中性文字 */
+  background: var(--surface-3); /* 中性三级表面 */
+  color: var(--text-muted); /* 中性弱化文字 */
 } /* 结束 */
 
 .badge.danger, .badge.error { /* 危险态 */
-  background: rgba(194, 42, 53, 0.12); /* 危险淡底 */
-  color: #b02a35; /* 危险文字 */
+  background: var(--danger-soft); /* 危险淡底，走危险软底令牌 */
+  color: var(--danger); /* 危险文字，走危险令牌 */
 } /* 结束 */
 
 .badge.builtin { /* 内置标记 */
-  background: rgba(79, 70, 229, 0.12); /* 品牌淡底 */
-  color: #4338ca; /* 品牌文字 */
+  background: var(--primary-soft); /* 品牌淡底，走主色软底令牌 */
+  color: var(--link); /* 品牌文字，走链接安全档 */
 } /* 结束 */
 
 .tabs { /* 页签组 */
@@ -645,21 +645,21 @@ input::placeholder, textarea::placeholder { /* 占位文字 */
 } /* 结束 */
 
 .error { /* 错误条 */
-  background: rgba(194, 42, 53, 0.09); /* 危险淡底 */
-  border: 1px solid rgba(194, 42, 53, 0.22); /* 危险描边 */
-  color: #b02a35; /* 危险文字 */
+  background: var(--danger-soft); /* 危险淡底，走危险软底令牌 */
+  border: 1px solid var(--danger-border); /* 危险描边，走危险描边令牌 */
+  color: var(--danger); /* 危险文字，走危险令牌 */
 } /* 结束 */
 
 .success { /* 成功条 */
-  background: rgba(13, 148, 136, 0.1); /* 青绿淡底 */
-  border: 1px solid rgba(13, 148, 136, 0.22); /* 青绿描边 */
-  color: #0b7c6f; /* 青绿文字 */
+  background: var(--success-soft); /* 成功淡底，走成功软底令牌 */
+  border: 1px solid var(--success-border); /* 成功描边，走成功描边令牌 */
+  color: var(--success); /* 成功文字，走成功令牌 */
 } /* 结束 */
 
 .warning { /* 警告条 */
-  background: rgba(217, 119, 6, 0.1); /* 琥珀淡底 */
-  border: 1px solid rgba(217, 119, 6, 0.22); /* 琥珀描边 */
-  color: #a15c05; /* 琥珀文字 */
+  background: var(--warning-soft); /* 警告淡底，走警告软底令牌 */
+  border: 1px solid var(--warning-border); /* 警告描边，走警告描边令牌 */
+  color: var(--warning); /* 警告文字，走警告令牌 */
 } /* 结束 */
 
 /* ========== 八、登录页 ========== */
@@ -670,9 +670,9 @@ input::placeholder, textarea::placeholder { /* 占位文字 */
   place-items: center; /* 水平垂直居中 */
   padding: 40px 20px; /* 内边距 */
   background:
-    radial-gradient(900px 420px at 12% -6%, rgba(79, 70, 229, 0.14), transparent 70%),
-    radial-gradient(760px 400px at 92% 4%, rgba(13, 148, 136, 0.12), transparent 68%),
-    var(--bg, #f4f6fa); /* 双光斑 + 底色 */
+    radial-gradient(900px 420px at 12% -6%, var(--primary-soft), transparent 70%),
+    radial-gradient(760px 400px at 92% 4%, var(--info-soft), transparent 68%),
+    var(--bg, #f4f6fa); /* 双光斑走主色 / 信息软底令牌 + 页面底色 */
 } /* 结束 */
 
 .login-card { /* 登录卡 */
@@ -691,7 +691,7 @@ input::placeholder, textarea::placeholder { /* 占位文字 */
   font-size: 20px; /* 字号 20px */
   font-weight: 700; /* 加粗 */
   margin: 0 0 6px; /* 底部留白 */
-  background: linear-gradient(96deg, #4f46e5, #2f7cf6 52%, #0d9488); /* 品牌三段渐变 */
+  background: linear-gradient(96deg, var(--primary), var(--primary-hover) 52%, var(--primary-active)); /* 品牌三段渐变：主色派生 */
   -webkit-background-clip: text; /* 文字裁形 */
   background-clip: text; /* 标准兜底 */
   -webkit-text-fill-color: transparent; /* 透出渐变 */
@@ -755,8 +755,8 @@ input::placeholder, textarea::placeholder { /* 占位文字 */
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36); /* 暗色投影更黑 */
 } /* 结束 */
 
-:root[data-theme='dark'] .page-head h1 { /* 暗色页面主标题 */
-  background: linear-gradient(96deg, #818cf8, #60a5fa 50%, #5eead4); /* 提亮后的品牌渐变，暗底可读 */
+:root[data-theme='dark'] .page-head h1 { /* 暗色页面主标题：主色族在暗色分支已提亮，同一渐变规则直接复用 */
+  background: linear-gradient(96deg, var(--primary), var(--primary-hover) 50%, var(--primary-active)); /* 暗色主色派生渐变 */
   -webkit-background-clip: text; /* 文字裁形 */
   background-clip: text; /* 标准兜底 */
   -webkit-text-fill-color: transparent; /* 透出渐变 */

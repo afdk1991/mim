@@ -8,7 +8,7 @@
  * 论坛帖子详情由 Community 自身渲染（/community/post/:id），此处只负责资讯类内容。
  */
 
-import { useEffect, useState } from 'react'; // 状态与副作用
+import { useEffect, useRef, useState } from 'react'; // 状态与副作用
 import type { Locale } from '@mim/i18n'; // 语言类型
 import { api } from '../api'; // 接口客户端
 import { authorProfile, threadDetail, type CommunityTag } from '../api/community.js'; // 论坛帖子详情 + 作者公开卡：内容流来源为 community_thread 时补齐媒体、作者与标签口径
@@ -16,6 +16,7 @@ import { resolvePublicUrl } from '../api/request.js'; // 公开地址归一化�
 import type { CommunityThreadMedia } from '../api'; // 帖子媒体（图片 / 视频 + 时长与分辨率）
 import { navigatePath, pathOf } from '../router'; // 站内导航与深链接构造
 import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明 + 操作槽位
+import { DetailSkeleton } from '../components/list-skeleton'; // 详情骨架统一组件：替换本页手写骨架行
 
 /** 资讯类内容形态：公告 / 更新日志 / 统一内容流。 */
 export type ContentKind = 'announcement' | 'changelog' | 'feed';
@@ -91,8 +92,8 @@ function ThreadMedia({ media, title }: { media: CommunityThreadMedia[]; title: s
                 </div> // 元信息条件结束
               )} // 视频片段结束
             </> // 图片分支
-          ) : ( // 图片元素：懒加载
-            <img src={mediaSrc(item.url)} alt={`${title} ${index + 1}`} loading="lazy" /> // 分支三元结束
+          ) : ( // 图片元素：懒加载 + 异步解码
+            <img src={mediaSrc(item.url)} alt={`${title} ${index + 1}`} loading="lazy" decoding="async" /> // 分支三元结束
           )} // 单项媒体容器结束
         </div> // 媒体遍历结束
       ))} // 媒体网格结束
@@ -107,7 +108,7 @@ function RichLine({ line }: { line: string }) {
     return <video className="rich-video" src={trimmed} controls playsInline preload="metadata" />; // 直接播放
   } // 视频分支结束
   if (IMAGE_LINE.test(trimmed)) { // 图片直链
-    return <img className="rich-image" src={trimmed} alt="" loading="lazy" />; // 直接展示图片
+    return <img className="rich-image" src={trimmed} alt="" loading="lazy" decoding="async" />; // 直接展示图片
   } // 图片分支结束
   const parts = line.split(/(https?:\/\/[^\s]+)/g); // 按链接切分
   return ( // 行内富文本段落
@@ -152,6 +153,13 @@ export function ContentDetail({ locale, kind, id }: Props) {
   const [item, setItem] = useState<DetailItem | null>(null); // 归一化后的条目
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading'); // 加载状态：失败与「条目不存在」分开，失败可重试
   const [attempt, setAttempt] = useState(0); // 重试计数：变化时重新触发加载
+  const [copyNotice, setCopyNotice] = useState<'ok' | 'fallback' | null>(null); // 复制结果瞬时提示：ok 已复制，fallback 剪贴板不可用
+  const copyTimerRef = useRef<number | null>(null); // 复制提示定时器：卸载与重触时清理，避免残留回写
+
+  // 卸载时收回复制提示定时器，防止组件销毁后回写状态
+  useEffect(() => () => { // 清理函数
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current); // 清掉待触发的提示收回
+  }, []);
 
   useEffect(() => { // 条目加载副作用
     let alive = true; // 卸载后不再写状态
@@ -218,14 +226,19 @@ export function ContentDetail({ locale, kind, id }: Props) {
     return () => { alive = false; }; // 清理
   }, [kind, id, locale, attempt]); // 副作用依赖：形态 / 主键 / 语言 / 重试次数
 
-  /** 复制当前深链接；剪贴板不可用时降级提示地址。 */
+  /** 复制当前深链接；剪贴板不可用时在条内展示地址供手动复制，不再弹 alert 打断阅读。 */
   async function copyLink() {
     const url = window.location.href; // 当前深链接
+    const flash = (kind: 'ok' | 'fallback') => { // 瞬时提示：2.4 秒后自动收回
+      setCopyNotice(kind); // 写入提示态
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current); // 清掉上一轮未触发的收回定时器
+      copyTimerRef.current = window.setTimeout(() => setCopyNotice(null), 2400); // 到期收回提示
+    }; // flash 结束
     try { // 剪贴板优先写入
       await navigator.clipboard?.writeText(url); // 优先剪贴板
-      window.alert(tr(locale, '链接已复制', 'Link copied')); // 复制成功提示
-    } catch { // 剪贴板不可用回落
-      window.alert(url); // 降级：展示地址供手动复制
+      flash('ok'); // 成功：内联「链接已复制」
+    } catch { // 剪贴板不可用回落：条内展示地址，由用户手动选中复制
+      flash('fallback'); // 降级：内联展示地址
     } // 代码块结束
   } // copyLink 结束
 
@@ -235,18 +248,16 @@ export function ContentDetail({ locale, kind, id }: Props) {
         <button type="button" onClick={() => navigatePath(backPath(kind))}>{tr(locale, '← 返回列表', '← Back to list')}</button> // 返回列表按钮
         <button type="button" onClick={() => void copyLink()}>{tr(locale, '复制链接', 'Copy link')}</button> // 复制链接按钮
       </div> // 操作条结束
-      {state === 'loading' && ( // 加载态骨架屏条件渲染
-        <div className="detail-skeleton" role="status" aria-label={tr(locale, '正在加载内容', 'Loading content')}> // 骨架屏容器（aria 标注加载中）
-          <span className="skeleton skeleton-line short" /> // 骨架短行
-          <span className="skeleton skeleton-line heading" /> // 骨架标题行
-          <span className="skeleton skeleton-line mid" /> // 骨架中行
-          <span className="skeleton skeleton-line" /> // 骨架正文行
-          <span className="skeleton skeleton-line" /> // 骨架正文行
-          <span className="skeleton skeleton-line thin mid" /> // 骨架细中行
-          <span className="skeleton skeleton-line thin" /> // 骨架细行
-          <span className="skeleton skeleton-line thin mid" /> // 骨架细中行
-        </div> // 骨架屏容器结束
-      )} // 加载态条件结束
+      {copyNotice === 'ok' && ( // 复制成功：内联瞬时提示，读屏即时播报
+        <p className="copy-tip success" role="status">{tr(locale, '链接已复制', 'Link copied')}</p>
+      )}
+      {copyNotice === 'fallback' && ( // 剪贴板不可用：条内展示地址供手动选中复制
+        <p className="copy-tip warning" role="status">
+          {tr(locale, '剪贴板不可用，请手动复制地址：', 'Clipboard unavailable. Copy the link manually: ')}
+          <span className="copy-tip-url">{window.location.href}</span>
+        </p>
+      )}
+      {state === 'loading' && <DetailSkeleton />} // 加载态：复用共享详情骨架，不再手写骨架行
       {state === 'missing' && ( // 条目缺失空态条件渲染
         <EmptyState kind="post" title={tr(locale, '条目不存在或已下线', 'This entry does not exist or has been removed')} hint={tr(locale, '返回列表看看其他内容。', 'Go back to the list for other content.')} /> // 缺失空态：标题 + 返回引导
       )} // 缺失条件结束
@@ -292,11 +303,13 @@ export function ContentDetail({ locale, kind, id }: Props) {
       )} // 就绪条件结束
       {/* 内联样式块：作者卡与标签 chip 的局部样式，避免污染全局表 */}
       <style>{`
-        .content-detail-author { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: var(--sp-2, 8px) 0; border: none; background: none; text-align: left; cursor: default; } /* 作者卡内联样式 */
+        .content-detail-author { display: inline-flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: var(--sp-2) 0; border: none; background: none; text-align: left; cursor: default; } /* 作者卡内联样式 */
         .content-detail-author-name { font-weight: 600; } /* 作者昵称样式 */
-        .content-detail-author-meta { color: var(--text-muted, #888); font-size: .8rem; } /* 作者元信息样式 */
-        .content-detail-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; } /* 标签容器样式 */
-        .content-detail-tag { padding: 3px 10px; border: 1px solid var(--border-strong, #ddd); border-radius: 999px; background: var(--surface, #fff); font-size: .8rem; cursor: default; } /* 单个标签 chip 样式 */
+        .content-detail-author-meta { color: var(--text-muted); font-size: .8rem; } /* 作者元信息样式：走令牌，不再写死浅色兜底 */
+        .content-detail-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: var(--sp-2) 0; } /* 标签容器样式 */
+        .content-detail-tag { padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); font-size: .8rem; cursor: default; } /* 单个标签 chip 样式：描边 / 表面走令牌，去除 #ddd/#fff 硬编码兜底 */
+        .copy-tip { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); } /* 复制结果内联提示：与操作条同表面，不弹 alert */
+        .copy-tip-url { word-break: break-all; } /* 降级展示的长链接允许断行，避免撑破卡片 */
       `}</style>
     </article> // 详情卡片外壳结束
   ); // JSX 返回结束

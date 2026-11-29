@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'; // 本地状态与首次加载
 import { describeError } from '../api'; // 统一错误描述
 import type { Credential } from '../api'; // 请求凭证
 import { getAppearanceOverview, saveAppearanceSetting } from '../api-ops'; // 外观读取与保存
+import { AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 /** 圆角档位：值对应 --theme-radius 的 px 数，固定档位避免运营填入不可控数值 */
 const RADIUS_STEPS = [
@@ -105,7 +106,7 @@ export function Appearance({ credential, permissions }: Props) {
         <h1>外观</h1>
         <p className="page-desc">调整站点主色、圆角与默认明暗；保存后前台刷新即生效，访客仍可自行切换明暗。</p>
       </header>
-      <p className="muted">正在读取外观配置…</p>
+      <AdminSkeleton variant="detail" />
     </div>
   ); // 首屏占位：保留页头，避免加载时页面无标题跳变
   if (!draft) return (
@@ -114,7 +115,7 @@ export function Appearance({ credential, permissions }: Props) {
         <h1>外观</h1>
         <p className="page-desc">调整站点主色、圆角与默认明暗；保存后前台刷新即生效，访客仍可自行切换明暗。</p>
       </header>
-      <p className="error">{error ?? '外观配置读取失败'}</p>
+      <AdminErrorBar message={error ?? '外观配置读取失败'} />
     </div>
   ); // 加载失败：同样保留页头，错误可读
 

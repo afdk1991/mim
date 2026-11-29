@@ -5,6 +5,7 @@ import { describeError } from '../api'; // 统一错误文案
 import { listDeletions, runDeletionPurge } from '../api-privacy'; // 注销域 API
 import type { DeletionLastRun, DeletionQueuePayload, PurgeRunResult } from '../api-privacy'; // 队列与结果类型
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 interface Props { // 入参
   credential: Credential; // 后台凭证
@@ -110,9 +111,11 @@ export function Deletions({ credential, permissions }: Props) {
           <span className="muted">{items.length} 条</span>
           <button type="button" className="btn ghost" onClick={queueState.reload}>刷新</button>
         </div>
-        {queueState.loading && <p className="muted">加载中…</p>}
-        {Boolean(queueState.error) && <p className="error">{describeError(queueState.error)}</p>}
-        {items.length === 0 && !queueState.loading && !queueState.error ? <p className="empty">暂无待删除账号</p> : null}
+        {queueState.loading && <AdminSkeleton variant="row" count={3} />}
+        {Boolean(queueState.error) && <AdminErrorBar message={describeError(queueState.error)} onRetry={queueState.reload} />}
+        {items.length === 0 && !queueState.loading && !queueState.error ? (
+          <AdminEmptyState kind="data" title="暂无待删除账号" hint="用户发起注销预约后，到期未撤销的账号会进入本队列。" />
+        ) : null}
         {items.length > 0 && (
           <div className="table-wrap">{/* 表格外壳：宽内容横向滚动 */}
             <table className="table">{/* 队列数据表 */}

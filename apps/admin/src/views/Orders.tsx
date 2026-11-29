@@ -11,6 +11,7 @@ import { listShipmentOrders } from '../api-shop-admin';
 import type { AdminShipmentOrderRow, ShipmentFilter } from '../api-shop-admin';
 // 引入异步数据钩子：封装加载中 / 错误 / 数据三态的请求编排
 import { useAsync } from '../hooks';
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 /** 入参：凭证与实时权限码 */
 interface Props {
@@ -85,18 +86,16 @@ export function Orders({ credential }: Props) {
           />
         </div>
 
-        {/* 加载中提示：异步请求未返回前展示占位文案 */}
-        {state.loading ? <p className="muted">加载中…</p> : null}
-        {/* 错误提示：请求失败时展示翻译后的错误文案 */}
-        {state.error ? <div className="error">{describeError(state.error)}</div> : null}
+        {/* 加载中提示：异步请求未返回前展示骨架占位 */}
+        {state.loading ? <AdminSkeleton variant="row" count={3} /> : null}
+        {/* 错误提示：请求失败时展示翻译后的错误文案，可重试 */}
+        {state.error ? <AdminErrorBar message={describeError(state.error)} onRetry={state.reload} /> : null}
         {/* 空态分流：全量为空与搜索无匹配给出不同说明文案 */}
         {!state.loading && !state.error && rows.length === 0 ? (
           allRows.length === 0 ? (
-            <div className="empty">
-              当前没有订单。商城还没有产生订单，用户下单后才会出现在这里；可先到「商品管理」确认商品已上架。
-            </div>
+            <AdminEmptyState kind="data" title="当前没有订单" hint="商城还没有产生订单，用户下单后才会出现在这里；可先到「商品管理」确认商品已上架。" />
           ) : (
-            <div className="empty">没有匹配的订单，换个关键词试试。</div>
+            <AdminEmptyState kind="search" title="没有匹配的订单" hint="换个关键词试试。" />
           )
         ) : null}
 

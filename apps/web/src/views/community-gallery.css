@@ -25,8 +25,8 @@
 /* 视频放大按钮：浮在播放器右上角 */
 .community-gallery-expand { /* 规则块开始 */
   position: absolute; /* position 声明 */
-  top: 8px; /* top 声明 */
-  right: 8px; /* right 声明 */
+  top: var(--sp-2); /* top 声明 */
+  right: var(--sp-2); /* right 声明 */
   width: 30px; /* width 声明 */
   height: 30px; /* height 声明 */
   padding: 0; /* padding 声明 */
@@ -80,7 +80,7 @@
   justify-content: center; /* justify-content 声明 */
   width: 18px; /* width 声明 */
   height: 18px; /* height 声明 */
-  border-radius: 50%; /* border-radius 声明 */
+  border-radius: var(--radius-full); /* border-radius 声明 */
   background: var(--surface-3); /* background 声明 */
   color: var(--text-muted); /* color 声明 */
   font-size: 10px; /* font-size 声明 */
@@ -95,7 +95,7 @@
   display: flex; /* display 声明 */
   align-items: center; /* align-items 声明 */
   justify-content: center; /* justify-content 声明 */
-  padding: 32px; /* padding 声明 */
+  padding: var(--sp-8); /* padding 声明 */
   background: var(--media-bg); /* background 声明 */
   backdrop-filter: blur(2px); /* backdrop-filter 声明 */
 } /* 规则块结束 */
@@ -124,7 +124,7 @@
   display: flex; /* display 声明 */
   align-items: center; /* align-items 声明 */
   justify-content: space-between; /* justify-content 声明 */
-  gap: 12px; /* gap 声明 */
+  gap: var(--sp-3); /* gap 声明 */
   color: var(--on-media); /* color 声明 */
   font-size: var(--fs-sm); /* font-size 声明 */
 } /* 规则块结束 */
@@ -148,35 +148,35 @@
   align-items: center; /* align-items 声明 */
   justify-content: center; /* justify-content 声明 */
   border: 0; /* border 声明 */
-  border-radius: 50%; /* border-radius 声明 */
+  border-radius: var(--radius-full); /* border-radius 声明 */
   background: var(--surface); /* background 声明 */
   color: var(--text); /* color 声明 */
   cursor: pointer; /* cursor 声明 */
 } /* 规则块结束 */
 
 .community-lightbox-close { /* 规则块开始 */
-  top: 20px; /* top 声明 */
-  right: 20px; /* right 声明 */
-  width: 40px; /* width 声明 */
-  height: 40px; /* height 声明 */
-  font-size: 22px; /* font-size 声明 */
+  top: var(--sp-5); /* top 声明 */
+  right: var(--sp-5); /* right 声明 */
+  width: var(--field-h); /* width 声明 */
+  height: var(--field-h); /* height 声明 */
+  font-size: var(--fs-xl); /* font-size 声明 */
   line-height: 1; /* line-height 声明 */
 } /* 规则块结束 */
 
 .community-lightbox-nav { /* 规则块开始 */
   top: 50%; /* top 声明 */
-  width: 44px; /* width 声明 */
-  height: 44px; /* height 声明 */
+  width: var(--touch-target); /* width 声明 */
+  height: var(--touch-target); /* height 声明 */
   font-size: 26px; /* font-size 声明 */
   line-height: 1; /* line-height 声明 */
   transform: translateY(-50%); /* transform 声明 */
 } /* 规则块结束 */
 
-.community-lightbox-nav.is-prev { left: 20px; }
-.community-lightbox-nav.is-next { right: 20px; }
+.community-lightbox-nav.is-prev { left: var(--sp-5); }
+.community-lightbox-nav.is-next { right: var(--sp-5); }
 
-@media (max-width: 480px) { /* 规则块开始 */
-  .community-lightbox { padding: 12px; } /* 手机档位收紧边距 */
+@media (max-width: 640px) { /* 规则块开始：归入 bp-sm 档位 */
+  .community-lightbox { padding: var(--sp-3); } /* 手机档位收紧边距 */
   .community-lightbox-nav { width: 36px; height: 36px; } /* 触控区略缩，避免遮住画面 */
   .community-lightbox-nav.is-prev { left: 6px; }
   .community-lightbox-nav.is-next { right: 6px; }

@@ -17,6 +17,7 @@ import { // 业务步骤
   updatePromotion,
 } from '../api'; // 内容 API
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 interface Props { // 入参
   credential: Credential; // 凭证
@@ -34,11 +35,11 @@ function yuan(value: number): string { // 业务步骤
   return `${(value / 100).toFixed(2)} 元`; // 推广预算展示
 } // yuan 结束
 
-/** 列表三态：加载中 / 失败 / 空，供三类内容复用，避免静默空列表 */
-function ListState({ loading, error, empty }: { loading: boolean; error: unknown; empty: boolean }) {
-  if (loading) return <p className="muted">加载中…</p>;
-  if (error) return <p className="error">列表加载失败：{describeError(error)}</p>;
-  if (empty) return <p className="empty">还没有记录，用上方表单新建一条即可。</p>;
+/** 列表三态：加载中 / 失败 / 空，供三类内容复用，避免静默空列表；样式与配色走共享组件 */
+function ListState({ loading, error, empty, onRetry }: { loading: boolean; error: unknown; empty: boolean; onRetry?: () => void }) {
+  if (loading) return <AdminSkeleton variant="row" count={3} />;
+  if (error) return <AdminErrorBar message={`列表加载失败：${describeError(error)}`} onRetry={onRetry} />;
+  if (empty) return <AdminEmptyState kind="data" title="还没有记录" hint="用上方表单新建一条即可。" />;
   return null;
 }
 
@@ -142,7 +143,7 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
           </section>
           <section className="panel">{/* 执行当前业务步骤 */}
             <div className="panel-head"><h3>公告列表</h3><span className="muted">{announcementsTotal}</span></div>
-            <ListState loading={announcementsState.loading} error={announcementsState.error} empty={announcements.length === 0} />
+            <ListState loading={announcementsState.loading} error={announcementsState.error} empty={announcements.length === 0} onRetry={announcementsState.reload} />
             {announcements.map((row: AdminAnnouncement) => (
               <div className="deploy-row" key={row.id}>{/* 执行当前业务步骤 */}
                 <div className="deploy-kv">{/* 执行当前业务步骤 */}
@@ -190,7 +191,7 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
           </section>
           <section className="panel">{/* 执行当前业务步骤 */}
             <div className="panel-head"><h3>版本记录</h3><span className="muted">{changelogTotal}</span></div>
-            <ListState loading={changelogState.loading} error={changelogState.error} empty={changelog.length === 0} />
+            <ListState loading={changelogState.loading} error={changelogState.error} empty={changelog.length === 0} onRetry={changelogState.reload} />
             {changelog.map((row: AdminChangelog) => (
               <div className="deploy-row" key={row.id}>{/* 执行当前业务步骤 */}
                 <div className="deploy-kv">{/* 执行当前业务步骤 */}
@@ -241,7 +242,7 @@ export function ContentOps({ credential, permissions }: Props) { // 业务步骤
           </section>
           <section className="panel">{/* 执行当前业务步骤 */}
             <div className="panel-head"><h3>推广计划列表</h3><span className="muted">{promotionsTotal}</span></div>
-            <ListState loading={promotionsState.loading} error={promotionsState.error} empty={promotions.length === 0} />
+            <ListState loading={promotionsState.loading} error={promotionsState.error} empty={promotions.length === 0} onRetry={promotionsState.reload} />
             {promotions.map((row: AdminPromotion) => (
               <div className="deploy-row" key={row.id}>{/* 执行当前业务步骤 */}
                 <div className="deploy-kv">{/* 执行当前业务步骤 */}

@@ -11,6 +11,7 @@
 
 import { useEffect, useState } from 'react'; // 组件内拉取公开规则所需的钩子
 import { growthRules, type GrowthRules } from '../api/appeals.js'; // 成长规则公开接口与类型（匿名可读）
+import { ListSkeleton } from '../components/list-skeleton'; // 列表骨架统一组件
 
 /** 与社区页签一一对应的板块键，供指南条选择文章 */
 export type CommunitySectionKey =
@@ -200,6 +201,7 @@ export function ReferralGuestPanel(props: {
 export function GrowthRulesPanel() {
   const [rules, setRules] = useState<GrowthRules | null>(null); // 规则视图：等级表 + 积分来源
   const [failed, setFailed] = useState(false); // 加载失败标记：与空规则区分，给出重试提示
+  const [reloadTick, setReloadTick] = useState(0); // 重试计数：递增后重新拉取规则
 
   // 挂载即拉取公开规则；组件卸载时置取消标记，避免异步回写已卸载组件
   useEffect(() => {
@@ -208,7 +210,7 @@ export function GrowthRulesPanel() {
       .then((data) => { if (!cancelled) setRules(data); }) // 成功回填规则视图
       .catch(() => { if (!cancelled) setFailed(true); }); // 失败只标记，不把错误抛到页面顶层
     return () => { cancelled = true; }; // 清理：防止卸载后回写
-  }, []); // 规则只在挂载时拉一次，后台配置变更由下次进入页面刷新
+  }, [reloadTick]); // 规则只在挂载或主动重试时拉一次，后台配置变更由下次进入页面刷新
 
   return (
     <section className="community-wallet" aria-label="成长与积分规则">
@@ -219,9 +221,14 @@ export function GrowthRulesPanel() {
           <p>等级门槛、权益与积分获取规则公开如下；账号等级与积分需登录后在钱包页查看。</p>
         </div>
       </div>
-      {/* 加载失败兜底：规则接口异常时给一句重试提示，不伪造等级数据 */}
-      {failed && <p className="is-error">规则加载失败，请稍后重试。</p>}
-      {!rules && !failed && <p>规则加载中…</p>}
+      {/* 加载失败兜底：规则接口异常时给一句重试提示 + 局部重试按钮，不伪造等级数据 */}
+      {failed && (
+        <p className="is-error error-row">
+          <span>规则加载失败，请稍后重试。</span>
+          <button type="button" className="btn ghost small" onClick={() => { setFailed(false); setReloadTick((tick) => tick + 1); }}>重试</button>
+        </p>
+      )}
+      {!rules && !failed && <ListSkeleton count={3} variant="row" />}
       {rules && (
         <>
           {/* 等级体系表：名称 / 门槛 / 权益摘要，逐行渲染后端配置 */}

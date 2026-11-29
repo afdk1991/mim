@@ -3,6 +3,7 @@ import { useState } from 'react'; // 驳回输入状态
 import type { Credential, RealnameQueueItem } from '../api'; // 类型
 import { describeError, listRealnameQueue, reviewRealname } from '../api'; // 实名 API
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 interface Props { // 入参
   credential: Credential; // 凭证
@@ -55,11 +56,13 @@ export function Realname({ credential, permissions }: Props) { // 业务步骤
 
       <section className="panel">{/* 执行当前业务步骤 */}
         <div className="panel-head"><h3>待审队列</h3><span className="muted">{queue.length} 条</span><button type="button" className="btn ghost" onClick={queueState.reload}>刷新</button></div>
-        {queueState.loading && <p className="muted">加载中…</p>}
-        {Boolean(queueState.error) && <p className="error">{describeError(queueState.error)}</p>}
-        {queue.length === 0 && !queueState.loading && !queueState.error ? <p className="empty">暂无待审实名申请</p> : null}
+        {queueState.loading && <AdminSkeleton variant="row" count={3} />}
+        {Boolean(queueState.error) && <AdminErrorBar message={describeError(queueState.error)} onRetry={queueState.reload} />}
+        {queue.length === 0 && !queueState.loading && !queueState.error ? (
+          <AdminEmptyState kind="data" title="暂无待审实名申请" hint="用户提交实名认证后，待审记录会出现在这里。" />
+        ) : null}
         {queue.map((row) => (
-          <article className="panel" key={row.id} style={{ marginBottom: 12 }}>{/* 执行当前业务步骤 */}
+          <article className="panel" key={row.id} style={{ marginBottom: 'var(--sp-3)' }}>{/* 执行当前业务步骤 */}
             <div className="panel-head"><h3>{row.name_masked} · {ID_TYPE[row.id_type] ?? row.id_type}</h3><span className="badge warning">{row.status}</span></div>
             <div className="deploy-kv">{/* 执行当前业务步骤 */}
               <span>证件后四位 {row.id_last4}</span>

@@ -15,6 +15,7 @@ import {
   sendGrowthDm, // 幂等发送
 } from '../api'; // 接口方法
 import { useAsync } from '../hooks'; // 异步加载
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 /** 界面入参：当前凭证与权限集合 */
 interface Props {
@@ -209,10 +210,10 @@ export function GrowthDm({ credential, permissions }: Props) {
 
       <section className="panel">
         <div className="panel-head"><h3>批次台账</h3><span className="muted">{campaignsState.data?.length ?? 0}</span></div>
-        {campaignsState.loading && <p className="muted">加载中…</p>}
-        {campaignsState.error !== null && <p className="error">{describeError(campaignsState.error)}</p>}
+        {campaignsState.loading && <AdminSkeleton variant="row" count={3} />}
+        {campaignsState.error !== null && <AdminErrorBar message={describeError(campaignsState.error)} onRetry={campaignsState.reload} />}
         {!campaignsState.loading && campaignsState.error === null && (campaignsState.data ?? []).length === 0 ? (
-          <p className="empty">还没有发送记录，发送成功后批次会在此留账。</p>
+          <AdminEmptyState kind="data" title="还没有发送记录" hint="发送成功后批次会在此留账。" />
         ) : null}
         {(campaignsState.data ?? []).map((row) => (
           <div className="deploy-row" key={row.id}>

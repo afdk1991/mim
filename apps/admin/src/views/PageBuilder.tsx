@@ -16,6 +16,7 @@ import {
 import type { AdminPageBlock, Credential } from '../api'; // 业务步骤
 // 通用异步加载钩子
 import { useAsync } from '../hooks'; // 业务步骤
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 /** 可装修页面：首页只对未登录访客渲染，论坛页保持现有视图 */
 const PAGES: Array<{ key: string; label: string; hint: string }> = [
@@ -465,9 +466,10 @@ export function PageBuilder({ credential, permissions }: PageBuilderProps) {
             刷新
           </button>
         </div>
-        {state.error ? <p className="error">加载失败：{describeError(state.error)}</p> : null}
+        {state.error ? <AdminErrorBar message={`加载失败：${describeError(state.error)}`} onRetry={state.reload} /> : null}
+        {state.loading ? <AdminSkeleton variant="row" count={2} /> : null}
         {!state.loading && !state.error && blocks.length === 0 ? (
-          <p className="empty">当前页面还没有区块；未登录访客会看到内置默认首页（头图 / 特性 / 公告）。</p>
+          <AdminEmptyState kind="data" title="当前页面还没有区块" hint="未登录访客会看到内置默认首页（头图 / 特性 / 公告）。" />
         ) : null}
         {blocks.map((block, index) => (
           <article className="deploy-row" key={block.id}>

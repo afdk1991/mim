@@ -7,6 +7,7 @@ import type { AdminProduct, ProductKind, ProductPayload, ProductStatus } from '.
 import { useAsync } from '../hooks'; // 统一异步加载
 import { Cards } from './Cards'; // 卡密页签
 import { Coupons } from './Coupons'; // 优惠码页签
+import { AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件
 
 /** 入参：凭证与实时权限码 */
 interface Props {
@@ -57,12 +58,6 @@ const EMPTY_DRAFT: Draft = {
   cardKeys: '', // 卡密
   status: 'active', // 默认在售
 };
-
-/** 字段级错误提示：紧跟输入框，避免提交后才知道哪里错 */
-function FieldError({ text }: { text?: string }) {
-  if (!text) return null; // 无错误不占位
-  return <span style={{ color: 'var(--danger)', fontSize: 'var(--fs-xs)' }}>{text}</span>; // 就地红字
-}
 
 /** 商品管理主视图 */
 export function Products({ credential, permissions }: Props) {
@@ -191,7 +186,7 @@ export function Products({ credential, permissions }: Props) {
 
       {!canWrite ? <div className="hint">当前身份只有只读权限，无法修改商品、优惠码或卡密。</div> : null}
       {notice ? <div className="success">{notice}</div> : null}
-      {error ? <div className="error">{error}</div> : null}
+      {error ? <AdminErrorBar message={error} /> : null}
 
       <div className="tabs">
         <button type="button" className={`tab${tab === 'products' ? ' active' : ''}`} onClick={() => setTab('products')}>商品</button>
@@ -215,7 +210,7 @@ export function Products({ credential, permissions }: Props) {
                   placeholder="mim-pro-30d"
                   aria-invalid={Boolean(errors.code)}
                 />
-                <FieldError text={errors.code} />
+                <AdminFieldError text={errors.code} />
               </label>
               <label className="grow">
                 商品名
@@ -225,7 +220,7 @@ export function Products({ credential, permissions }: Props) {
                   placeholder="Mim Pro 30 天"
                   aria-invalid={Boolean(errors.name)}
                 />
-                <FieldError text={errors.name} />
+                <AdminFieldError text={errors.name} />
               </label>
               <label>
                 发货方式
@@ -244,7 +239,7 @@ export function Products({ credential, permissions }: Props) {
                   inputMode="decimal"
                   aria-invalid={Boolean(errors.price)}
                 />
-                <FieldError text={errors.price} />
+                <AdminFieldError text={errors.price} />
               </label>
               {draft.kind !== 'virtual_auto' ? (
                 <label>
@@ -256,7 +251,7 @@ export function Products({ credential, permissions }: Props) {
                     inputMode="numeric"
                     aria-invalid={Boolean(errors.stock)}
                   />
-                  <FieldError text={errors.stock} />
+                  <AdminFieldError text={errors.stock} />
                 </label>
               ) : null}
               <label>
@@ -285,10 +280,10 @@ export function Products({ credential, permissions }: Props) {
                   placeholder={'选填，一行一张，最多 500 张；重复卡密会自动去重'}
                   aria-invalid={Boolean(errors.cardKeys)}
                 />
-                <FieldError text={errors.cardKeys} />
+                <AdminFieldError text={errors.cardKeys} />
               </label>
             ) : null}
-            <div className="row" style={{ marginTop: 12 }}>
+            <div className="row" style={{ marginTop: 'var(--sp-3)' }}>
               <button type="button" className="btn primary" disabled={creating || !canWrite} onClick={() => void submitCreate()}>
                 {creating ? '创建中…' : '创建商品'}
               </button>
@@ -304,14 +299,14 @@ export function Products({ credential, permissions }: Props) {
               <span className="muted">共 {rows.length} 个</span>
             </div>
 
-            {state.loading ? <p className="muted">加载中…</p> : null}
-            {state.error ? <p className="error">列表加载失败：{describeError(state.error)}</p> : null}
+            {state.loading ? <AdminSkeleton variant="row" count={3} /> : null}
+            {state.error ? <AdminErrorBar message={`列表加载失败：${describeError(state.error)}`} onRetry={state.reload} /> : null}
             {!state.loading && !state.error && rows.length === 0 ? (
-              <div className="empty">
-                还没有登记商品，因为后台从未创建过。
-                <br />
-                下一步：用上方「新建商品」填写编码、名称与售价，创建后前台商城区即可上架销售。
-              </div>
+              <AdminEmptyState
+                kind="data"
+                title="还没有登记商品"
+                hint="下一步：用上方「新建商品」填写编码、名称与售价，创建后前台商城区即可上架销售。"
+              />
             ) : null}
 
             {rows.length > 0 ? (

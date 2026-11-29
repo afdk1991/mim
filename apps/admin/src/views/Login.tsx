@@ -11,6 +11,7 @@ import {
   type Credential,
   type LoginCaptcha,
 } from '../api';
+import { AdminErrorBar } from '../components'; // 共享错误条组件
 
 // 登录模式：token 走 x-admin-token 自定义头，password 走 /auth/password 换 JWT
 type Mode = 'token' | 'password';
@@ -136,8 +137,8 @@ export function Login({ onDone, notice }: LoginProps) {
 
   // 顶部提示：被动退出时展示原因
   const noticeBar = notice ? <div className="warning">{notice}</div> : null;
-  // 错误提示：登录失败时展示
-  const errorBar = error ? <div className="error">{error}</div> : null;
+  // 错误提示：登录失败时展示，走共享错误条配色
+  const errorBar = error ? <AdminErrorBar message={error} /> : null;
 
   // 渲染：无侧栏的居中卡片
   return (

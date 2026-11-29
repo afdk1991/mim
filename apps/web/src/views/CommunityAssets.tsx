@@ -14,6 +14,7 @@ import { assetUrl, fetchAsset, fetchAssets, purchaseAsset, type AssetDetail, typ
 import { coverSrcset } from '../api/request.js'; // catalog 封面 2x 档派生
 import { navigatePath, pathOf } from '../router'; // 站内深链接
 import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明
+import { DetailSkeleton, ListSkeleton } from '../components/list-skeleton'; // 列表 / 详情骨架统一组件
 import './community-assets.css'; // 本域独立样式：不改 styles.css / tokens.css
 
 interface Props { // 组件契约
@@ -61,8 +62,9 @@ function AssetList({ locale, hasSession, onRequireLogin }: Props) {
   const [vipLevel, setVipLevel] = useState(0); // 当前会员等级
   const [loading, setLoading] = useState(true); // 加载态
   const [error, setError] = useState(''); // 错误文案
+  const [reloadTick, setReloadTick] = useState(0); // 重试计数：递增后重新跑加载副作用
 
-  useEffect(() => { // 关键词 / 类型 / 登录态变化时重新拉取
+  useEffect(() => { // 关键词 / 类型 / 登录态 / 重试计数变化时重新拉取
     let alive = true; // 避免卸载后写状态
     setLoading(true); // 进入加载
     fetchAssets({ q: query, kind }) // 列表接口匿名可读
@@ -75,7 +77,7 @@ function AssetList({ locale, hasSession, onRequireLogin }: Props) {
       .catch((err) => { if (alive) setError(errorText(locale, err)); }) // 失败：统一错误文案
       .finally(() => { if (alive) setLoading(false); }); // 无论成败都退出加载
     return () => { alive = false; }; // 卸载时置灰，防止竞态
-  }, [query, kind, locale, hasSession]);
+  }, [query, kind, locale, hasSession, reloadTick]);
 
   /** 打开「我的资产」：匿名先引导登录 */
   function openMine() {
@@ -145,8 +147,13 @@ function AssetList({ locale, hasSession, onRequireLogin }: Props) {
         <p className="asset-note">{/* 会员提示 */}{isZh ? `当前 VIP ${vipLevel}，带会员标识的资产可直接解锁。` : `VIP ${vipLevel}: membership-inclusive assets unlock instantly.`}</p>
       ) : null}
       {/* 三态互斥：错误 → 加载 → 空列表，其余才渲染网格 */}
-      {error ? <div className="asset-error">{/* 错误条 */}{error}</div> : null}
-      {loading ? <div className="asset-empty">{/* 加载占位 */}{isZh ? '加载中…' : 'Loading…'}</div> : null}
+      {error ? ( // 错误条：文案旁给局部重试，递增 reloadTick 重拉一次清单
+        <div className="asset-error error-row">
+          <span>{error}</span>
+          <button type="button" className="asset-btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{isZh ? '重试' : 'Retry'}</button>
+        </div>
+      ) : null}
+      {loading ? <ListSkeleton count={6} variant="card" /> : null} // 首屏卡片骨架：与真实网格同比例，加载完成原位替换
 
       {/* 列表为空时给出可执行的下一步，而不是空白页 */}
       {!loading && !error && items.length === 0 ? (
@@ -165,7 +172,7 @@ function AssetList({ locale, hasSession, onRequireLogin }: Props) {
             {/* 封面：有图用图，无图退化为类型名占位；右上角标显示价格或「已购」 */}
             <span className="asset-cover"> {/* 封面容器 */}
               {item.cover_url ? (
-                <img src={assetUrl(item.cover_url)} srcSet={coverSrcset(item.cover_url)} alt="" loading="lazy" />
+                <img src={assetUrl(item.cover_url)} srcSet={coverSrcset(item.cover_url)} alt="" loading="lazy" decoding="async" />
               ) : (
                 <span className="asset-cover-fallback">{/* 无封面占位 */}{KIND_LABEL[item.kind][isZh ? 'zh' : 'en']}</span>
               )}
@@ -199,8 +206,9 @@ function AssetDetailView({ locale, hasSession, code = '', onRequireLogin }: Prop
   const [notice, setNotice] = useState(''); // 成功提示
   const [buyError, setBuyError] = useState(''); // 购买错误
   const [needRecharge, setNeedRecharge] = useState(false); // 余额不足标记
+  const [reloadTick, setReloadTick] = useState(0); // 重试计数：递增后重新拉取详情
 
-  useEffect(() => { // 编码变化 / 登录态变化时重新拉取
+  useEffect(() => { // 编码 / 登录态 / 重试计数变化时重新拉取
     let alive = true; // 卸载后不再写状态
     setLoading(true); // 进入加载态
     fetchAsset(code) // 详情接口匿名可读，未解锁只返回试读
@@ -208,7 +216,7 @@ function AssetDetailView({ locale, hasSession, code = '', onRequireLogin }: Prop
       .catch((err) => { if (alive) setError(errorText(locale, err)); }) // 失败：统一错误文案
       .finally(() => { if (alive) setLoading(false); }); // 无论成败都退出加载
     return () => { alive = false; }; // 卸载时置灰
-  }, [code, locale, hasSession]);
+  }, [code, locale, hasSession, reloadTick]);
 
   /** 余额购买；匿名先引导登录 */
   async function buy() {
@@ -247,8 +255,13 @@ function AssetDetailView({ locale, hasSession, code = '', onRequireLogin }: Prop
       </div> {/* 导航容器结束 */}
 
       {/* 加载与错误互斥；两者都为假时才渲染详情主体 */}
-      {loading ? <div className="asset-empty">{/* 加载占位 */}{isZh ? '加载中…' : 'Loading…'}</div> : null}
-      {error ? <div className="asset-error">{/* 错误条 */}{error}</div> : null}
+      {loading ? <DetailSkeleton /> : null}
+      {error ? ( // 错误条：重试递增 reloadTick 重新拉取详情
+        <div className="asset-error error-row">
+          <span>{error}</span>
+          <button type="button" className="asset-btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{isZh ? '重试' : 'Retry'}</button>
+        </div>
+      ) : null}
 
       {asset ? (
         <article className="asset-detail"> {/* 详情主体 */}
@@ -270,7 +283,7 @@ function AssetDetailView({ locale, hasSession, code = '', onRequireLogin }: Prop
 
           {/* 封面可选：无封面时不占位，避免详情页出现大块空白 */}
           {asset.cover_url ? (
-            <img className="asset-detail-cover" src={assetUrl(asset.cover_url)} srcSet={coverSrcset(asset.cover_url)} alt="" loading="lazy" />
+            <img className="asset-detail-cover" src={assetUrl(asset.cover_url)} srcSet={coverSrcset(asset.cover_url)} alt="" loading="lazy" decoding="async" />
           ) : null}
 
           {/* 购买结果提示：成功条与错误条分色，余额不足时额外给出充值入口 */}
@@ -351,7 +364,7 @@ function AssetDetailView({ locale, hasSession, code = '', onRequireLogin }: Prop
                 media.kind === 'video' ? (
                   <video key={`${media.url}-${index}`} src={assetUrl(media.url)} poster={media.poster_url ? assetUrl(media.poster_url) : undefined} controls preload="metadata" />
                 ) : (
-                  <img key={`${media.url}-${index}`} src={assetUrl(media.url)} srcSet={coverSrcset(media.url)} alt="" loading="lazy" />
+                  <img key={`${media.url}-${index}`} src={assetUrl(media.url)} srcSet={coverSrcset(media.url)} alt="" loading="lazy" decoding="async" />
                 )
               ))}
             </div> // 媒体网格结束

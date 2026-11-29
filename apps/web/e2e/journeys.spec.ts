@@ -2,6 +2,7 @@
 // 断言只用稳定结构（外壳 / 导航 / 底部 Tab / 密码框 / URL），不绑定具体文案与数据，避免业务迭代后脆断。
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { THEME_MODE_KEY } from './helpers/theme';
 
 /** 收集运行期错误：pageerror 为真错误；console.error 先收集，交由用例按需断言 */
 function watchErrors(page: Page): { pageErrors: string[]; consoleErrors: string[] } {
@@ -120,5 +121,16 @@ test.describe('移动端底部 Tab', () => {
       await page.locator('nav.mobile-tabs').getByRole('button', { name: '聊天', exact: true }).click(); // 聊天在主 Tab 内
     }
     await expect(page).toHaveURL(/\/signin(\?|$)/); // 聊天需要身份：未登录必须被守卫带到登录页，而不是静默无反应
+  }); // 用例结束
+
+  test('暗色偏好下移动端底部 Tab 仍正常渲染', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', '移动端用例只在移动端执行');
+    await page.goto('/community');
+    await page.evaluate((key) => localStorage.setItem(key, 'dark'), THEME_MODE_KEY); // 写入暗色偏好
+    await page.reload(); // 刷新后由本地键恢复暗色
+    await expect(page.locator('html[data-theme="dark"]')).toHaveCount(1); // 暗色分支生效
+    const tabs = page.locator('nav.mobile-tabs button.mobile-tab'); // 底部 Tab 项
+    await expect(tabs.first()).toBeVisible(); // 窄屏底部导航必须仍渲染
+    expect(await tabs.count()).toBeGreaterThanOrEqual(3); // 主 Tab + 溢出面板起步
   }); // 用例结束
 }); // 移动端结束

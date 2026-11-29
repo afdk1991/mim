@@ -9,6 +9,7 @@ import type { Credential } from '../api'; // 请求凭证
 import { getAppearanceOverview, saveAppearanceSetting } from '../api-ops'; // 站点信息与主题读写
 import { getSiteOptions, resetSiteOptions, saveSiteOptions, uploadSiteImage } from '../api-site-options'; // 站点选项读写与图片上传
 import type { OptionField, OptionGroup, OptionValue, OptionValues } from '../api-site-options'; // 选项结构与取值类型
+import { AdminErrorBar } from '../components'; // 共享错误条组件
 
 /** 控件类型：在注册表六种类型之外补一个 color（主色 / 底色用原生取色器） */
 type PanelFieldType = 'switch' | 'text' | 'textarea' | 'number' | 'select' | 'url' | 'color';
@@ -398,7 +399,7 @@ export function ThemeSettings({ credential, permissions }: Props) {
     return (
       <div className="page">
         <header className="page-head"><h1>主题设置</h1></header>
-        <p className="error">{error ?? '站点设置读取失败'}</p> {/* 读取失败给出原因 */}
+        <AdminErrorBar message={error ?? '站点设置读取失败'} />{/* 读取失败给出原因 */}
       </div>
     ); // 失败态结束
   } // 空结构分支结束

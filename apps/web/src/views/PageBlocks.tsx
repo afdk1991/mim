@@ -5,6 +5,8 @@ import { api } from '../api'; // 引入依赖、类型或本地模块绑定
 import type { CommunityThread, PageBlock, ShopProduct } from '../api'; // 引入依赖、类型或本地模块绑定
 import { formatCurrency } from '@mim/i18n'; // 金额格式化单一实现，避免此处手工拼「¥」
 import { baseOf } from '../router'; // 引入依赖、类型或本地模块绑定
+import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明
+import { ListSkeleton } from '../components/list-skeleton'; // 列表骨架统一组件
 
 interface Props { // 视图参数
   page: 'home' | 'forum' | string; // 页面标识
@@ -111,7 +113,7 @@ function Block({ block }: { block: PageBlock }) {
     const align = config.align === 'right' ? 'right' : 'left'; // 常量 align：保存固定配置或一次性派生值
     return ( // 返回当前函数的处理结果
       <section className={`page-block image-text align-${align}`}>{/* 执行当前业务步骤 */}
-        {config.image_url ? <img src={hrefOf(config.image_url)} alt={String(config.title ?? '')} loading="lazy" /> : null}
+        {config.image_url ? <img src={hrefOf(config.image_url)} alt={String(config.title ?? '')} loading="lazy" decoding="async" /> : null}
         <div className="image-text-body">{/* 执行当前业务步骤 */}
           {config.title ? <h3>{String(config.title)}</h3> : null}
           {config.body ? <p className="muted">{String(config.body)}</p> : null}
@@ -154,8 +156,8 @@ function ProductGrid() {
       .finally(() => { if (!cancelled) setLoaded(true); }); // 结束首读
     return () => { cancelled = true; }; // 清理：标记组件已卸载
   }, []);
-  if (!loaded) return <section className="page-block"><p className="muted">商城商品加载中…</p></section>; // 首读未完成：短暂骨架
-  if (products.length === 0) return <section className="page-block"><p className="muted">商城暂无在售商品。</p></section>; // 首读完成且为空：给出明确空态
+  if (!loaded) return <section className="page-block"><ListSkeleton count={3} variant="card" /></section>; // 首读未完成：卡片骨架占位
+  if (products.length === 0) return <section className="page-block"><EmptyState kind="cart" title="商城暂无在售商品。" /></section>; // 首读完成且为空：给出明确空态
   return ( // 有商品时完整渲染
     <section className="page-block">{/* 商品区块容器 */}
       <div className="commerce-grid">{/* 商品栅格 */}
@@ -210,7 +212,7 @@ export function PageBlocks({ page, locale = 'zh-CN', hideHero = false }: Props) 
       .finally(() => { if (!cancelled) setLoaded(true); }); // 无论成功失败都结束首读
     return () => { cancelled = true; }; // 返回当前函数的处理结果
   }, [page]);
-  if (!loaded) return null; // 首读未完成先不渲染，避免默认区块闪一下又被替换
+  if (!loaded) return <section className="page-block"><ListSkeleton count={3} variant="card" /></section>; // 首读未完成先给卡片骨架，避免默认区块闪一下又被替换
   if (failed && blocks.length === 0 && page !== 'home') return null; // 论坛等页面接口不可用时整页照常渲染
   // 首页读不到配置或后台清空时用内置默认区块兜底；其余页面保持空渲染
   const sourceBlocks = blocks.length > 0 ? blocks : page === 'home' ? DEFAULT_HOME_BLOCKS : [];

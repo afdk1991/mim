@@ -1,7 +1,7 @@
 // 悬浮按钮层：右下 / 左下的回到顶部、联系入口与分享面板。
 // 取值全部来自站点选项（后台可开关），本组件只负责渲染与交互，不做任何兜底配置判断以外的业务决策。
 
-import { useEffect, useState } from 'react'; // 本地状态与滚动监听
+import { useEffect, useRef, useState } from 'react'; // 本地状态、迟滞引用与滚动监听
 import type { SiteOptions } from './site-options'; // 站点选项结构
 
 /** 分享渠道到外链的映射：微信无法网页直分享，只提示复制 + 打开微信 */
@@ -23,6 +23,16 @@ interface Props {
 /** 滚动边界阈值：距顶部 / 底部不足一屏余量时不展示对应方向按钮 */
 const SCROLL_THRESHOLD = 480;
 
+/** 临界缓冲带：阈值上下各留一档余量，避免在临界点反复闪烁 */
+const SCROLL_BUFFER = 24;
+
+/** 平滑滚动口径：系统开启「减少动态效果」时降级为即时滚动 */
+function scrollBehavior(): ScrollBehavior {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? 'auto' // 尊重系统减弱动效偏好，不平滑滚动
+    : 'smooth'; // 默认走平滑滚动
+} // scrollBehavior 结束
+
 /** 计算当前可滚动余量：文档高 - 视口高，再扣掉已滚动距离，负值夹到 0 */
 function maxScrollY(): number {
   return Math.max(0, document.documentElement.scrollHeight - window.innerHeight); // 可滚动总距离
@@ -34,12 +44,22 @@ export function FloatingActions({ options, locale }: Props) {
   const [showBottom, setShowBottom] = useState(false); // 「拉到底部」是否可点（距底部阈值）
   const [shareOpen, setShareOpen] = useState(false); // 分享面板开合
   const [copied, setCopied] = useState(false); // 复制成功的瞬时提示
+  // 显隐迟滞引用：已显示的方向回落到内阈值才隐藏，未显示的越过外阈值才显示，防临界闪烁
+  const topShown = useRef(false); // 回到顶部当前是否已展示
+  const bottomShown = useRef(false); // 拉到底部当前是否已展示
 
   useEffect(() => {
     function onScroll() {
       const remaining = maxScrollY() - window.scrollY; // 距页面底部的剩余距离
-      setShowTop(window.scrollY > SCROLL_THRESHOLD); // 超过约一屏即展示回到顶部
-      setShowBottom(remaining > SCROLL_THRESHOLD); // 距底部仍有一屏以上余量才展示拉到底部
+      // 迟滞判断：外阈值之外才显示，内阈值之内才隐藏，中间带保持原状态
+      const nextTop = topShown.current
+        ? window.scrollY > SCROLL_THRESHOLD - SCROLL_BUFFER
+        : window.scrollY > SCROLL_THRESHOLD + SCROLL_BUFFER;
+      const nextBottom = bottomShown.current
+        ? remaining > SCROLL_THRESHOLD - SCROLL_BUFFER
+        : remaining > SCROLL_THRESHOLD + SCROLL_BUFFER;
+      if (nextTop !== topShown.current) { topShown.current = nextTop; setShowTop(nextTop); } // 状态变化才刷视图
+      if (nextBottom !== bottomShown.current) { bottomShown.current = nextBottom; setShowBottom(nextBottom); }
     } // onScroll 结束
     onScroll(); // 首帧同步一次，避免刷新后停在中段却没有按钮
     window.addEventListener('scroll', onScroll, { passive: true }); // 被动监听，不阻塞滚动
@@ -88,10 +108,10 @@ export function FloatingActions({ options, locale }: Props) {
   function jumpToBottom() {
     const anchor = document.querySelector<HTMLElement>('[data-scroll-bottom]'); // 会话消息末尾等内部锚点
     if (anchor) {
-      anchor.scrollIntoView({ behavior: 'smooth', block: 'end' }); // 定位到锚点末尾
+      anchor.scrollIntoView({ behavior: scrollBehavior(), block: 'end' }); // 定位到锚点末尾（尊重减弱动效偏好）
       return; // 命中内部锚点后不再叠加窗口滚动
     }
-    window.scrollTo({ top: maxScrollY(), behavior: 'smooth' }); // 回退：整页平滑滚到底
+    window.scrollTo({ top: maxScrollY(), behavior: scrollBehavior() }); // 回退：整页滚到底
   } // jumpToBottom 结束
 
   return (
@@ -101,11 +121,11 @@ export function FloatingActions({ options, locale }: Props) {
           {shareOpen && (
             <div className="float-share" role="menu">
               {options.sharePlatforms.map((channel) => (
-                <button key={channel} type="button" className="float-share-item" onClick={() => handleShare(channel)}>
+                <button key={channel} type="button" role="menuitem" className="float-share-item" onClick={() => handleShare(channel)}>
                   {SHARE_LABEL[channel] ?? channel}
                 </button>
               ))}
-              {copied && <span className="float-share-tip">{locale === 'en-US' ? 'Link copied' : '链接已复制'}</span>}
+              {copied && <span className="float-share-tip" aria-live="polite">{locale === 'en-US' ? 'Link copied' : '链接已复制'}</span>}
             </div>
           )}
           <button
@@ -132,7 +152,7 @@ export function FloatingActions({ options, locale }: Props) {
         <button
           type="button"
           className="float-btn"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}
           aria-label={locale === 'en-US' ? 'Back to top' : '回到顶部'}
           title={locale === 'en-US' ? 'Back to top' : '回到顶部'}
         >

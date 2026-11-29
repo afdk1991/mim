@@ -10,6 +10,10 @@ import type { CommunityThread } from '../api/types';
 import { navigatePath, pathOf } from '../router';
 // 首页商品货架：完整展示商城全部商品（只浏览与跳转，不下单）
 import { ProductShelf } from '../components/product-shelf';
+// 空态共享组件：失败 / 空精选区给出插图 + 说明 + 操作
+import { EmptyState } from '../empty-state';
+// 列表骨架统一组件：精选区首屏占位
+import { ListSkeleton } from '../components/list-skeleton';
 
 /** 首页入口卡目标视图：只指向已存在的一级视图 */
 type EntryView = 'community' | 'chat' | 'account';
@@ -64,15 +68,21 @@ function EntryIcon({ view }: { view: EntryView }) {
 export function Home({ locale, onNavigate }: HomeProps) {
   const isEn = locale === 'en-US'; // 语言判定
   const [featured, setFeatured] = useState<CommunityThread[]>([]); // 精选帖列表
+  const [loading, setLoading] = useState(true); // 精选区首屏加载态
+  const [failed, setFailed] = useState(false); // 精选拉取失败标记：与空列表区分，给重试入口
+  const [reloadTick, setReloadTick] = useState(0); // 重试计数：递增后重新拉取精选
 
-  // 拉取精选帖：独立于当前筛选；卸载后拒绝回写，失败静默留空态
+  // 拉取精选帖：独立于当前筛选；卸载后拒绝回写，失败进入失败态并保留局部重试
   useEffect(() => {
     let alive = true; // 卸载标记：防止组件销毁后回写状态
+    setLoading(true); // 进入加载态
+    setFailed(false); // 重置失败标记
     api.community.threads({ sort: 'hot', limit: 6 }) // 热门排序取前 6 条作为精选
       .then((data) => { if (alive) setFeatured(data.items); }) // 存活期内才回写精选列表
-      .catch(() => { /* 精选拉取失败不阻断首页 */ });
+      .catch(() => { if (alive) setFailed(true); }) // 失败标记：渲染失败空态 + 重试
+      .finally(() => { if (alive) setLoading(false); }); // 无论成败都退出加载态
     return () => { alive = false; }; // 清理：标记组件已卸载
-  }, []); // 仅首屏拉取一次，不随筛选变化重复请求
+  }, [reloadTick]); // 仅首屏与主动重试时拉取，不随筛选变化重复请求
 
   /** 进入精选帖详情：与社区同一深链接口径 /community/post/:id */
   function openFeatured(id: string): void {
@@ -122,24 +132,37 @@ export function Home({ locale, onNavigate }: HomeProps) {
           <h2>{isEn ? 'Featured threads' : '精选帖'}</h2>
           <button type="button" className="btn ghost small" onClick={() => onNavigate('community')}>{isEn ? 'View all' : '查看全部'}</button> {/* 右侧切到社区 */}
         </div>
-        {featured.length === 0 && <p className="home-featured-empty">{isEn ? 'No featured content yet.' : '暂无精选内容。'}</p>} {/* 精选为空时的占位文案 */}
-        <div className="home-featured-grid"> {/* 精选帖栅格容器 */}
-          {featured.map((t) => ( // 逐条渲染精选卡片
-            <button key={t.id} type="button" className="home-card" onClick={() => openFeatured(t.id)}> {/* 单张精选卡，点击进详情 */}
-              <div className="home-card-meta"> {/* 卡片元信息行：板块 + 作者 */}
-                <span className="tag-sm">{t.board_name}</span> {/* 板块名小号方标签 */}
-                <span>{t.author_name || 'Mim 官方'}</span> {/* 作者昵称，缺省回落官方 */}
-              </div>
-              <h3>{t.title}</h3> {/* 帖子标题 */}
-              <p>{t.summary || '—'}</p> {/* 帖子摘要，缺省显示占位符 */}
-              <div className="home-card-foot"> {/* 卡片统计行：浏览 / 赞 / 回复 */}
-                <span>{t.views} 浏览</span> {/* 浏览量 */}
-                <span>{t.likes} 赞</span> {/* 点赞数 */}
-                <span>{t.reply_count} 回复</span> {/* 回复数 */}
-              </div>
-            </button>
-          ))}
-        </div>
+        {loading && <ListSkeleton count={3} variant="card" />} {/* 精选区首屏卡片骨架，加载完成原位替换 */}
+        {!loading && failed && ( // 精选拉取失败：兜底插图 + 说明 + 局部重试，不静默留空
+          <EmptyState
+            kind="default"
+            title={isEn ? 'Failed to load featured content' : '精选内容加载失败'}
+            hint={isEn ? 'The network or service is unavailable. Please try again.' : '网络或服务暂时不可用，请稍后重试。'}
+            action={<button type="button" className="btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{isEn ? 'Retry' : '重试'}</button>}
+          />
+        )}
+        {!loading && !failed && featured.length === 0 && ( // 精选为空时的占位空态
+          <EmptyState kind="post" title={isEn ? 'No featured content yet.' : '暂无精选内容。'} />
+        )}
+        {!loading && !failed && (
+          <div className="home-featured-grid"> {/* 精选帖栅格容器 */}
+            {featured.map((t) => ( // 逐条渲染精选卡片
+              <button key={t.id} type="button" className="home-card" onClick={() => openFeatured(t.id)}> {/* 单张精选卡，点击进详情 */}
+                <div className="home-card-meta"> {/* 卡片元信息行：板块 + 作者 */}
+                  <span className="tag-sm">{t.board_name}</span> {/* 板块名小号方标签 */}
+                  <span>{t.author_name || 'Mim 官方'}</span> {/* 作者昵称，缺省回落官方 */}
+                </div>
+                <h3>{t.title}</h3> {/* 帖子标题 */}
+                <p>{t.summary || '—'}</p> {/* 帖子摘要，缺省显示占位符 */}
+                <div className="home-card-foot"> {/* 卡片统计行：浏览 / 赞 / 回复 */}
+                  <span>{t.views} 浏览</span> {/* 浏览量 */}
+                  <span>{t.likes} 赞</span> {/* 点赞数 */}
+                  <span>{t.reply_count} 回复</span> {/* 回复数 */}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

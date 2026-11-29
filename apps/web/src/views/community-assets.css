@@ -5,7 +5,7 @@
 .asset-page { /* 页面根容器：头部 → 工具栏 → 提示 → 列表自上而下堆叠 */
   display: flex; /* 用 flex 控制三段的间距，避免各区块各自写 margin */
   flex-direction: column; /* 主轴纵向：后出现的区块自然排在下方 */
-  gap: 16px; /* 区块之间统一呼吸间距 */
+  gap: var(--sp-4); /* 区块之间统一呼吸间距 */
 } /* .asset-page 结束 */
 
 .asset-head { /* 列表页头部卡片：左侧标题，右侧「返回社区 / 我的资产」 */
@@ -13,8 +13,8 @@
   flex-wrap: wrap; /* 窄屏自动换行，右侧按钮不会挤出容器 */
   align-items: flex-end; /* 按钮底部与标题区贴近，视觉上对齐说明文字 */
   justify-content: space-between; /* 标题占左、操作占右 */
-  gap: 16px; /* 换行后行间距与列间距 */
-  padding: 20px 22px; /* 卡片内边距 */
+  gap: var(--sp-4); /* 换行后行间距与列间距 */
+  padding: var(--sp-5) 22px; /* 卡片内边距 */
   border: 1px solid var(--border); /* 常规描边，与社区其它卡片同款 */
   border-radius: var(--radius-lg); /* 大圆角，突出页面级区块 */
   background: var(--surface); /* 卡片底色跟随主题表面色 */
@@ -23,7 +23,7 @@
 
 .asset-kicker { /* 英文小标（MIM ASSETS）：装饰性文字 */
   margin: 0 0 6px; /* 仅保留下间距，与主标题分开 */
-  font-size: 12px; /* 小号字，不与标题抢层级 */
+  font-size: var(--fs-xs); /* 小号字，不与标题抢层级 */
   letter-spacing: 0.14em; /* 拉开字距，做出机读标签感 */
   color: var(--text-muted); /* 弱化颜色 */
 } /* .asset-kicker 结束 */
@@ -31,14 +31,14 @@
 .asset-head h1,
 .asset-detail-head h1 { /* 列表页与详情页的主标题共用一套排版 */
   margin: 0 0 6px; /* 压缩段前距、保留与副文案的间隔 */
-  font-size: 22px; /* 页面级标题字号 */
+  font-size: var(--fs-xl); /* 页面级标题字号 */
   color: var(--text); /* 主文字色，保证对比度 */
 } /* 主标题结束 */
 
 .asset-sub { /* 副标题 / 简介文案 */
   margin: 0; /* 交给父级 gap 控制间距 */
   max-width: 62ch; /* 限制行宽，长文案保持可读 */
-  font-size: 13px; /* 说明文字字号 */
+  font-size: var(--fs-sm); /* 说明文字字号 */
   line-height: 1.65; /* 行高放宽，多行中文不拥挤 */
   color: var(--text-muted); /* 次级文字色 */
 } /* .asset-sub 结束 */
@@ -46,7 +46,7 @@
 .asset-head-side { /* 头部右侧按钮组 */
   display: flex; /* 横向排列按钮 */
   flex-wrap: wrap; /* 极窄屏允许折行 */
-  gap: 8px; /* 按钮间距 */
+  gap: var(--sp-2); /* 按钮间距 */
 } /* .asset-head-side 结束 */
 
 /* ===== 按钮体系（主按钮 / 描边按钮 / 文字链接）===== */
@@ -56,13 +56,13 @@
   align-items: center; /* 交叉轴居中 */
   justify-content: center; /* 主轴居中，固定最小宽度时文字不偏 */
   gap: 6px; /* 图标与文字间距 */
-  min-height: 34px; /* 最小点击高度，触屏也够用 */
+  min-height: var(--control-h); /* 最小点击高度，触屏也够用 */
   padding: 0 14px; /* 左右内边距 */
   border-radius: var(--radius-sm); /* 小圆角 */
   border: 1px solid var(--border-strong); /* 默认为描边样式 */
   background: var(--surface); /* 默认底色为表面色 */
   color: var(--text-secondary); /* 默认文字为次级色 */
-  font-size: 13px; /* 与正文同级的字号 */
+  font-size: var(--fs-sm); /* 与正文同级的字号 */
   font-weight: 600; /* 半粗，按钮可读性更好 */
   text-decoration: none; /* 用作 <a> 时不带下划线 */
   cursor: pointer; /* 明确可点击 */
@@ -117,7 +117,7 @@
   flex-wrap: wrap; /* 窄屏折行，chips 不会被压缩成窄条 */
   align-items: center; /* 各控件垂直居中对齐 */
   gap: 10px; /* 控件间距 */
-  padding: 14px 16px; /* 工具条内边距 */
+  padding: 14px var(--sp-4); /* 工具条内边距 */
   border: 1px solid var(--border); /* 描边，与卡片同层次 */
   border-radius: var(--radius-md); /* 中圆角 */
   background: var(--surface); /* 表面色底 */
@@ -126,13 +126,13 @@
 .asset-toolbar input { /* 关键词输入框 */
   flex: 1 1 220px; /* 优先占满剩余宽度，基准 220px */
   min-width: 180px; /* 再窄也要保证可输入 */
-  min-height: 34px; /* 与按钮同高 */
-  padding: 0 12px; /* 左右内边距，文字不贴边 */
+  min-height: var(--control-h); /* 与按钮同高 */
+  padding: 0 var(--sp-3); /* 左右内边距，文字不贴边 */
   border: 1px solid var(--border-strong); /* 强描边，暗示可输入 */
   border-radius: var(--radius-sm); /* 小圆角 */
   background: var(--surface-2); /* 二级表面色，与工具条底区分 */
   color: var(--text); /* 输入文字用主文字色 */
-  font-size: 13px; /* 与按钮同字号 */
+  font-size: var(--fs-sm); /* 与按钮同字号 */
 } /* 输入框结束 */
 
 .asset-toolbar input:focus-visible { /* 键盘聚焦输入框 */
@@ -148,12 +148,12 @@
 
 .asset-filters button { /* 单个类型 chip */
   min-height: 30px; /* 比主按钮略矮，区分层级 */
-  padding: 0 12px; /* 左右内边距 */
+  padding: 0 var(--sp-3); /* 左右内边距 */
   border: 1px solid var(--border); /* 未选中为描边 */
   border-radius: var(--radius-pill); /* 胶囊形 */
   background: var(--surface-2); /* 未选中底色 */
   color: var(--text-muted); /* 未选中为弱文字色 */
-  font-size: 12px; /* chip 用小字号 */
+  font-size: var(--fs-xs); /* chip 用小字号 */
   cursor: pointer; /* 可点击 */
 } /* 类型 chip 结束 */
 
@@ -168,7 +168,7 @@
 
 .asset-note { /* 普通提示行（VIP 说明、余额不足说明） */
   margin: 0; /* 不额外撑开间距 */
-  font-size: 12px; /* 小号提示字 */
+  font-size: var(--fs-xs); /* 小号提示字 */
   color: var(--text-muted); /* 弱化，不与主内容抢注意力 */
 } /* .asset-note 结束 */
 
@@ -176,7 +176,7 @@
 .asset-ok { /* 结果条：错误与成功共用排版，仅配色不同 */
   padding: 10px 14px; /* 条状内边距 */
   border-radius: var(--radius-sm); /* 小圆角 */
-  font-size: 13px; /* 与正文同级字号 */
+  font-size: var(--fs-sm); /* 与正文同级字号 */
 } /* 结果条公共样式结束 */
 
 .asset-error { /* 错误条：购买失败 / 拉取失败 */
@@ -184,6 +184,10 @@
   background: var(--danger-soft); /* 危险色浅底 */
   color: var(--danger); /* 危险色文字 */
 } /* .asset-error 结束 */
+
+.asset-error .asset-btn { /* 错误条内重试按钮：热区补足 44px 触控下限 */
+  min-height: var(--touch-target); /* 覆盖基类 var(--control-h)，触屏可点高度达标 */
+} /* 错误条重试按钮结束 */
 
 .asset-ok { /* 成功条：购买成功、已解锁 */
   border: 1px solid var(--success-border); /* 成功色描边 */
@@ -195,11 +199,11 @@
   display: flex; /* 纵向排布标题与说明 */
   flex-direction: column; /* 上下两行 */
   gap: 6px; /* 两行之间的间距 */
-  padding: 28px 16px; /* 占位块内边距，避免过于局促 */
+  padding: var(--sp-7) var(--sp-4); /* 占位块内边距，避免过于局促 */
   border: 1px dashed var(--border-strong); /* 虚线表示「非实体内容」 */
   border-radius: var(--radius-md); /* 中圆角 */
   color: var(--text-muted); /* 弱化文字 */
-  font-size: 13px; /* 与正文同级 */
+  font-size: var(--fs-sm); /* 与正文同级 */
   text-align: center; /* 居中排布 */
 } /* .asset-empty 结束 */
 
@@ -257,7 +261,7 @@
   height: 100%; /* 占满高度 */
   color: var(--on-media); /* 媒体底色上的反白色 */
   font-size: 13px; /* 占位文字字号 */
-  letter-spacing: 0.08em; /* 拉开字距，弱化「占位」感 */
+  letter-spacing: var(--ls-overline); /* 拉开字距，弱化「占位」感 */
 } /* 封面占位结束 */
 
 .asset-badge { /* 封面右上角角标：价格或「已购」 */
@@ -269,7 +273,7 @@
   background: var(--premium-soft); /* 默认为付费色浅底 */
   border: 1px solid var(--premium-border); /* 付费色描边 */
   color: var(--premium); /* 付费色文字 */
-  font-size: 12px; /* 角标字号 */
+  font-size: var(--fs-xs); /* 角标字号 */
   font-weight: 600; /* 加粗，缩略图里也读得清 */
 } /* .asset-badge 结束 */
 
@@ -283,7 +287,7 @@
   display: flex; /* 纵向排列类型 / 标题 / 简介 / 元信息 */
   flex-direction: column; /* 主轴纵向 */
   gap: 6px; /* 各行间距 */
-  padding: 12px 14px 14px; /* 底部略多留白，视觉收口 */
+  padding: var(--sp-3) 14px 14px; /* 底部略多留白，视觉收口 */
 } /* .asset-card-body 结束 */
 
 .asset-kind { /* 类型标签文字（付费阅读 / 下载资源 …） */
@@ -312,12 +316,12 @@
   display: flex; /* 横向排列各项 */
   flex-wrap: wrap; /* 项多时折行 */
   gap: 10px; /* 项间距 */
-  font-size: 12px; /* 辅助信息字号 */
+  font-size: var(--fs-xs); /* 辅助信息字号 */
   color: var(--text-secondary); /* 次级文字色 */
 } /* .asset-meta 结束 */
 
 .asset-meta-wide { /* 详情页元信息：比卡片内更宽松一点 */
-  margin-top: 8px; /* 与标题 / 简介拉开距离 */
+  margin-top: var(--sp-2); /* 与标题 / 简介拉开距离 */
   font-size: 12.5px; /* 略大于卡片内字号 */
 } /* .asset-meta-wide 结束 */
 
@@ -326,14 +330,14 @@
 .asset-detail-top { /* 详情页顶部返回条 */
   display: flex; /* 横向排列返回 / 我的资产 */
   flex-wrap: wrap; /* 窄屏折行 */
-  gap: 8px; /* 按钮间距 */
+  gap: var(--sp-2); /* 按钮间距 */
 } /* .asset-detail-top 结束 */
 
 .asset-detail { /* 详情主卡片 */
   display: flex; /* 纵向排列头部 / 封面 / 购买区 / 正文 / 媒体 */
   flex-direction: column; /* 主轴纵向 */
-  gap: 16px; /* 各段间距 */
-  padding: 20px 22px; /* 卡片内边距 */
+  gap: var(--sp-4); /* 各段间距 */
+  padding: var(--sp-5) 22px; /* 卡片内边距 */
   border: 1px solid var(--border); /* 描边 */
   border-radius: var(--radius-lg); /* 大圆角，与列表头部呼应 */
   background: var(--surface); /* 卡片底色 */
@@ -358,7 +362,7 @@
   display: flex; /* 纵向排列价格与按钮 */
   flex-direction: column; /* 主轴纵向 */
   gap: 10px; /* 行间距 */
-  padding: 14px 16px; /* 区块内边距 */
+  padding: 14px var(--sp-4); /* 区块内边距 */
   border: 1px solid var(--premium-border); /* 默认为付费色描边 */
   border-radius: var(--radius-md); /* 中圆角 */
   background: var(--premium-soft); /* 付费色浅底，突出「需要购买」 */
@@ -371,7 +375,7 @@
 
 .asset-owned strong { /* 「已拥有该资产」提示文字 */
   color: var(--success); /* 成功色，强化「已解锁」 */
-  font-size: 14px; /* 略大于正文 */
+  font-size: var(--fs-base); /* 略大于正文 */
 } /* 已拥有提示结束 */
 
 .asset-buy-price { /* 价格行：标签 + 金额 */
@@ -381,7 +385,7 @@
 } /* .asset-buy-price 结束 */
 
 .asset-buy-price span { /* 价格行的「解锁价格」标签 */
-  font-size: 12px; /* 小字号 */
+  font-size: var(--fs-xs); /* 小字号 */
   color: var(--text-muted); /* 弱化 */
 } /* 价格标签结束 */
 
@@ -394,12 +398,12 @@
 .asset-owned-actions { /* 按钮组：购买 / 下载 / 去我的资产 */
   display: flex; /* 横向排列 */
   flex-wrap: wrap; /* 窄屏折行 */
-  gap: 8px; /* 按钮间距 */
+  gap: var(--sp-2); /* 按钮间距 */
 } /* 按钮组结束 */
 
 .asset-body { /* 正文（已解锁为全文，未解锁为试读片段） */
   white-space: pre-wrap; /* 保留服务端换行，纯文本也能分段 */
-  font-size: 14px; /* 正文可读字号 */
+  font-size: var(--fs-base); /* 正文可读字号 */
   line-height: 1.8; /* 长文阅读行高 */
   color: var(--text-secondary); /* 次级文字色，降低疲劳 */
 } /* .asset-body 结束 */
@@ -457,7 +461,7 @@
   flex-wrap: wrap; /* 窄屏折行，按钮落到下一行 */
   align-items: center; /* 垂直居中 */
   gap: 14px; /* 三块之间间距 */
-  padding: 12px 14px; /* 行内边距 */
+  padding: var(--sp-3) 14px; /* 行内边距 */
   border: 1px solid var(--border); /* 描边 */
   border-radius: var(--radius-md); /* 中圆角 */
   background: var(--surface); /* 表面色 */
@@ -488,19 +492,19 @@
   display: flex; /* 纵向排列 */
   flex: 1 1 220px; /* 占据剩余宽度，窄屏可收缩到 220px 后折行 */
   flex-direction: column; /* 主轴纵向 */
-  gap: 4px; /* 行间距紧凑 */
+  gap: var(--sp-1); /* 行间距紧凑 */
   min-width: 0; /* 允许内部长文本省略而不撑破容器 */
 } /* .asset-mine-body 结束 */
 
 .asset-mine-body strong { /* 已购资产标题 */
-  font-size: 14px; /* 行内最大字号 */
+  font-size: var(--fs-base); /* 行内最大字号 */
   color: var(--text); /* 主文字色 */
 } /* 标题结束 */
 
 .asset-mine-actions { /* 行尾操作按钮组 */
   display: flex; /* 横向排列 */
   flex-wrap: wrap; /* 窄屏折行 */
-  gap: 8px; /* 按钮间距 */
+  gap: var(--sp-2); /* 按钮间距 */
 } /* .asset-mine-actions 结束 */
 
 @media (max-width: 640px) { /* 窄屏适配：压缩留白、行内容顶部对齐 */

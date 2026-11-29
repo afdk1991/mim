@@ -283,7 +283,12 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
           </div>
         </header>
 
-        {error && <p className="error">{error}</p>}
+        {error && ( // 详情错误条：文案旁给局部重试入口，重新拉取当前圈子详情
+          <p className="error error-row">
+            <span>{error}</span>
+            {detail ? <button type="button" className="btn ghost small" onClick={() => void openDetail(detail.slug)}>{tr(locale, '重试', 'Retry')}</button> : null}
+          </p>
+        )}
         {notice && <p className="hint">{notice}</p>}
 
         {/* 准入操作：未加入按加入方式展示按钮；owner 不可退出 */}
@@ -413,7 +418,12 @@ export function Circles({ locale, hasSession = false, onRequireLogin }: Props) {
         <p className="muted">{tr(locale, '以人、兴趣或组织为中心的成员制社群，区别于论坛板块。', 'Member communities centered on people, interests or organizations — distinct from forum boards.')}</p>
       </header>
 
-      {error && <p className="error">{error}</p>}
+      {error && ( // 清单错误条：重试回到 loadList 重拉一次，不整页刷新
+        <p className="error error-row">
+          <span>{error}</span>
+          <button type="button" className="btn ghost small" onClick={() => void loadList()}>{tr(locale, '重试', 'Retry')}</button>
+        </p>
+      )}
       {notice && <p className="hint">{notice}</p>}
 
       {/* 发现筛选条：关键词 + 分类下拉（候选来自清单结果去重），变更即刷新，重置恢复全量；匿名可读不受影响 */}

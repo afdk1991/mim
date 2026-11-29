@@ -5,6 +5,7 @@ import type { Credential } from '../api'; // 凭证类型
 import { createAdminVipPlan, deleteAdminVipPlan, listAdminVipPlans, updateAdminVipPlan } from '../api-shop-admin'; // 套餐四类操作
 import type { AdminVipPlan, PlanPayload } from '../api-shop-admin'; // 视图与入参类型
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件
 
 /** 入参：凭证与实时权限码 */
 interface Props {
@@ -46,12 +47,6 @@ interface Draft {
 
 /** 空草稿：提交成功后复位到这里 */
 const EMPTY_DRAFT: Draft = { code: '', name: '', level: '1', price: '', days: '30', perks: '', active: true };
-
-/** 字段级错误提示：紧跟输入框，避免提交后才知道哪里错 */
-function FieldError({ text }: { text?: string }) {
-  if (!text) return null; // 无错误不占位
-  return <span style={{ color: 'var(--danger)', fontSize: 'var(--fs-xs)' }}>{text}</span>; // 就地红字
-}
 
 /** 权益主视图 */
 export function Entitlements({ credential, permissions }: Props) {
@@ -154,7 +149,7 @@ export function Entitlements({ credential, permissions }: Props) {
 
       {!canWrite ? <div className="hint">当前身份只有只读权限，无法新建、启停或删除套餐。</div> : null}
       {notice ? <div className="success">{notice}</div> : null}
-      {error ? <div className="error">{error}</div> : null}
+      {error ? <AdminErrorBar message={error} /> : null}
 
       <section className="panel">
         <div className="panel-head">
@@ -170,7 +165,7 @@ export function Entitlements({ credential, permissions }: Props) {
               placeholder="vip-pro-30d"
               aria-invalid={Boolean(errors.code)}
             />
-            <FieldError text={errors.code} />
+            <AdminFieldError text={errors.code} />
           </label>
           <label className="grow">
             套餐名
@@ -180,7 +175,7 @@ export function Entitlements({ credential, permissions }: Props) {
               placeholder="专业会员 30 天"
               aria-invalid={Boolean(errors.name)}
             />
-            <FieldError text={errors.name} />
+            <AdminFieldError text={errors.name} />
           </label>
           <label>
             等级（1-10）
@@ -190,7 +185,7 @@ export function Entitlements({ credential, permissions }: Props) {
               inputMode="numeric"
               aria-invalid={Boolean(errors.level)}
             />
-            <FieldError text={errors.level} />
+            <AdminFieldError text={errors.level} />
           </label>
           <label>
             售价（元）
@@ -201,7 +196,7 @@ export function Entitlements({ credential, permissions }: Props) {
               inputMode="decimal"
               aria-invalid={Boolean(errors.price)}
             />
-            <FieldError text={errors.price} />
+            <AdminFieldError text={errors.price} />
           </label>
           <label>
             有效期（天）
@@ -211,7 +206,7 @@ export function Entitlements({ credential, permissions }: Props) {
               inputMode="numeric"
               aria-invalid={Boolean(errors.days)}
             />
-            <FieldError text={errors.days} />
+            <AdminFieldError text={errors.days} />
           </label>
           <label className="check">
             <input type="checkbox" checked={draft.active} onChange={(event) => setDraft({ ...draft, active: event.target.checked })} />
@@ -227,9 +222,9 @@ export function Entitlements({ credential, permissions }: Props) {
             placeholder={'选填，一行一条，例如：\n无限私信\n专属徽章\n优先客服'}
             aria-invalid={Boolean(errors.perks)}
           />
-          <FieldError text={errors.perks} />
+          <AdminFieldError text={errors.perks} />
         </label>
-        <div className="row" style={{ marginTop: 12 }}>
+        <div className="row" style={{ marginTop: 'var(--sp-3)' }}>
           <button type="button" className="btn primary" disabled={creating || !canWrite} onClick={() => void submitCreate()}>
             {creating ? '创建中…' : '创建套餐'}
           </button>
@@ -245,14 +240,14 @@ export function Entitlements({ credential, permissions }: Props) {
           <span className="muted">共 {rows.length} 个</span>
         </div>
 
-        {state.loading ? <p className="muted">加载中…</p> : null}
-        {state.error ? <p className="error">列表加载失败：{describeError(state.error)}</p> : null}
+        {state.loading ? <AdminSkeleton variant="row" count={3} /> : null}
+        {state.error ? <AdminErrorBar message={`列表加载失败：${describeError(state.error)}`} onRetry={state.reload} /> : null}
         {!state.loading && !state.error && rows.length === 0 ? (
-          <div className="empty">
-            还没有配置会员套餐，因为后台从未创建过。
-            <br />
-            下一步：用上方「新建套餐」填写编码、等级与售价，创建后前台会员页即可展示并购买。
-          </div>
+          <AdminEmptyState
+            kind="data"
+            title="还没有配置会员套餐"
+            hint="下一步：用上方「新建套餐」填写编码、等级与售价，创建后前台会员页即可展示并购买。"
+          />
         ) : null}
 
         {rows.length > 0 ? (

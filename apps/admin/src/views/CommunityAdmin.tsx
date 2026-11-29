@@ -16,6 +16,7 @@ import { // 业务步骤
   setRecommendWeights,
 } from '../api'; // 社区运营 API
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 interface Props { // 入参
   credential: Credential; // 凭证
@@ -96,9 +97,11 @@ export function CommunityAdmin({ credential, permissions }: Props) { // 业务�
 
       <section className="panel">{/* 执行当前业务步骤 */}
         <div className="panel-head"><h3>待审板块</h3><span className="muted">{(pendingState.data ?? []).length}</span><button type="button" className="btn ghost" onClick={pendingState.reload}>刷新</button></div>
-        {pendingState.loading && <p className="muted">加载中…</p>}
-        {Boolean(pendingState.error) && <p className="error">待审板块加载失败：{describeError(pendingState.error)}</p>}
-        {(pendingState.data ?? []).length === 0 && !pendingState.loading && !pendingState.error ? <p className="empty">暂无待审板块</p> : null}
+        {pendingState.loading && <AdminSkeleton variant="row" count={3} />}
+        {Boolean(pendingState.error) && <AdminErrorBar message={`待审板块加载失败：${describeError(pendingState.error)}`} onRetry={pendingState.reload} />}
+        {(pendingState.data ?? []).length === 0 && !pendingState.loading && !pendingState.error ? (
+          <AdminEmptyState kind="data" title="暂无待审板块" hint="用户提交的新板块审核通过后会出现在这里。" />
+        ) : null}
         {(pendingState.data ?? []).map((board) => (
           <article className="deploy-row" key={board.id}>{/* 执行当前业务步骤 */}
             <div className="deploy-kv">{/* 执行当前业务步骤 */}
@@ -112,7 +115,7 @@ export function CommunityAdmin({ credential, permissions }: Props) { // 业务�
               <button type="button" className="btn ghost small" disabled={busy || !canWrite} onClick={() => setRejecting({ slug: board.slug, note: '' })}>驳回</button>
             </div>
             {rejecting?.slug === board.slug && (
-              <div className="form inline" style={{ marginTop: 8 }}>{/* 执行当前业务步骤 */}
+              <div className="form inline" style={{ marginTop: 'var(--sp-2)' }}>{/* 执行当前业务步骤 */}
                 <label className="grow">驳回原因<input value={rejecting.note} onChange={(event) => setRejecting({ ...rejecting, note: event.target.value })} /></label>
                 <button type="button" className="btn primary" disabled={busy || !canWrite} onClick={() => void run(async () => {{/* 执行当前业务步骤 */}
                   await rejectBoard(credential, board.slug, rejecting.note); // 提交驳回
@@ -127,7 +130,7 @@ export function CommunityAdmin({ credential, permissions }: Props) { // 业务�
 
       <section className="panel">{/* 执行当前业务步骤 */}
         <div className="panel-head"><h3>论坛设为首页</h3></div>
-        {Boolean(homeState.error) && <p className="error">首页指向加载失败：{describeError(homeState.error)}</p>}
+        {Boolean(homeState.error) && <AdminErrorBar message={`首页指向加载失败：${describeError(homeState.error)}`} onRetry={homeState.reload} />}
         {homeState.loading ? <p className="muted">加载中…</p> : (
           <div className="form inline">{/* 执行当前业务步骤 */}
             <label>首页指向{/* 执行当前业务步骤 */}
@@ -143,7 +146,7 @@ export function CommunityAdmin({ credential, permissions }: Props) { // 业务�
 
       <section className="panel">{/* 执行当前业务步骤 */}
         <div className="panel-head"><h3>建板块审核</h3></div>
-        {Boolean(reviewState.error) && <p className="error">审核开关加载失败：{describeError(reviewState.error)}</p>}
+        {Boolean(reviewState.error) && <AdminErrorBar message={`审核开关加载失败：${describeError(reviewState.error)}`} onRetry={reviewState.reload} />}
         {reviewState.loading ? <p className="muted">加载中…</p> : (
           <label className="check">{/* 执行当前业务步骤 */}
             <input type="checkbox" checked={reviewState.data ?? false} disabled={busy || !canWrite} onChange={(event) => void run(() => setCommunityReview(credential, event.target.checked), '审核开关已更新', reviewState.reload)} />
@@ -154,8 +157,8 @@ export function CommunityAdmin({ credential, permissions }: Props) { // 业务�
 
       <section className="panel">{/* 执行当前业务步骤 */}
         <div className="panel-head"><h3>推荐指数权重</h3><span className="muted">默认 {JSON.stringify(weightsState.data?.defaults ?? {})}</span></div>
-        {weightsState.loading && <p className="muted">加载中…</p>}
-        {Boolean(weightsState.error) && <p className="error">推荐权重加载失败：{describeError(weightsState.error)}</p>}
+        {weightsState.loading && <AdminSkeleton variant="detail" />}
+        {Boolean(weightsState.error) && <AdminErrorBar message={`推荐权重加载失败：${describeError(weightsState.error)}`} onRetry={weightsState.reload} />}
         {currentWeights && (
           <div className="form inline">{/* 执行当前业务步骤 */}
             {(['views', 'replies', 'favorites', 'rating', 'halfLifeDays'] as const).map((key) => (

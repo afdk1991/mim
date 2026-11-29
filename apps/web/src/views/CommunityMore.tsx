@@ -219,12 +219,17 @@ export function NotificationBell(props: { // 通知铃铛
               <button type="button" onClick={() => setOpen(false)}>收起</button>
             </span>
           </div>
-          {error && <p className="mim-cm-error">{error}</p>}
+          {error && ( // 通知错误条：文案旁给局部重试，重新拉取通知列表
+            <p className="mim-cm-error">
+              {error}
+              <button type="button" className="mim-cm-retry" onClick={() => void refresh()}>{props.locale === 'en-US' ? 'Retry' : '重试'}</button>
+            </p>
+          )}
           {items.length === 0 && !error && <EmptyState kind="user" title="暂无通知" />}
           {items.map((item) => (
             <button key={item.id} type="button" className={`mim-cm-notify${item.read_at ? '' : ' is-unread'}`} onClick={() => void openItem(item)}>
               <span className="mim-cm-notify-kind">
-                <img className="mim-cm-notify-icon" src={staticAsset(NOTIFY_ICON[item.kind] ?? NOTIFY_ICON.report)} alt="" aria-hidden="true" loading="lazy" />
+                <img className="mim-cm-notify-icon" src={staticAsset(NOTIFY_ICON[item.kind] ?? NOTIFY_ICON.report)} alt="" aria-hidden="true" loading="lazy" decoding="async" />
                 {NOTIFY_KIND[item.kind] ?? item.kind}
               </span>
               <span className="mim-cm-notify-body">
@@ -419,7 +424,12 @@ export function SearchPanel(props: { // 搜索面板
           ))}
         </div>
       )}
-      {error && <p className="mim-cm-error">{error}</p>}
+      {error && ( // 搜索错误条：重试按当前关键词重新检索一次
+        <p className="mim-cm-error">
+          {error}
+          <button type="button" className="mim-cm-retry" onClick={() => void run(0, false)}>{props.locale === 'en-US' ? 'Retry' : '重试'}</button>
+        </p>
+      )}
       {searched && !error && items.length > 0 && <p className="mim-cm-hint">共 {total} 条命中（{sort === 'latest' ? '最新优先' : '相关度排序'}{diversify ? ' · 已去同质' : ''}）</p>}
       {items.map((item) => (
         <button key={item.id} type="button" className="mim-cm-hit" onClick={() => props.onOpenThread(item.id)}>
@@ -490,7 +500,12 @@ export function ModerationPanel(props: { // 举报处理
         ))}
         <span className="mim-cm-hint">共 {total} 条</span>
       </div>
-      {error && <p className="mim-cm-error">{error}</p>}
+      {error && ( // 举报队列错误条：重试按当前状态重新拉取工作台
+        <p className="mim-cm-error">
+          {error}
+          <button type="button" className="mim-cm-retry" onClick={() => void load(status)}>{props.locale === 'en-US' ? 'Retry' : '重试'}</button>
+        </p>
+      )}
       {!error && items.length === 0 && <EmptyState kind="order" title="当前队列为空" />}
       {items.map((item) => (
         <div key={item.id} className="mim-cm-report">
@@ -605,6 +620,8 @@ export function CommunityMoreStyles() { // 样式表
 .mim-cm-check { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); font-size: var(--fs-xs); }
 .mim-cm-hint { color: var(--text-muted); font-size: var(--fs-xs); margin: 6px 0 0; }
 .mim-cm-error { color: var(--danger); font-size: var(--fs-sm); margin: 6px 0; }
+/* 错误条内联重试按钮：视觉小号但热区补足触控令牌，与文案间距 ≥8px */
+.mim-cm-retry { display: inline-flex; align-items: center; margin-left: 8px; min-height: var(--touch-target); padding: 0 10px; border: none; background: none; color: var(--danger); font-size: var(--fs-sm); cursor: pointer; }
 .mim-cm-tools { position: relative; display: inline-block; }
 .mim-cm-quote { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--primary-ring); border-radius: 0 var(--card-radius-sm) var(--card-radius-sm) 0; background: var(--primary-soft); color: var(--text-secondary); font-size: var(--fs-xs); line-height: var(--lh-base); }
 .mim-cm-reply-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }

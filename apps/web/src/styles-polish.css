@@ -22,15 +22,15 @@
   --lh-tight: 1.22; /* 设计令牌 */
   --lh-base: 1.62; /* 设计令牌 */
   --lh-loose: 1.8; /* 设计令牌 */
-  /* 圆角：整体上调一档，卡片 16px、面板 14px、控件 10px，观感更现代 */
-  --radius: 14px; /* 设计令牌 */
-  --radius-xs: 6px; /* 设计令牌 */
-  --radius-sm: 10px; /* 设计令牌 */
-  --radius-md: 14px; /* 设计令牌 */
-  --radius-lg: 20px; /* 设计令牌 */
-  --card-radius: 16px; /* 设计令牌 */
-  --card-radius-sm: 12px; /* 设计令牌 */
-  --card-radius-lg: 20px; /* 设计令牌 */
+  /* 圆角：主族走 --theme-radius 后台通道，阶梯与卡片圆角由主圆角族派生，不再用字面量锁死 */
+  --radius: var(--theme-radius); /* 主圆角：跟随后台主题档位（D2 修复，不再旁路通道） */
+  --radius-xs: 4px; /* 最小圆角：标签、行内码 */
+  --radius-sm: var(--theme-radius); /* 小圆角：输入框、小按钮 */
+  --radius-md: var(--theme-radius); /* 中圆角：常规卡片 */
+  --radius-lg: calc(var(--theme-radius) + 4px); /* 大圆角：主推卡、详情卡、弹窗，比主圆角大一档 */
+  --card-radius: var(--radius); /* 标准卡片圆角 */
+  --card-radius-sm: var(--radius-sm); /* 紧凑卡片圆角 */
+  --card-radius-lg: var(--radius-lg); /* 主推 / 详情卡片圆角 */
   /* 间距：页面级留白拉大，卡片内边距同步提升 */
   --sp-5: 22px; /* 设计令牌 */
   --sp-6: 28px; /* 设计令牌 */
@@ -42,7 +42,8 @@
   /* 控件高度：44px 触控热区，输入与按钮同一档 */
   --field-h: 44px; /* 设计令牌 */
   --control-h: 40px; /* 设计令牌 */
-  /* 品牌渐变：靛蓝 → 湖蓝 → 青绿，三段收敛替代七彩 */
+  /* 品牌渐变：靛蓝 → 湖蓝 → 青绿，三段收敛替代七彩；
+     这是固定品牌视觉资产，既有设计即不随后台主色派生，本轮保留字面量不改令牌链路。 */
   --pd-grad: linear-gradient(112deg, #4f46e5 0%, #2f7cf6 46%, #0d9488 100%); /* 设计令牌 */
   --pd-grad-soft: linear-gradient(135deg, rgba(79, 70, 229, 0.1) 0%, rgba(13, 148, 136, 0.08) 100%); /* 设计令牌 */
   --pd-warm: linear-gradient(120deg, #f59e0b 0%, #ef4444 100%); /* 设计令牌 */
@@ -58,17 +59,9 @@
   --surface: color-mix(in srgb, #ffffff 97%, hsl(var(--theme-h) 70% 62%)); /* 设计令牌 */
   --surface-2: color-mix(in srgb, #ffffff 92%, hsl(var(--theme-h) 60% 60%)); /* 设计令牌 */
   --surface-3: color-mix(in srgb, #ffffff 86%, hsl(var(--theme-h) 52% 58%)); /* 设计令牌 */
-  --border: hsl(var(--theme-h) 32% 42% / 0.14); /* 设计令牌 */
-  --border-strong: hsl(var(--theme-h) 32% 36% / 0.22); /* 设计令牌 */
-  --border-hover: hsl(var(--theme-h) 40% 42% / 0.38); /* 设计令牌 */
-  /* 主色：蓝色更亮一档，配渐变与焦点环 */
-  --theme-primary: #4f6bff; /* 设计令牌 */
-  --primary: #4f6bff; /* 设计令牌 */
-  --primary-hover: #3d55e6; /* 设计令牌 */
-  --primary-active: #3244c9; /* 设计令牌 */
-  --primary-soft: rgba(79, 107, 255, 0.1); /* 设计令牌 */
-  --primary-ring: rgba(79, 107, 255, 0.32); /* 设计令牌 */
-  --link: #2f4bd1; /* 设计令牌 */
+  /* 描边与主色族：精修层不再二次写死字面量，统一回落到 tokens.css 的 --theme-* 派生（D1/D5 修复）；
+     后台配置主色后，--primary / --primary-hover / --primary-active / --primary-soft / --primary-ring / --link
+     沿令牌层派生链路取值，避免运行期主色下发链路被截断、暗色下停留浅色档。 */
 } /* 块结束 */
 
 /* 暗色：把底、面、线整体换成深冷灰，渐变字改用更亮的同族色 */
@@ -77,11 +70,12 @@
   --surface: hsl(var(--theme-h) 16% 13%); /* 一级表面 */
   --surface-2: hsl(var(--theme-h) 16% 17%); /* 二级表面 */
   --surface-3: hsl(var(--theme-h) 16% 20%); /* 三级表面 */
-  --border: hsl(var(--theme-h) 30% 82% / 0.13); /* 设计令牌 */
-  --border-strong: hsl(var(--theme-h) 30% 84% / 0.2); /* 设计令牌 */
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.32), 0 18px 40px -24px rgba(0, 0, 0, 0.6); /* 设计令牌 */
   --shadow-hover: 0 8px 20px rgba(0, 0, 0, 0.36), 0 32px 60px -26px rgba(79, 107, 255, 0.4); /* 设计令牌 */
-  --primary-soft: rgba(99, 125, 255, 0.16); /* 设计令牌 */
+  /* 暗色主色族：走 --theme-primary-dark 派生，不写浅色字面量；hover / active / link 回落到令牌层暗色分支 */
+  --primary: var(--theme-primary-dark); /* 暗色主色：取后台主色派生出的提亮值 */
+  --primary-soft: var(--theme-primary-soft-dark); /* 暗色主色淡底 */
+  --primary-ring: var(--theme-primary-ring-dark); /* 暗色焦点环 */
 } /* 块结束 */
 
 /* ========== 二、基底：背景、文字、焦点、滚动条 ========== */
@@ -376,7 +370,7 @@ select:focus-visible { /* 规则开始 */
 .btn.primary, /* 续行 */
 .btn.is-primary { /* 规则开始 */
   background: var(--pd-grad); /* 背景 */
-  color: #f8fbff; /* 文字颜色 */
+  color: var(--on-media); /* 文字颜色：品牌渐变深底上的浅色文字，明暗两态同源 */
   box-shadow: 0 10px 24px -14px rgba(47, 124, 246, 0.7); /* 阴影 */
 } /* 块结束 */
 
@@ -663,7 +657,7 @@ label { /* 规则开始 */
 .home-hero .btn.ghost { /* 规则开始 */
   background: rgba(255, 255, 255, 0.1); /* 背景 */
   border-color: rgba(255, 255, 255, 0.26); /* 描边 */
-  color: #eaf1ff; /* 文字颜色 */
+  color: var(--on-dark); /* 文字颜色：hero 深底浅字，走带色相深底文字令牌 */
 } /* 块结束 */
 
 /* hero 内指标条：三列数据，靠竖线与间距分组 */
@@ -727,7 +721,7 @@ label { /* 规则开始 */
   height: 42px; /* 尺寸 */
   border-radius: 12px; /* 圆角 */
   background: var(--pd-grad); /* 背景 */
-  color: #f7fbff; /* 文字颜色 */
+  color: var(--on-media); /* 文字颜色：渐变深底上的浅色图标，明暗两态同源 */
   box-shadow: 0 10px 20px -12px rgba(47, 124, 246, 0.75); /* 阴影 */
 } /* 块结束 */
 
@@ -1040,7 +1034,7 @@ table tbody tr:hover { /* 规则开始 */
 } /* 块结束 */
 
 /* 1100px：右栏收窄，页面留白收一档 */
-@media (max-width: 1100px) { /* 规则开始 */
+@media (max-width: 1024px) { /* 规则开始：归入 bp-lg 档位 */
   .shell-wrap { /* 规则开始 */
     grid-template-columns: minmax(0, 1fr) 280px; /* 栅格 */
     gap: 20px; /* 间距 */
@@ -1049,7 +1043,7 @@ table tbody tr:hover { /* 规则开始 */
 } /* 块结束 */
 
 /* 980px：右栏下沉到内容下方，变成单列 */
-@media (max-width: 980px) { /* 规则开始 */
+@media (max-width: 1024px) { /* 规则开始：归入 bp-lg 档位 */
   .shell-wrap { /* 规则开始 */
     grid-template-columns: minmax(0, 1fr); /* 栅格 */
   } /* 块结束 */
@@ -1066,7 +1060,7 @@ table tbody tr:hover { /* 规则开始 */
 } /* 块结束 */
 
 /* 760px：顶栏留白收紧，标题降一档，hero 收紧 */
-@media (max-width: 760px) { /* 规则开始 */
+@media (max-width: 768px) { /* 规则开始：归入 bp-md 档位 */
   .site-header { /* 规则开始 */
     padding: 8px 16px; /* 内边距 */
   } /* 块结束 */
@@ -1105,7 +1099,7 @@ table tbody tr:hover { /* 规则开始 */
 } /* 块结束 */
 
 /* 520px：按钮与输入占满一行，方便单手操作 */
-@media (max-width: 520px) { /* 规则开始 */
+@media (max-width: 640px) { /* 规则开始：归入 bp-sm 档位 */
   .page-head { /* 规则开始 */
     flex-direction: column; /* 弹性布局 */
     align-items: flex-start; /* 对齐 */
@@ -1258,8 +1252,8 @@ a:hover { /* 规则开始 */
 
 /* 板块价格：统一琥珀色标签，不再用玫红大字 */
 .community-board-price { /* 规则开始 */
-  color: #b45309; /* 文字颜色 */
-  background: rgba(245, 158, 11, 0.14); /* 背景 */
+  color: var(--amber); /* 文字颜色：对齐琥珀 / 警告语义令牌，暗色走提亮档 */
+  background: var(--amber-soft); /* 背景：琥珀淡底令牌 */
   border-radius: 999px; /* 圆角 */
   padding: 1px 8px; /* 内边距 */
   font-weight: 700; /* 字体 */

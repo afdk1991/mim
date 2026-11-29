@@ -15,6 +15,7 @@ import { favoriteGalleryItem, fetchGalleryCollections, fetchGalleryItems, unfavo
 import { coverSrcset, resolvePublicUrl } from '../api/request.js'; // 公开地址归一化 + catalog 封面 2x 档派生
 import type { GalleryCollection, GalleryItem } from '../api/gallery.js'; // 图库类型
 import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明
+import { ListSkeleton } from '../components/list-skeleton'; // 列表骨架统一组件
 import './community-gallery.css'; // 灯箱 / 新增筛选控件样式：独立文件，不改共享 styles.css
 
 interface Props { // 接口 Props：约束对象的字段与类型形态
@@ -63,6 +64,7 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
   const [collections, setCollections] = useState<GalleryCollection[]>([]); // 聚合结果
   const [collectionsTotal, setCollectionsTotal] = useState(0); // 聚合总数
   const [lightboxId, setLightboxId] = useState<string | null>(null); // 灯箱当前媒体
+  const [reloadTick, setReloadTick] = useState(0); // 重试计数：递增后重新跑首读副作用
 
   const kindLabel = kind === 'video' ? '视频' : '图库'; // 面板标题
 
@@ -98,7 +100,7 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
       })(); // 立即执行
     }, 250); // 防抖时长
     return () => { cancelled = true; window.clearTimeout(timer); }; // 清理
-  }, [locale, filters, sort, favoritedOnly, view]); // 依赖筛选条件
+  }, [locale, filters, sort, favoritedOnly, view, reloadTick]); // 依赖筛选条件 + 重试计数
 
   useEffect(() => { setLightboxId(null); }, [filters, sort, favoritedOnly, view]); // 筛选变化后关闭灯箱，避免看到已不属于当前结果集的图
 
@@ -224,11 +226,14 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
         <div className="community-flash">
           {error && <span className="is-error">{error}</span>}
           {notice && <span>{notice}</span>}
+          {error && ( // 局部重试：递增 reloadTick 重跑首读，不整页刷新
+            <button type="button" onClick={() => setReloadTick((tick) => tick + 1)}>重试</button>
+          )}
           <button type="button" onClick={() => { setError(null); setNotice(null); }}>关闭</button>
         </div>
       )}
 
-      {loading && <div className="community-empty">正在加载{kindLabel}…</div>}
+      {loading && <ListSkeleton count={8} variant="card" />} // 首屏卡片骨架：与真实网格同比例，加载完成原位替换
       {!loading && view === 'items' && items.length === 0 && <EmptyState kind="post" title={`暂无${kindLabel}内容。`} />}
       {!loading && view !== 'items' && collections.length === 0 && <EmptyState kind="post" title={`暂无可聚合的${kindLabel}内容。`} />}
 
@@ -249,7 +254,7 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
                   </>
                 ) : (
                   <button type="button" className="community-gallery-open" onClick={() => setLightboxId(item.id)} aria-label={`放大查看 ${item.thread_title}`}>
-                    <img src={resolvePublicUrl(item.url)} srcSet={coverSrcset(item.url)} alt={item.thread_title} loading="lazy" />
+                    <img src={resolvePublicUrl(item.url)} srcSet={coverSrcset(item.url)} alt={item.thread_title} loading="lazy" decoding="async" />
                   </button>
                 )}
                 {item.kind === 'video' && !item.locked && (durationText(item.duration_seconds) || resolutionText(item.width, item.height)) && (
@@ -292,7 +297,7 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
               className="community-gallery-collection"
               onClick={() => { if (view === 'author' && group.author_id) openAuthor(group.author_id, group.author_name); else onOpenThread(group.thread_id); }}
             >
-              {group.cover_url ? <img src={resolvePublicUrl(group.cover_url)} srcSet={coverSrcset(group.cover_url)} alt={group.label} loading="lazy" /> : <span className="community-gallery-collection-fallback">{group.count}</span>}
+              {group.cover_url ? <img src={resolvePublicUrl(group.cover_url)} srcSet={coverSrcset(group.cover_url)} alt={group.label} loading="lazy" decoding="async" /> : <span className="community-gallery-collection-fallback">{group.count}</span>}
               <div>
                 <strong>{group.label}</strong>
                 <em>{group.count} 个{kindLabel === '视频' ? '视频' : '图片'}{view === 'author' && group.author_name ? ` · ${group.author_name}` : ''}</em>
@@ -318,7 +323,7 @@ export function CommunityGallery({ locale, kind, hasSession, boards = [], onOpen
             {lightboxItem.kind === 'video' ? (
               <video src={resolvePublicUrl(lightboxItem.url)} poster={lightboxItem.poster_url ? resolvePublicUrl(lightboxItem.poster_url) : undefined} controls autoPlay playsInline />
             ) : (
-              <img src={resolvePublicUrl(lightboxItem.url)} alt={lightboxItem.thread_title} />
+              <img src={resolvePublicUrl(lightboxItem.url)} alt={lightboxItem.thread_title} decoding="async" />
             )}
             <figcaption className="community-lightbox-caption">
               <strong>{lightboxItem.thread_title}</strong>

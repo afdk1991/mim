@@ -25,6 +25,7 @@ import {
 } from '../api-shop-admin';
 // 引入异步数据钩子：统一封装加载中 / 错误 / 刷新
 import { useAsync } from '../hooks'; // 统一 loading / error / reload
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 // 发货筛选页签：覆盖运营日常关注的三个档位
 const FILTER_TABS: Array<{ value: ShipmentFilter; label: string }> = [
@@ -223,12 +224,12 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
             </div>
 
             {/* 列表加载中占位 */}
-            {listState.loading ? <p className="muted">加载中…</p> : null}
+            {listState.loading ? <AdminSkeleton variant="row" count={3} /> : null}
             {/* 列表读取失败提示 */}
-            {listState.error ? <div className="error">{describeError(listState.error)}</div> : null}
+            {listState.error ? <AdminErrorBar message={describeError(listState.error)} onRetry={listState.reload} /> : null}
             {/* 空态：按当前页签展示对应提示文案 */}
             {!listState.loading && !listState.error && rows.length === 0 ? (
-              <div className="empty">{EMPTY_HINT[filter] ?? '当前没有订单。'}</div>
+              <AdminEmptyState kind="data" title="当前没有订单" hint={EMPTY_HINT[filter] ?? '当前没有订单。'} />
             ) : null}
 
             {/* 订单表格：有行时渲染 */}
@@ -350,7 +351,7 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
                 <input value={trackingNo} onChange={(event) => setTrackingNo(event.target.value)} placeholder="如：SF1234567890" disabled={shipping} />
               </label>
               {/* 录单错误提示 */}
-              {shipError ? <div className="error">{shipError}</div> : null}
+              {shipError ? <AdminErrorBar message={shipError} /> : null}
               <div className="row">
                 {/* 提交按钮：录单在途禁用并切换文案 */}
                 <button className="btn primary" type="submit" disabled={shipping}>
@@ -370,12 +371,12 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
               </button>
             </div>
             {/* 售后列表加载中占位 */}
-            {afterSalesState.loading ? <p className="muted">加载中…</p> : null}
+            {afterSalesState.loading ? <AdminSkeleton variant="row" count={2} /> : null}
             {/* 售后列表读取失败提示 */}
-            {afterSalesState.error ? <div className="error">{describeError(afterSalesState.error)}</div> : null}
+            {afterSalesState.error ? <AdminErrorBar message={describeError(afterSalesState.error)} onRetry={afterSalesState.reload} /> : null}
             {/* 售后空态提示 */}
             {!afterSalesState.loading && !afterSalesState.error && afterSalesRows.length === 0 ? (
-              <div className="empty">当前没有售后申请。用户对已支付订单发起退款或退货后，申请会出现在这里。</div>
+              <AdminEmptyState kind="data" title="当前没有售后申请" hint="用户对已支付订单发起退款或退货后，申请会出现在这里。" />
             ) : null}
 
             {/* 售后表格：有申请时渲染 */}
@@ -459,7 +460,7 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
               </table>
             ) : null}
             {/* 售后审批错误提示 */}
-            {afterSalesError ? <div className="error">{afterSalesError}</div> : null}
+            {afterSalesError ? <AdminErrorBar message={afterSalesError} /> : null}
           </div>
         </>
       )}

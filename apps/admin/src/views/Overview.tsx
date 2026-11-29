@@ -1,5 +1,6 @@
 // 概览视图：回显当前身份来源、角色与实时权限，便于管理员自检权限是否生效
 import type { AdminIdentity } from '../api';
+import { AdminEmptyState } from '../components'; // 共享空态组件
 
 // 组件入参：身份信息由 App 统一加载后下发，避免每个视图重复请求 /admin/me
 interface OverviewProps {
@@ -43,7 +44,7 @@ export function Overview({ identity, onOpen }: OverviewProps) {
         <span className="count">权限每请求实时查库，变更后刷新即生效</span> {/* 说明文案：强调权限不落缓存，改授权后刷新即可验证 */}
       </div> {/* 页头结束 */}
       <p className="page-desc">这里是管理后台的起点：查看当前身份、生效角色与权限范围，并从左侧「{navGroups}」七组入口进入具体功能；站点信息、外观、注册与登录、商城与付费等设置项统一收在「主题设置」面板内。</p> {/* 用途说明：一句话讲清概览能做什么 */}
-      <div className="row" style={{ marginBottom: 16 }}> {/* 常用入口：给首页一个可直接落地的动作，而不是只有文字 */}
+      <div className="row" style={{ marginBottom: 'var(--sp-4)' }}> {/* 常用入口：给首页一个可直接落地的动作，而不是只有文字 */}
         {canAppearance ? (
           <button className="btn primary" type="button" onClick={() => onOpen('contentOps')}>发布公告</button>
         ) : null}
@@ -60,14 +61,14 @@ export function Overview({ identity, onOpen }: OverviewProps) {
           </div> // 卡片结束：此处已回到 map 回调的括号内，属 JS 上下文可用行注释
         ))} {/* 卡片列表渲染结束：回到 div.cards 子元素上下文，须用花括号注释 */}
       </div> {/* 指标卡片区结束 */}
-      <div className="split" style={{ marginTop: 16 }}> {/* 双栏布局容器：行内 16px 间距，避免为一次性间距新增 CSS 类 */}
+      <div className="split" style={{ marginTop: 'var(--sp-4)' }}> {/* 双栏布局容器：间距走间距令牌 */}
         <div className="panel"> {/* 左栏面板：生效角色列表 */}
           <div className="panel-head"> {/* 面板头：当前仅放标题，操作位留给未来扩展 */}
             <h3>生效角色</h3> {/* 面板标题 */}
           </div> {/* 面板头结束 */}
           {roleCount === 0 ? ( // 无角色走空态分支：避免渲染空容器让管理员误以为加载失败
             // 空态：账号存在但未授予任何角色
-            <div className="empty">未授予任何角色</div> // 空态文案：提示需先去角色管理授权
+            <AdminEmptyState kind="data" title="未授予任何角色" hint="需先到角色管理为本账号授权。" /> // 空态文案：提示需先去角色管理授权
           ) : ( // 有角色分支：渲染徽标列表
             // 逐个渲染角色徽标
             <div> {/* 角色徽标容器：默认流式换行排列 */}
@@ -85,7 +86,7 @@ export function Overview({ identity, onOpen }: OverviewProps) {
           </div> {/* 面板头结束 */}
           {permissionCount === 0 ? ( // 无权限走空态分支：提示该身份当前不可执行任何受保护操作
             // 空态：无任何权限点
-            <div className="empty">无权限</div> // 空态文案
+            <AdminEmptyState kind="forbidden" title="无权限" hint="当前身份未被授予任何权限点。" /> // 空态文案
           ) : ( // 有权限分支：渲染徽标列表
             // 逐个渲染权限徽标
             <div> {/* 权限徽标容器 */}

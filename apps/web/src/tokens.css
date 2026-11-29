@@ -55,7 +55,7 @@
   --danger: #c22a35; /* 危险色文字：删除、错误（白底 ≈ 5.7:1） */
   --danger-soft: rgba(194, 42, 53, 0.1); /* 危险淡底 */
   --danger-border: rgba(194, 42, 53, 0.28); /* 危险描边：危险按钮与面板边界 */
-  --success: #127a4c; /* 成功色文字：完成、通过（白底 ≈ 5.4:1） */
+  --success: #0f7045; /* 成功色文字：on 成功淡底 5.13:1，达到正文 4.5:1 */
   --success-soft: rgba(18, 122, 76, 0.1); /* 成功淡底 */
   --warning: #8f5a05; /* 警告色文字：需留意但不阻断（白底 ≈ 5.8:1） */
   --warning-soft: rgba(143, 90, 5, 0.12); /* 警告淡底 */
@@ -106,6 +106,7 @@
   --radius-md: 8px; /* 中圆角：常规卡片，与主圆角同档（zibll 卡片亦为 8px） */
   --radius-lg: 12px; /* 大圆角：主推卡、详情卡、弹窗，比主圆角大一档 */
   --radius-pill: 999px; /* 胶囊：标签、筛选、头像位 */
+  --radius-full: 50%; /* 正圆：头像、圆点、灯箱圆形按钮 */
 
   /* ---------- 阴影：柔和环境阴影，不叠加硬边 ---------- */
   --shadow-xs: 0 1px 2px rgba(17, 24, 39, 0.05); /* 贴地阴影：输入框、分段底 */
@@ -125,6 +126,9 @@
   --fs-lg: 18px; /* 大字号：区块标题 */
   --fs-xl: 22px; /* 页面主标题 */
   --fs-2xl: 28px; /* 首屏大标题 */
+  --fs-3xl: 32px; /* 显示档一：营销标题 / 大额数字 */
+  --fs-4xl: 40px; /* 显示档二：首屏 hero 主标题 */
+  --ls-overline: 0.08em; /* 小标字距：机读标签 / kicker 拉开字距 */
   --lh-tight: 1.35; /* 紧凑行高：标题 */
   --lh-base: 1.45; /* 基准行高：正文紧凑但可读，列表信息密度更高 */
   --lh-loose: 1.75; /* 宽松行高：长段落 */
@@ -140,7 +144,10 @@
   --sp-4: 16px; /* 卡片内边距 / 栅格间距 */
   --sp-5: 20px; /* 区块间距 */
   --sp-6: 24px; /* 大区块间距 */
+  --sp-7: 28px; /* 大区块与页脚间距档 */
   --sp-8: 32px; /* 页面级留白 */
+  --sp-10: 40px; /* 宽屏页面级留白档 */
+  --sp-12: 48px; /* 超宽屏纵向留白档 */
   --page-max: 1200px; /* 内容最大宽度：宽屏不散架 */
 
   /* ---------- 动效：克制的颜色 / 阴影过渡 ---------- */
@@ -166,6 +173,16 @@
   --field-h: 40px; /* 输入框高度：填充式控件需要更高热区 */
   --control-radius: 4px; /* 控件圆角：小方圆角，区别于卡片的 12px */
   --tag-radius: 4px; /* 标签圆角：与控件同族，避免全站胶囊化 */
+  --touch-target: 44px; /* 触控目标最小高度：移动端可点元素热区下限（44px 口径） */
+  --touch-hit-x: 12px; /* 触控目标横向最小内距：保证左右边缘也好点按 */
+
+  /* ---------- 响应式断点档位：全站媒体查询统一对齐这四档 ----------
+     CSS 自定义属性不能在 @media 规则中消费，媒体查询内仍写字面量；
+     这里登记档位仅作单一真源，散落在各样式表的断点取值按就近档位归并。 */
+  --bp-sm: 640px; /* 手机 → 大手机 / 小平板分界 */
+  --bp-md: 768px; /* 平板竖屏 / 平板横屏分界 */
+  --bp-lg: 1024px; /* 小桌面 / 宽桌面分界 */
+  --bp-xl: 1280px; /* 宽桌面上限档 */
 } /* 浅色令牌结束 */
 
 /* ---------- 浅色派生色：按作用域内的 --theme-h / --theme-s 求解 ----------
@@ -177,17 +194,18 @@
   --surface: color-mix(in srgb, #ffffff 97%, hsl(var(--theme-h) 62% 52%)); /* 一级表面：白里透出色相 */
   --surface-2: color-mix(in srgb, #ffffff 93%, hsl(var(--theme-h) 58% 52%)); /* 二级表面：表头、悬停底 */
   --surface-3: color-mix(in srgb, #ffffff 88%, hsl(var(--theme-h) 52% 52%)); /* 三级表面：徽标底、分段未选中底 */
+  --surface-hover: rgba(17, 24, 39, 0.05); /* 表面悬停底：可交互行 / 列表项悬停提亮 */
   --text: hsl(var(--theme-h) calc(var(--theme-s) * 0.55) 25%); /* 主文字：同色相最深一档，白底对比 ≈ 12:1 */
   --text-secondary: hsl(var(--theme-h) calc(var(--theme-s) * 0.6) 32%); /* 正文：白底对比 ≈ 9:1 */
   --text-muted: hsl(var(--theme-h) calc(var(--theme-s) * 0.45) 38%); /* 次要文字：白底对比 ≈ 6:1 */
   --text-subtle: hsl(var(--theme-h) calc(var(--theme-s) * 0.3) 41%); /* 更弱文字：白底对比 ≥ 4.7:1 */
   --text-disabled: hsl(var(--theme-h) calc(var(--theme-s) * 0.25) 62%); /* 禁用文字：WCAG 豁免档 */
-  --border: hsl(var(--theme-h) 24% 38% / 0.18); /* 常规描边：带色相的细线 */
-  --border-strong: hsl(var(--theme-h) 24% 34% / 0.26); /* 强调描边：分组与嵌套块边界 */
+  --border: #7f8caa; /* 常规描边：on 表面 3.23:1，达到非文本边界 3:1（WCAG AA） */
+  --border-strong: #727fa3; /* 强调描边：分组与嵌套块边界，对比高于常规描边 */
   --border-hover: hsl(var(--theme-h) 26% 30% / 0.42); /* 悬停描边：可交互元素抬升 */
   --nav-bg: color-mix(in srgb, #ffffff 97%, hsl(var(--theme-h) 62% 52%)); /* 导航底色：与一级表面同族 */
   --nav-line: hsl(var(--theme-h) 24% 38% / 0.14); /* 导航与内容区的分界线 */
-  --nav-ring: hsl(var(--theme-h) 24% 38% / 0.2); /* 导航内幽灵按钮描边 */
+  --nav-ring: #7a87a8; /* 导航内幽灵按钮描边：on 表面 ≥ 3:1 */
 } /* 浅色派生色结束 */
 
 /* ---------- 站点基准派生：固定用 --site-h / --site-s 求解 ----------
@@ -209,7 +227,7 @@
   --primary-soft: var(--theme-primary-soft-dark); /* 主色淡底 */
   --primary-ring: var(--theme-primary-ring-dark); /* 焦点环 */
   --primary-fill: color-mix(in srgb, var(--primary) 82%, hsl(var(--theme-h) 90% 96%)); /* 主色填充：暗色提亮，配深色文字 */
-  --link: hsl(var(--theme-h) 88% 74%); /* 链接与强调文字：暗底对比 ≥ 7:1 */
+  --link: hsl(var(--theme-h) 80% 78%); /* 链接与强调文字：on 淡主色底 4.84:1，达到正文 4.5:1 */
   --on-primary: hsl(var(--theme-h) 55% 12%); /* 亮主色底上的文字：带本板块色相的深色，不用纯黑 */
   --on-dark: hsl(var(--theme-h) 55% 94%); /* 深色面文字色：暗色下同样保持浅色 */
   --danger: #ff8f8f; /* 危险色提亮：暗底 ≈ 6:1 */
@@ -251,7 +269,7 @@
 
   /* ---------- 导航：暗色下比内容表面再压深一档 ---------- */
   --nav-hover: hsl(var(--theme-h) 30% 96% / 0.08); /* 导航悬停底：暗底用透明白提亮 */
-  --nav-ring: hsl(var(--theme-h) 30% 96% / 0.18); /* 导航内幽灵按钮描边 */
+  --nav-ring: #828998; /* 导航内幽灵按钮描边：on 暗色表面 ≥ 3:1 */
 
   /* ---------- 阴影：暗底用更高不透明度，避免看不见 ---------- */
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28); /* 贴地阴影 */
@@ -269,13 +287,14 @@
   --surface: hsl(var(--theme-h) 14% 21%); /* 一级表面 */
   --surface-2: hsl(var(--theme-h) 14% 24%); /* 二级表面 */
   --surface-3: hsl(var(--theme-h) 14% 18%); /* 三级表面 */
+  --surface-hover: rgba(255, 255, 255, 0.06); /* 表面悬停底：暗底用透明白提亮 */
   --text: hsl(var(--theme-h) calc(var(--theme-s) * 0.5) 88%); /* 主文字：暗底对比 ≈ 11:1 */
   --text-secondary: hsl(var(--theme-h) calc(var(--theme-s) * 0.45) 79%); /* 正文：≈ 8:1 */
   --text-muted: hsl(var(--theme-h) calc(var(--theme-s) * 0.4) 71%); /* 次要文字：≈ 6:1 */
   --text-subtle: hsl(var(--theme-h) calc(var(--theme-s) * 0.32) 64%); /* 更弱文字：≥ 4.6:1 */
   --text-disabled: hsl(var(--theme-h) calc(var(--theme-s) * 0.2) 48%); /* 禁用文字 */
-  --border: hsl(var(--theme-h) 30% 80% / 0.14); /* 常规描边 */
-  --border-strong: hsl(var(--theme-h) 30% 82% / 0.22); /* 强调描边 */
+  --border: #7c8393; /* 常规描边：on 暗色表面 3.33:1，达到非文本边界 3:1 */
+  --border-strong: #888e9e; /* 强调描边：对比高于常规描边 */
   --border-hover: hsl(var(--theme-h) 30% 86% / 0.36); /* 悬停描边 */
   --nav-bg: hsl(var(--theme-h) 16% 17%); /* 导航底色：比内容区更沉 */
   --nav-line: hsl(var(--theme-h) 30% 80% / 0.12); /* 导航分界线 */

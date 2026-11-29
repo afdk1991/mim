@@ -399,7 +399,12 @@ export function Profile({ locale, onUserUpdated }: Props) {
             ) : (
               <p className="muted">{isZh ? '等级信息暂不可用' : 'Level info unavailable'}</p>
             )}
-            {growthLevel.error ? <div className="chat-error">{errorText(locale, growthLevel.error)}</div> : null}
+            {growthLevel.error ? ( // 等级接口失败：文案旁给局部重试，重新拉取等级
+              <div className="chat-error">
+                <span>{errorText(locale, growthLevel.error)}</span>
+                <button type="button" className="btn ghost small" onClick={() => growthLevel.reload()}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ) : null}
 
             {/* 徽章墙：只展示已获得徽章；未获得徽章不在前台占位（理由见交付说明），文案全部取接口名称 */}
             <h3>{isZh ? '我的徽章' : 'My badges'}</h3>
@@ -416,7 +421,12 @@ export function Profile({ locale, onUserUpdated }: Props) {
                   ))}
               </div>
             )}
-            {growthBadges.error ? <div className="chat-error">{errorText(locale, growthBadges.error)}</div> : null}
+            {growthBadges.error ? ( // 徽章接口失败：局部重试回读徽章墙
+              <div className="chat-error">
+                <span>{errorText(locale, growthBadges.error)}</span>
+                <button type="button" className="btn ghost small" onClick={() => growthBadges.reload()}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ) : null}
           </section>
 
           {/* 我的收藏：标题 / 所属板块 / 收藏时间，点击进帖子详情 */}
@@ -441,7 +451,12 @@ export function Profile({ locale, onUserUpdated }: Props) {
                 ))}
               </ul>
             )}
-            {favorites.error ? <div className="chat-error">{errorText(locale, favorites.error)}</div> : null}
+            {favorites.error ? ( // 收藏接口失败：局部重试回读收藏清单
+              <div className="chat-error">
+                <span>{errorText(locale, favorites.error)}</span>
+                <button type="button" className="btn ghost small" onClick={() => favorites.reload()}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ) : null}
           </section>
 
           {/* 我加入的圈子：名称 / 我的角色 / 成员数，点击进圈子详情；成员标记由列表项 i_am_member 前端筛选 */}
@@ -468,7 +483,12 @@ export function Profile({ locale, onUserUpdated }: Props) {
                   ))}
               </ul>
             )}
-            {joinedCircles.error ? <div className="chat-error">{errorText(locale, joinedCircles.error)}</div> : null}
+            {joinedCircles.error ? ( // 圈子接口失败：局部重试回读已加入圈子
+              <div className="chat-error">
+                <span>{errorText(locale, joinedCircles.error)}</span>
+                <button type="button" className="btn ghost small" onClick={() => joinedCircles.reload()}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ) : null}
           </section>
 
           {/* 我的举报：理由 / 详情 / 状态 / 时间，关联帖子可点击跳转 */}
@@ -496,7 +516,12 @@ export function Profile({ locale, onUserUpdated }: Props) {
                 ))}
               </ul>
             )}
-            {myReports.error ? <div className="chat-error">{errorText(locale, myReports.error)}</div> : null}
+            {myReports.error ? ( // 举报接口失败：局部重试回读我的举报
+              <div className="chat-error">
+                <span>{errorText(locale, myReports.error)}</span>
+                <button type="button" className="btn ghost small" onClick={() => myReports.reload()}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ) : null}
           </section>
         </div>
       ) : null}
@@ -576,7 +601,12 @@ export function Profile({ locale, onUserUpdated }: Props) {
                 })}
               </ul>
             )}
-            {orders.error ? <div className="chat-error">{errorText(locale, orders.error)}</div> : null}
+            {orders.error ? ( // 订单接口失败：局部重试回读订单列表
+              <div className="chat-error">
+                <span>{errorText(locale, orders.error)}</span>
+                <button type="button" className="btn ghost small" onClick={() => orders.reload()}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ) : null}
           </section>
 
           {/* 我的优惠：可核验列表 + 失效原因（券型 / 面值 / 门槛 / 有效期 / 剩余次数 / 是否已用） */}
@@ -608,7 +638,12 @@ export function Profile({ locale, onUserUpdated }: Props) {
                 ))}
               </ul>
             )}
-            {myCoupons.error ? <div className="chat-error">{errorText(locale, myCoupons.error)}</div> : null}
+            {myCoupons.error ? ( // 优惠接口失败：局部重试回读我的优惠码
+              <div className="chat-error">
+                <span>{errorText(locale, myCoupons.error)}</span>
+                <button type="button" className="btn ghost small" onClick={() => myCoupons.reload()}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ) : null}
           </section>
         </div>
       ) : null}
@@ -728,7 +763,12 @@ export function Profile({ locale, onUserUpdated }: Props) {
                 <button type="submit" className="btn primary" disabled={realBusy}>{realBusy ? (isZh ? '提交中…' : 'Submitting…') : isZh ? '提交实名认证' : 'Submit for verification'}</button>
               </form>
             ) : null}
-            {realname.error ? <div className="chat-error">{errorText(locale, realname.error)}</div> : null}
+            {realname.error ? ( // 实名认证接口失败：局部重试回读实名记录
+              <div className="chat-error">
+                <span>{errorText(locale, realname.error)}</span>
+                <button type="button" className="btn ghost small" onClick={() => realname.reload()}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ) : null}
           </div>
 
           {/* 第三方登录绑定：绑定后可一键登录，解绑受「至少保留一种方式」约束 */}
@@ -761,7 +801,12 @@ export function Profile({ locale, onUserUpdated }: Props) {
                 })}
               </ul>
             )}
-            {bindings.error ? <div className="chat-error">{errorText(locale, bindings.error)}</div> : null}
+            {bindings.error ? ( // 第三方绑定接口失败：局部重试回读绑定清单
+              <div className="chat-error">
+                <span>{errorText(locale, bindings.error)}</span>
+                <button type="button" className="btn ghost small" onClick={() => bindings.reload()}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ) : null}
             <div className="oauth-grid">{/* 执行当前业务步骤 */}
               {providers
                 .filter((item) => item.configured && !(bindings.data?.accounts ?? []).some((account) => account.provider === item.id)) // 只列可绑定且未绑定的

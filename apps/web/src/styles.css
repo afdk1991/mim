@@ -22,13 +22,7 @@ body { /* 页面基础排版 */
   transition: var(--transition); /* 切换明暗主题时颜色平滑过渡 */
 } /* body 规则结束 */
 
-/* ---------- 触控目标令牌：可点元素热区下限 ----------
-   文字按钮 / 链接触控目标统一不小于 44×44px；令牌只约束热区高度，不改视觉字号与配色。
-   桌面端视觉以既有字号 / 间距为准，仅把明显小于 44px 的可点元素补齐到该下限。 */
-:root {
-  --touch-target: 44px; /* 触控目标最小高度：移动端可点元素热区下限（44px 口径） */
-  --touch-hit-x: 12px; /* 触控目标横向最小内距：保证左右边缘也好点按 */
-} /* 触控令牌结束 */
+/* 触控目标令牌 --touch-target / --touch-hit-x 已迁入 tokens.css 控件规格段，本文件只消费 var()。 */
 
 h1, /* 一级标题 */
 h2 { /* 二级标题 */
@@ -688,10 +682,23 @@ code { /* 行内代码/令牌展示 */
   font-size: var(--fs-sm); /* 略小正文，提示信息更紧凑 */
 } /* 提示条基础样式结束 */
 
-.error { /* 错误提示配色 */
+.error { /* 错误提示结束 */
   background: var(--danger-soft); /* 危险淡底：暗色下自动适配 */
   color: var(--danger); /* 危险色文字，突出失败 */
 } /* 错误提示结束 */
+
+/* 错误条内「文案 + 重试按钮」同行排布：文案靠左、按钮靠右，窄屏允许换行 */
+.error-row { /* 错误条行内布局 */
+  display: flex; /* 文案与按钮同行 */
+  align-items: center; /* 垂直居中 */
+  justify-content: space-between; /* 重试按钮靠右 */
+  gap: var(--sp-3); /* 文案与按钮间距（≥8px，满足相邻目标间距） */
+  flex-wrap: wrap; /* 窄屏换行不挤压 */
+} /* 错误条行内布局结束 */
+
+.error-row .btn { /* 错误条内重试按钮：视觉可小，热区补足 44px 触控下限 */
+  min-height: var(--touch-target); /* 热区高度：min-height 优先于 .btn.small 的固定 30px */
+} /* 错误条重试按钮结束 */
 
 .success { /* 成功提示配色 */
   background: var(--success-soft); /* 成功淡底 */
@@ -1131,7 +1138,7 @@ code { /* 行内代码/令牌展示 */
   line-height: 1.65; /* 两行以上仍舒适 */
 } /* 说明正文结束 */
 
-@media (max-width: 900px) { /* 中屏断点：登录两栏收为单栏 */
+@media (max-width: 1024px) { /* 中屏断点：登录两栏收为单栏（归入 bp-lg 档位） */
   .auth-wrap.embedded { /* 内嵌登录容器 */
     grid-template-columns: minmax(0, 1fr); /* 单列 */
     justify-items: center; /* 卡片居中 */
@@ -1258,6 +1265,16 @@ code { /* 行内代码/令牌展示 */
   border-bottom-color: var(--primary);
   box-shadow: none;
 } /* 聚焦态结束 */
+
+.auth-form input[aria-invalid="true"] { /* 字段级校验失败：底边转危险色，与焦点态区分 */
+  border-bottom-color: var(--danger);
+} /* 字段失败输入框结束 */
+
+.auth-form .is-error { /* 字段级就地错误：小号红字，就近挂在输入框下方，不清空已填内容 */
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-size: var(--fs-xs);
+} /* 字段级错误文案结束 */
 
 .auth-card .oauth-grid { /* 圆形钮行：居中换行，不再锁两列网格 */
   display: flex; /* 横向排列 */
@@ -1949,7 +1966,7 @@ code { /* 行内代码/令牌展示 */
 } /* 条目头结束 */
 
 /* 两栏在 1000px 以下收为单列：挂件列先隐藏，避免正文被压得过窄 */
-@media (max-width: 1000px) { /* 中屏断点 */
+@media (max-width: 1024px) { /* 中屏断点（归入 bp-lg 档位） */
   .shell-wrap { /* 两栏主体 */
     grid-template-columns: minmax(0, 1fr); /* 收为单列 */
   } /* 单列结束 */
@@ -1959,7 +1976,7 @@ code { /* 行内代码/令牌展示 */
   } /* 挂件隐藏结束 */
 } /* 中屏断点结束 */
 
-@media (max-width: 760px) { /* 窄屏断点：平板竖屏与手机 */
+@media (max-width: 768px) { /* 窄屏断点：平板竖屏与手机（归入 bp-md 档位） */
   .header-inner { /* 顶栏内容行 */
     gap: 10px; /* 收紧间距 */
   } /* 顶栏结束 */
@@ -2332,6 +2349,10 @@ code { /* 行内代码/令牌展示 */
   border-top: 1px solid var(--border); /* 顶部分隔线 */
 } /* 错误条结束 */
 
+.chat-error .btn { /* 错误条内重试按钮：热区补足 44px 触控下限，视觉文字仍小号 */
+  min-height: var(--touch-target); /* min-height 优先于 .btn.small 的固定 30px */
+} /* 错误条重试按钮结束 */
+
 .chat-error-close { /* 错误条关闭按钮 */
   flex: none; /* 不参与压缩 */
   border: none; /* 去边框 */
@@ -2407,7 +2428,7 @@ code { /* 行内代码/令牌展示 */
 } /* 按钮区结束 */
 
 /* 聊天视图窄屏适配 */
-@media (max-width: 720px) { /* 窄屏断点 */
+@media (max-width: 768px) { /* 窄屏断点（归入 bp-md 档位） */
   .chat-layout { /* 窄屏聊天布局 */
     grid-template-columns: 1fr; /* 单列，消息区覆盖会话列表 */
   } /* 窄屏布局结束 */
@@ -2556,7 +2577,7 @@ code { /* 行内代码/令牌展示 */
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); /* 自适应两列 */
   gap: 18px; /* 列间距 */
 } /* 覆盖区结束 */
-@media (max-width: 720px) { /* 窄屏断点 */
+@media (max-width: 768px) { /* 窄屏断点（归入 bp-md 档位） */
   .deploy-table { /* 窄屏表格保留最小宽度，由外层横向滚动 */
     min-width: 1080px; /* 保证 8 列（含访问域名）不被压扁 */
   } /* 窄屏表格结束 */
@@ -2782,7 +2803,7 @@ code { /* 行内代码/令牌展示 */
   padding: 8px 0 4px; /* 上下留白 */
   font-size: var(--fs-xs); /* 次要字号 */
 } /* 分页条结束 */
-@media (max-width: 960px) { /* 窄屏断点：导航折叠到顶部 */
+@media (max-width: 1024px) { /* 窄屏断点：导航折叠到顶部（归入 bp-lg 档位） */
   .store-layout { /* 窄屏两栏布局 */
     grid-template-columns: 1fr; /* 单列，导航在上列表在下 */
   } /* 窄屏布局结束 */
@@ -2850,7 +2871,7 @@ code { /* 行内代码/令牌展示 */
 .store-help-toggle { /* 右下角触发按钮 */
   box-shadow: var(--shadow); /* 悬浮球质感 */
 } /* 触发按钮结束 */
-@media (max-width: 960px) { /* 窄屏断点：浮窗收窄并贴边 */
+@media (max-width: 1024px) { /* 窄屏断点：浮窗收窄并贴边（归入 bp-lg 档位） */
   .store-help { /* 窄屏浮窗 */
     right: 12px; /* 贴右 */
     bottom: 12px; /* 贴底 */
@@ -3670,7 +3691,7 @@ code { /* 行内代码/令牌展示 */
   gap: 12px; /* 间距 */
 } /* 结束 */
 
-@media (max-width: 860px) { /* 窄屏：播放区改为上下堆叠 */
+@media (max-width: 768px) { /* 窄屏：播放区改为上下堆叠（归入 bp-md 档位） */
   .theater-stage { /* 单栏 */
     grid-template-columns: minmax(0, 1fr); /* 只保留一列 */
   } /* 结束 */
@@ -4308,8 +4329,8 @@ code { /* 行内代码/令牌展示 */
 } /* 排名徽标结束 */
 
 .community-widget-rank.rank-1 { background: var(--premium-soft); color: var(--premium); } /* 榜首金色 */
-.community-widget-rank.rank-2 { background: #e8e6f5; color: #6b57c9; } /* 次席紫色 */
-.community-widget-rank.rank-3 { background: #fbe7d6; color: #b56a2f; } /* 第三铜色 */
+.community-widget-rank.rank-2 { background: var(--violet-soft); color: var(--violet); } /* 次席紫色：走紫色语义令牌，明暗双分支随主题派生 */
+.community-widget-rank.rank-3 { background: var(--warning-soft); color: var(--warning); } /* 第三铜色：走警告语义令牌，暗色自动提亮 */
 
 .community-widget-empty { margin: 8px 0; color: var(--text-muted); font-size: var(--fs-sm); } /* 挂件空态 */
 
@@ -5116,6 +5137,10 @@ code { /* 行内代码/令牌展示 */
   margin-bottom: var(--sp-1); /* 与标题留 4px 间隙 */
 } /* 空态插图结束 */
 
+.empty-state .btn { /* 空态操作槽位按钮：热区补足 44px 触控下限 */
+  min-height: var(--touch-target); /* 重试 / 跳转按钮可点高度达标，视觉文字仍小号 */
+} /* 空态按钮结束 */
+
 /* ---------- 骨架占位：纯 CSS，不引第三方库；尺寸贴合最终卡片，加载完成后不跳动 ---------- */
 .skeleton { /* 占位块 */
   position: relative; /* 扫光定位 */
@@ -5181,7 +5206,7 @@ code { /* 行内代码/令牌展示 */
   padding: var(--sp-2) 0; /* 上下留白 */
 } /* 结束 */
 
-@media (max-width: 760px) { /* 窄屏适配 */
+@media (max-width: 768px) { /* 窄屏适配（归入 bp-md 档位） */
   .community-hero { /* 顶部改为纵向 */
     flex-direction: column; /* 纵向 */
     padding: 18px; /* 缩小内边距 */
@@ -5824,7 +5849,7 @@ code { /* 行内代码/令牌展示 */
 @media (max-width: 768px) { /* 平板竖屏 */
   :root { --card-pad: 14px; --card-pad-tight: 10px; --card-gap: 10px; } /* 再收紧一档 */
 } /* 断点结束 */
-@media (max-width: 480px) { /* 手机 */
+@media (max-width: 640px) { /* 手机（归入 bp-sm 档位） */
   :root { --card-pad: 12px; --card-gap: 8px; } /* 手机档位：只收紧内距与间距，圆角沿用全局令牌 */
   .cards, /* 通用卡片网格 */
   .community-list, /* 帖子列表 */
@@ -6041,7 +6066,7 @@ code { /* 行内代码/令牌展示 */
   font-size: var(--fs-xs);
   color: var(--text-muted);
 } /* 结束 */
-@media (max-width: 480px) { /* 手机档位：单列，避免最小列宽撑出横向滚动 */
+@media (max-width: 640px) { /* 手机档位：单列，避免最小列宽撑出横向滚动（归入 bp-sm 档位） */
   .community-gallery-grid,
   .community-gallery-collections { grid-template-columns: minmax(0, 1fr); }
 } /* 断点结束 */
@@ -6056,10 +6081,10 @@ code { /* 行内代码/令牌展示 */
 [data-site-radius='lg'] { --radius-md: 18px; } /* 卡片圆角：大档 */
 .float-actions { /* 悬浮按钮层：右下 / 左下，纵向堆叠 */
   position: fixed;
-  bottom: 84px;
+  bottom: calc(84px + env(safe-area-inset-bottom)); /* 叠加全面屏底部安全区，不被 Home 指示条遮挡 */
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
   z-index: 40;
 }
 .float-actions.right { right: 20px; } /* 右侧停靠 */
@@ -6104,34 +6129,23 @@ code { /* 行内代码/令牌展示 */
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.float-share-item:hover { background: var(--surface-hover, rgba(0,0,0,0.05)); color: var(--link); } /* 悬停高亮 */
+.float-share-item:hover { background: var(--surface-hover); color: var(--link); } /* 悬停高亮 */
+.float-btn:focus-visible, /* 键盘聚焦悬浮按钮 */
+.float-share-item:focus-visible { /* 键盘聚焦分享项 */
+  outline: 2px solid var(--primary-ring); /* 焦点环走主色焦点环令牌，过 AA 可见性 */
+  outline-offset: 2px; /* 环不贴边 */
+}
 .float-share-tip { /* 复制成功提示 */
   font-size: var(--fs-xs);
   color: var(--text-muted);
   padding: 2px 8px;
 }
-@media (max-width: 760px) { /* 移动端：让开底部 Tab 高度 */
-  .float-actions { bottom: 92px; }
+@media (max-width: 768px) { /* 移动端：让开底部 Tab 高度（归入 bp-md 档位） */
+  .float-actions { bottom: calc(92px + env(safe-area-inset-bottom)); } /* 避让 Tab 后再叠加安全区 */
 }
 
-/* ---------- 无障碍对比度收口（WCAG 2.1 AA）：仅配色覆盖，不改布局 ----------
-   令牌层 --border / --border-strong / --nav-ring 的低透明度描边在表面上
-   不足 3:1 非文本边界对比度；暗色淡主色底上的链接文字不足 4.5:1；
-   浅色成功文字压成功淡底为 4.49:1，边际不达标。本段在样式表末尾覆盖
-   对应语义令牌，明暗两套分别取值，组件侧继续消费原令牌名。 */
-:root { /* 浅色覆盖：描边加深到 3:1 以上，成功文字压暗一档 */
-  --border: #7f8caa; /* 常规描边：on 表面 3.23:1，达到非文本边界 3:1 */
-  --border-strong: #727fa3; /* 强调描边：分组与嵌套块边界，对比高于常规描边 */
-  --nav-ring: #7a87a8; /* 导航幽灵按钮描边：on 表面 ≥ 3:1 */
-  --success: #0f7045; /* 成功文字：on 成功淡底 5.13:1，达到正文 4.5:1 */
-} /* 浅色对比度覆盖结束 */
-
-:root[data-theme='dark'] { /* 暗色覆盖：描边提亮到 3:1 以上，链接文字提亮一档 */
-  --border: #7c8393; /* 常规描边：on 暗色表面 3.33:1 */
-  --border-strong: #888e9e; /* 强调描边：对比高于常规描边 */
-  --nav-ring: #828998; /* 导航幽灵按钮描边：on 暗色表面 ≥ 3:1 */
-  --link: hsl(var(--theme-h) 80% 78%); /* 链接文字：on 淡主色底 4.84:1，达到正文 4.5:1 */
-} /* 暗色对比度覆盖结束 */
+/* 无障碍对比度收口取值已并入 tokens.css 明暗两分支（描边 3:1、成功 / 链接正文 4.5:1），
+   本文件不再保留同名令牌二次覆盖；组件侧继续消费原令牌名。 */
 
 /* ---------- 跳转主内容链接：键盘可达性 ----------
    默认移出视口，仅在键盘聚焦时浮现，鼠标用户不可见；

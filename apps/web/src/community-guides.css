@@ -9,7 +9,7 @@
   display: flex; /* 组内横向排布 */
   flex-wrap: wrap; /* 组内页签过多时允许换行 */
   align-items: center; /* 与页签按钮垂直对齐 */
-  gap: 8px; /* 与 .community-tabs 保持同一间距 */
+  gap: var(--sp-2); /* 与 .community-tabs 保持同一间距 */
 }
 
 /* 页签栏的分组标签：把 8 个页签分成「内容」与「会员与交易」两组，避免一行堆满 */
@@ -28,8 +28,8 @@
   display: flex; /* 横向排布 */
   align-items: center; /* 垂直居中 */
   justify-content: space-between; /* 两端对齐 */
-  gap: 16px; /* 文案与按钮间距 */
-  padding: 14px 16px; /* 与社区卡片同级内边距 */
+  gap: var(--sp-4); /* 文案与按钮间距 */
+  padding: 14px var(--sp-4); /* 与社区卡片同级内边距 */
   border: 1px solid var(--border); /* 使用全局描边令牌 */
   border-radius: var(--radius-md); /* 中圆角，与社区卡片一致 */
   background: var(--surface); /* 一级表面色 */
@@ -39,14 +39,14 @@
 .community-guide-copy {
   display: flex; /* 纵向排列 */
   flex-direction: column; /* 标签、标题、摘要自上而下 */
-  gap: 4px; /* 紧凑间距 */
+  gap: var(--sp-1); /* 紧凑间距 */
   min-width: 0; /* 允许 flex 子项收缩 */
 }
 
 /* 指南条上的小标签 */
 .community-guide-tag {
   align-self: flex-start; /* 不占满整行 */
-  padding: 2px 8px; /* 小胶囊内边距 */
+  padding: 2px var(--sp-2); /* 小胶囊内边距 */
   border-radius: var(--radius-pill); /* 胶囊圆角 */
   background: var(--primary-soft); /* 主色淡底 */
   color: var(--primary); /* 主色文字 */
@@ -68,7 +68,7 @@
 /* 指南条右侧按钮 */
 .community-guide-open {
   flex: none; /* 不参与压缩 */
-  padding: 8px 14px; /* 与页签按钮接近的内边距 */
+  padding: var(--sp-2) 14px; /* 与页签按钮接近的内边距 */
   border: 1px solid var(--border-strong); /* 描边按钮 */
   border-radius: var(--radius-sm); /* 小圆角 */
   background: var(--surface-2); /* 二级表面色 */
@@ -107,6 +107,6 @@
 
   .community-tabs-label {
     width: 100%; /* 分组标签独占一行，让 8 个页签自然分成两段 */
-    padding-top: 4px; /* 与上一段页签拉开距离 */
+    padding-top: var(--sp-1); /* 与上一段页签拉开距离 */
   }
 }

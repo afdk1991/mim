@@ -5,6 +5,7 @@ import type { Credential } from '../api'; // 凭证类型
 import { createAdminCardBatch, deleteAdminCard, listAdminCards, voidAdminCard } from '../api-shop-admin'; // 卡密四类操作
 import type { AdminCard } from '../api-shop-admin'; // 卡密视图类型
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件
 
 /** 入参：凭证与实时权限码 */
 interface Props {
@@ -32,12 +33,6 @@ function cardState(row: AdminCard): { label: string; className: string } {
   if (row.voided) return { label: '已作废', className: 'badge danger' }; // 作废态
   if (row.status === 'used') return { label: '已兑换', className: 'badge archived' }; // 已核销
   return { label: '未使用', className: 'badge active' }; // 可兑换
-}
-
-/** 字段级错误提示：紧跟输入框，避免提交后才知道哪里错 */
-function FieldError({ text }: { text?: string }) {
-  if (!text) return null; // 无错误不占位
-  return <span style={{ color: 'var(--danger)', fontSize: 'var(--fs-xs)' }}>{text}</span>; // 就地红字
 }
 
 /** 卡密面板：嵌在商品管理的「卡密」页签内 */
@@ -108,7 +103,7 @@ export function Cards({ credential, permissions }: Props) {
     <>
       {!canWrite ? <div className="hint">当前身份缺少 commerce:write 权限，只能查看卡密，不能生成、作废或删除。</div> : null}
       {notice ? <div className="success">{notice}</div> : null}
-      {error ? <div className="error">{error}</div> : null}
+      {error ? <AdminErrorBar message={error} /> : null}
 
       <section className="panel">
         <div className="panel-head">
@@ -125,7 +120,7 @@ export function Cards({ credential, permissions }: Props) {
               inputMode="decimal"
               aria-invalid={Boolean(errors.amount)}
             />
-            <FieldError text={errors.amount} />
+            <AdminFieldError text={errors.amount} />
           </label>
           <label>
             生成张数
@@ -136,17 +131,17 @@ export function Cards({ credential, permissions }: Props) {
               inputMode="numeric"
               aria-invalid={Boolean(errors.count)}
             />
-            <FieldError text={errors.count} />
+            <AdminFieldError text={errors.count} />
           </label>
         </div>
-        <div className="row" style={{ marginTop: 12 }}>
+        <div className="row" style={{ marginTop: 'var(--sp-3)' }}>
           <button type="button" className="btn primary" disabled={busy || !canWrite} onClick={submitBatch}>
             批量生成
           </button>
         </div>
 
         {batch.length > 0 ? (
-          <div style={{ marginTop: 12 }}>
+          <div style={{ marginTop: 'var(--sp-3)' }}>
             <div className="panel-head">
               <h3>最近一批 · 共 {batch.length} 张</h3>
               <span className="muted">刷新页面后本批回显会消失，卡密仍保存在下方列表</span>
@@ -166,14 +161,14 @@ export function Cards({ credential, permissions }: Props) {
 
         <div className="hint">作废：保留台账并把卡密标记为不可兑换，可随时回查；删除：从数据库物理清除、不可恢复，仅未兑换或已作废的卡密可删（用于清理测试或探针记录）。删除会写入审计流水。</div>
 
-        {state.loading ? <p className="muted">加载中…</p> : null}
-        {state.error ? <p className="error">列表加载失败：{describeError(state.error)}</p> : null}
+        {state.loading ? <AdminSkeleton variant="row" count={3} /> : null}
+        {state.error ? <AdminErrorBar message={`列表加载失败：${describeError(state.error)}`} onRetry={state.reload} /> : null}
         {!state.loading && !state.error && cards.length === 0 ? (
-          <div className="empty">
-            还没有卡密，因为从未批量生成过。
-            <br />
-            下一步：在上方填写面额与张数点「批量生成」，把生成的卡密发给用户，用户可在充值页输入兑换余额。
-          </div>
+          <AdminEmptyState
+            kind="data"
+            title="还没有卡密"
+            hint="下一步：在上方填写面额与张数点「批量生成」，把生成的卡密发给用户，用户可在充值页输入兑换余额。"
+          />
         ) : null}
 
         {cards.length > 0 ? (
@@ -205,7 +200,7 @@ export function Cards({ credential, permissions }: Props) {
                     <td>{row.created_at.slice(0, 16)}</td>
                     <td>
                       {canWrite ? (
-                        <div className="row" style={{ gap: 8 }}>
+                        <div className="row" style={{ gap: 'var(--sp-2)' }}>
                           <button
                             type="button"
                             className="btn ghost small"

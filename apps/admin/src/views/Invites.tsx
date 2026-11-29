@@ -3,6 +3,7 @@ import { useState } from 'react'; // 表单状态
 import type { Credential, InviteRedemption, InviteRow, InviteStats } from '../api'; // 类型
 import { createInvites, describeError, disableInvite, listInviteRedemptions, listInvites } from '../api'; // 邀请码 API
 import { useAsync } from '../hooks'; // 统一异步加载
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 interface Props { // 组件入参
   credential: Credential; // 当前凭证
@@ -99,9 +100,11 @@ export function Invites({ credential, permissions }: Props) { // 业务步骤
 
       <section className="panel">{/* 执行当前业务步骤 */}
         <div className="panel-head"><h3>邀请码列表</h3><button type="button" className="btn ghost" onClick={listState.reload}>刷新</button></div>
-        {listState.loading && <p className="muted">加载中…</p>}
-        {Boolean(listState.error) && <p className="error">{describeError(listState.error)}</p>}
-        {invites.length === 0 && !listState.loading ? <p className="empty">暂无邀请码</p> : null}
+        {listState.loading && <AdminSkeleton variant="row" count={3} />}
+        {Boolean(listState.error) && <AdminErrorBar message={describeError(listState.error)} onRetry={listState.reload} />}
+        {invites.length === 0 && !listState.loading ? (
+          <AdminEmptyState kind="data" title="暂无邀请码" hint="批量生成邀请码后，列表会展示在这里。" />
+        ) : null}
         {invites.length > 0 && (
           <div className="table-wrap">{/* 执行当前业务步骤 */}
             <table className="table">{/* 执行当前业务步骤 */}
@@ -146,7 +149,9 @@ export function Invites({ credential, permissions }: Props) { // 业务步骤
           <label className="grow">邀请码过滤<input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="留空查看全部" /></label>
           <button type="button" className="btn primary" disabled={busy || !canRead} onClick={() => void loadRedemptions()}>查询</button>
         </div>
-        {redemptions.length === 0 ? <p className="empty">尚未查询或暂无记录</p> : (
+        {redemptions.length === 0 ? (
+          <AdminEmptyState kind="search" title="尚未查询或暂无记录" hint="输入邀请码过滤条件后点「查询」查看核销记录。" />
+        ) : (
           <div className="table-wrap">{/* 执行当前业务步骤 */}
             <table className="table">{/* 执行当前业务步骤 */}
               <thead><tr><th>邀请码</th><th>用户</th><th>注册标识</th><th>核销时间</th></tr></thead>

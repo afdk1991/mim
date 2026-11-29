@@ -6,6 +6,7 @@ import type { Credential, PermissionView, RoleView } from '../api';
 import { createRole, deleteRole, describeError, listPermissions, listRoles, replaceRolePermissions, updateRole } from '../api'; // RBAC 接口集：角色增删改查与权限点读取（读需 rbac:read、写需 rbac:write），describeError 统一错误文案
 // 通用异步加载钩子
 import { useAsync } from '../hooks';
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 // 组件入参
 interface RolesProps {
@@ -219,8 +220,8 @@ export function Roles({ credential, permissions }: RolesProps) {
       </div> {/* 页头结束 */}
       <p className="page-desc">这里维护后台角色与权限矩阵：新建角色、按模块勾选权限点，并把角色授予用户；权限变更在下次请求即生效。</p> {/* 用途说明：一句话讲清本页能做什么 */}
       {error ? ( // 有错误时渲染错误条
-        // 全局错误条
-        <div className="error">{error}</div>
+        // 全局错误条：表单级错误，不挂重试
+        <AdminErrorBar message={error} />
       ) : null} {/* 无错误不占位 */}
       {notice ? ( // 有成功提示时渲染
         // 全局成功条
@@ -236,14 +237,14 @@ export function Roles({ credential, permissions }: RolesProps) {
           <h3>角色列表</h3> {/* 面板标题 */}
         </div> {/* 面板头结束 */}
         {state.loading ? ( // 首屏加载分支
-          // 首屏加载占位
-          <p className="muted">加载中…</p>
+          // 首屏骨架占位
+          <AdminSkeleton variant="row" count={3} />
         ) : state.error ? ( // 加载失败分支
-          // 加载失败
-          <div className="error">{describeError(state.error)}</div>
+          // 加载失败：可重试
+          <AdminErrorBar message={describeError(state.error)} onRetry={state.reload} />
         ) : roles.length === 0 ? ( // 空列表分支
           // 空态
-          <div className="empty">暂无角色</div>
+          <AdminEmptyState kind="data" title="暂无角色" hint="新建角色并勾选权限点后，可把角色授予用户。" />
         ) : ( // 正常数据分支
           <table className="table"> {/* 角色数据表 */}
             <thead> {/* 表头 */}

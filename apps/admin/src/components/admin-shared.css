@@ -1,0 +1,150 @@
+/* 后台共享展示组件样式（2026-11-29）：空态 / 错误条 / 骨架 / 字段级错误。
+   只消费 tokens.css 语义令牌，不硬钉浅色值；暗色随表面 / 状态族派生自动适配。
+   本文件由 main.tsx 在 polish 层之后引入，类名前缀 admin-* 避免与既有视图类冲突。 */
+
+/* ---------- 空态：插图位 + 标题 + 说明 + 操作槽 ---------- */
+.admin-empty {
+  display: flex; /* 纵向居中排布 */
+  flex-direction: column; /* 主方向纵向 */
+  align-items: center; /* 水平居中 */
+  gap: var(--sp-2); /* 块间距 */
+  padding: var(--sp-8) var(--sp-4); /* 上下大留白，左右卡片内距 */
+  text-align: center; /* 文案居中 */
+  color: var(--text-muted); /* 弱化文字令牌 */
+  background: var(--surface-3); /* 三级表面占位底 */
+  border: 1px dashed var(--border-strong); /* 虚线描边标识空区 */
+  border-radius: var(--radius-md); /* 圆角走令牌 */
+}
+
+.admin-empty-icon {
+  display: flex; /* 居中容纳内部占位条 */
+  align-items: center; /* 垂直居中 */
+  justify-content: center; /* 水平居中 */
+  width: 56px; /* 插图位宽 */
+  height: 56px; /* 插图位高 */
+  border-radius: var(--radius-full); /* 正圆底 */
+  background: var(--primary-soft); /* 主色淡底 */
+  color: var(--link); /* 图标主色：链接安全档 */
+  margin-bottom: var(--sp-1); /* 与标题拉开 */
+}
+
+.admin-empty-title {
+  font-size: var(--fs-md); /* 小节标题档 */
+  font-weight: var(--fw-semibold); /* 半粗 */
+  color: var(--text); /* 主文字令牌 */
+}
+
+.admin-empty-hint {
+  font-size: var(--fs-sm); /* 次要字号 */
+  line-height: var(--lh-base); /* 正文行高 */
+  max-width: 52ch; /* 说明不拉满整行 */
+}
+
+.admin-empty-action {
+  display: flex; /* 操作槽横向排布 */
+  gap: var(--sp-2); /* 按钮间距 */
+  margin-top: var(--sp-2); /* 与说明拉开 */
+  flex-wrap: wrap; /* 窄屏换行 */
+  justify-content: center; /* 居中对齐 */
+}
+
+/* ---------- 错误条：文案 + 可选重试槽 ---------- */
+.admin-error-bar {
+  display: flex; /* 文案与重试按钮横向排布 */
+  align-items: center; /* 垂直居中 */
+  justify-content: space-between; /* 两端对齐：文案左、重试右 */
+  gap: var(--sp-3); /* 文案与按钮间距 */
+  flex-wrap: wrap; /* 窄屏换行 */
+  padding: var(--sp-2) var(--sp-3); /* 内边距 */
+  border-radius: var(--radius); /* 圆角走主圆角令牌 */
+  border: 1px solid var(--danger-border); /* 危险描边令牌 */
+  background: var(--danger-soft); /* 危险淡底令牌 */
+  color: var(--danger); /* 危险文字令牌 */
+  font-size: var(--fs-sm); /* 次要字号 */
+  line-height: var(--lh-base); /* 正文行高 */
+  word-break: break-word; /* 长错误码允许换行 */
+  margin: var(--sp-3) 0; /* 上下间距 */
+}
+
+.admin-error-bar__action {
+  flex: none; /* 按钮不参与压缩 */
+}
+
+/* ---------- 骨架占位：纯 CSS 扫光，尺寸贴合真实行 / 卡 ---------- */
+.admin-skeleton {
+  display: flex; /* 纵向排布占位块 */
+  flex-direction: column; /* 主方向纵向 */
+  gap: var(--sp-3); /* 块间距 */
+}
+
+.admin-skeleton__block {
+  position: relative; /* 扫光定位参照 */
+  overflow: hidden; /* 裁掉扫光溢出 */
+  background: var(--surface-3); /* 中性占位底 */
+  border-radius: var(--control-radius); /* 控件小方角 */
+}
+
+.admin-skeleton__block::after {
+  content: ''; /* 扫光需要内容占位 */
+  position: absolute; /* 覆盖整块 */
+  inset: 0; /* 四边贴合 */
+  transform: translateX(-100%); /* 起点在左侧外 */
+  background: linear-gradient(90deg, transparent, var(--surface-2), transparent); /* 亮带 */
+  animation: admin-skeleton-sweep 1.4s var(--ease) infinite; /* 循环扫光 */
+}
+
+@keyframes admin-skeleton-sweep {
+  to { transform: translateX(100%); } /* 移到右侧外 */
+}
+
+/* 卡片形态：封面占位 + 两行文案 */
+.admin-skeleton-card {
+  display: flex; /* 纵向 */
+  flex-direction: column; /* 主方向 */
+  gap: var(--sp-2); /* 行距 */
+  padding: var(--sp-4); /* 卡片内距 */
+  background: var(--surface); /* 一级表面 */
+  border: 1px solid var(--border); /* 细描边 */
+  border-radius: var(--radius-md); /* 卡片圆角 */
+}
+
+.admin-skeleton-card .admin-skeleton__cover {
+  aspect-ratio: 16 / 7; /* 封面比例，与后台卡片观感对齐 */
+  border-radius: var(--radius-sm); /* 封面圆角 */
+}
+
+/* 行形态：标题行 + 元信息短行，对齐表格 / 台账行 */
+.admin-skeleton-row {
+  display: flex; /* 横向 */
+  align-items: center; /* 垂直居中 */
+  gap: var(--sp-3); /* 列间距 */
+  padding: var(--sp-2) 0; /* 上下留白 */
+  border-bottom: 1px solid var(--border); /* 行分隔线 */
+}
+
+.admin-skeleton-row .admin-skeleton__title { flex: 1; height: 14px; } /* 标题占位占满剩余宽度 */
+.admin-skeleton-row .admin-skeleton__meta { width: 96px; height: 12px; } /* 元信息短占位 */
+
+/* 详情形态：短分类行 + 大标题 + 多行正文 */
+.admin-skeleton-detail {
+  display: flex; /* 纵向 */
+  flex-direction: column; /* 主方向 */
+  gap: var(--sp-3); /* 块间距 */
+  padding: var(--sp-2) 0; /* 上下留白 */
+}
+
+.admin-skeleton-detail .admin-skeleton__heading { height: 24px; width: 56%; } /* 大标题占位 */
+.admin-skeleton-detail .admin-skeleton__line { height: 12px; } /* 正文行占位 */
+.admin-skeleton-detail .admin-skeleton__line--short { width: 38%; } /* 短行占位 */
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-skeleton__block::after { animation: none; } /* 降低动效偏好：只保留静态占位 */
+}
+
+/* ---------- 字段级错误：紧跟输入框的就地红字 ---------- */
+.admin-field-error {
+  color: var(--danger); /* 危险文字令牌 */
+  font-size: var(--fs-xs); /* 最小字号档 */
+  line-height: var(--lh-base); /* 正文行高 */
+  word-break: break-word; /* 长错误文案允许换行 */
+}

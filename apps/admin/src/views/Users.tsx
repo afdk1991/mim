@@ -25,6 +25,7 @@ import {
 import type { Credential, UserListRow, UserRoleRow } from '../api';
 // 通用异步加载钩子：统一处理 loading / error / reload
 import { useAsync } from '../hooks';
+import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
 // 每页条数：与后端默认上限对齐，避免单次拉取过多记录拖慢首屏
 const PAGE_SIZE = 20;
@@ -343,7 +344,7 @@ export function Users({ credential, permissions }: UsersProps) {
       </form> {/* 搜索表单结束 */}
 
       {feedback ? <p className={feedback.tone === 'success' ? 'success' : 'error'}>{feedback.text}</p> : null} {/* 操作反馈条：按 tone 渲染成功/失败样式 */}
-      {usersState.error ? <p className="error">{describeError(usersState.error)}</p> : null} {/* 用户列表请求失败时透出后端错误文案 */}
+      {usersState.error ? <AdminErrorBar message={describeError(usersState.error)} onRetry={usersState.reload} /> : null} {/* 用户列表请求失败时透出后端错误文案 */}
 
       {canWrite ? ( // 建号面板：注册关闭后唯一的账号创建入口，仅 rbac:write 可见
         <div className="panel"> {/* 面板容器：与下方列表区分 */}
@@ -428,9 +429,11 @@ export function Users({ credential, permissions }: UsersProps) {
             <span className="muted">第 {Math.floor(offset / PAGE_SIZE) + 1} 页</span> {/* 由偏移量换算的当前页码 */}
           </div> {/* 面板头结束 */}
 
-          {usersState.loading ? <p className="muted">加载中…</p> : null} {/* 加载中占位 */}
+          {usersState.loading ? <AdminSkeleton variant="row" count={3} /> : null} {/* 加载中骨架占位 */}
 
-          {!usersState.loading && users.length === 0 ? <p className="empty">没有匹配的用户</p> : null} {/* 空结果提示：与加载态互斥 */}
+          {!usersState.loading && users.length === 0 ? (
+            <AdminEmptyState kind="search" title="没有匹配的用户" hint="调整关键词或筛选条件后重新查询。" />
+          ) : null} {/* 空结果提示：与加载态互斥 */}
 
           {users.length > 0 ? ( // 有数据时渲染用户表格
             <table className="table"> {/* 用户表格 */}
@@ -529,7 +532,7 @@ export function Users({ credential, permissions }: UsersProps) {
             <h3>角色授予</h3> {/* 面板标题 */}
           </div> {/* 面板头结束 */}
 
-          {!selected ? <p className="empty">从左侧选择一个用户</p> : null} {/* 未选用户时的空态引导 */}
+          {!selected ? <AdminEmptyState kind="default" title="从左侧选择一个用户" hint="选中用户后在这里授予或撤销角色。" /> : null} {/* 未选用户时的空态引导 */}
 
           {selected ? ( // 已选用户：渲染授予表单与已授权列表
             <> {/* 片段容器：不引入额外 DOM 层级 */}
@@ -554,11 +557,13 @@ export function Users({ credential, permissions }: UsersProps) {
                 </div> {/* 表单行结束 */}
               </form> {/* 授予表单结束 */}
 
-              {rolesState.error ? <p className="error">{describeError(rolesState.error)}</p> : null} {/* 角色列表加载失败提示 */}
-              {assignedState.error ? <p className="error">{describeError(assignedState.error)}</p> : null} {/* 授权列表加载失败提示 */}
+              {rolesState.error ? <AdminErrorBar message={describeError(rolesState.error)} onRetry={rolesState.reload} /> : null} {/* 角色列表加载失败提示 */}
+              {assignedState.error ? <AdminErrorBar message={describeError(assignedState.error)} onRetry={assignedState.reload} /> : null} {/* 授权列表加载失败提示 */}
 
-              {assignedState.loading ? <p className="muted">加载中…</p> : null} {/* 授权列表加载占位 */}
-              {!assignedState.loading && assigned.length === 0 ? <p className="empty">该用户尚未授予任何角色</p> : null} {/* 无授权空态 */}
+              {assignedState.loading ? <AdminSkeleton variant="row" count={2} /> : null} {/* 授权列表加载占位 */}
+              {!assignedState.loading && assigned.length === 0 ? (
+                <AdminEmptyState kind="data" title="该用户尚未授予任何角色" hint="在上方下拉选择角色后点「授予」。" />
+              ) : null} {/* 无授权空态 */}
 
               {assigned.length > 0 ? ( // 有授权记录：渲染授权表格
                 <table className="table"> {/* 授权列表表格 */}

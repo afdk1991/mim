@@ -8,6 +8,8 @@ import { t } from '@mim/i18n';
 import type { Locale } from '@mim/i18n';
 // 引入接口客户端、错误文案翻译器、会话持久化工具
 import { api, errorText, setSession } from '../api';
+// 字段级就地校验纯函数：手机号 / 邮箱 / 口令 / 验证码规则独立成模块，可单测
+import { validateCode, validateIdentifier, validatePassword } from '../lib/auth-validators';
 // 引入登录相关类型：登录结果、身份提供方、账号区域、第三方提供方、验证码状态/题目/票据
 import type {
   CaptchaIssue,
@@ -81,6 +83,8 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
   const [busy, setBusy] = useState(false);
   // 错误提示：null 表示无错误，有值时在表单下方以红字展示
   const [error, setError] = useState<string | null>(null);
+  // 字段级就地校验错误：key 为账号 / 密码 / 验证码，空串表示通过；失焦首判、键入复校、提交兜底
+  const [fieldErrors, setFieldErrors] = useState<{ identifier?: string; password?: string; code?: string }>({});
   // 部署可用登录方式：用于在验证码通道未配置时给出明确提示，避免用户反复触发 503
   const [channels, setChannels] = useState<{ sms: boolean; email: boolean; password: boolean; register: boolean } | null>(null);
   // 第三方登录提供方清单：含未配置凭证的项，前端据此置灰而不是隐藏
@@ -320,6 +324,8 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
     setDevCode(null);
     // 清空旧错误提示，避免误导用户
     setError(null);
+    // 区域切换后两种标识格式不同，连带清掉字段级错误
+    setFieldErrors({});
   } // 代码块结束
 
   // 切换登录方式：清空两种凭证，防止残留值被误提交
@@ -334,6 +340,8 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
     setDevCode(null);
     // 清空旧错误提示
     setError(null);
+    // 方式切换后凭证字段不同，连带清掉字段级错误
+    setFieldErrors({});
   } // 代码块结束
 
   // 发起第三方授权：先向后端要授权地址，再整页跳转到提供方
@@ -381,10 +389,20 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
     } // 代码块结束
   } // 代码块结束
 
+  // 字段级校验规则抽取在纯函数模块 ../lib/auth-validators，便于独立单测；本视图只负责失焦 / 键入 / 提交三态触发与错误就近展示
+
   // 表单提交：按当前模式走密码登录或验证码登录
   async function submit(event: FormEvent) {
     // 阻止浏览器默认提交导致的整页刷新
     event.preventDefault();
+    // 前端就地校验兜底：按当前模式校验账号 / 密码 / 验证码，命中错误就近展示并中断提交，不清空已填内容
+    const nextFieldErrors = {
+      identifier: validateIdentifier(provider, identifier, locale), // 账号标识
+      password: mode !== 'code' ? validatePassword(mode, password, locale) : undefined, // 非验证码方式才校验口令
+      code: mode === 'code' ? validateCode(code, locale) : undefined, // 验证码方式才校验验证码
+    };
+    setFieldErrors(nextFieldErrors); // 写入字段级错误
+    if (nextFieldErrors.identifier || nextFieldErrors.password || nextFieldErrors.code) return; // 有错误：不发起请求
     // 验证码未完成时阻断提交，避免把空票据发给后端
     if (!captchaReady()) {
       setError(locale === 'en-US' ? 'Please complete the security verification.' : '请先完成安全验证。');
@@ -540,17 +558,24 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
             <input
               // 受控值绑定 identifier
               value={identifier}
-              // 每次输入同步回状态
-              onChange={(event) => setIdentifier(event.target.value)}
+              // 每次输入同步回状态；已有字段错误时键入即复校，未报错前不抢跑失焦首判
+              onChange={(event) => {
+                setIdentifier(event.target.value);
+                if (fieldErrors.identifier) setFieldErrors((prev) => ({ ...prev, identifier: validateIdentifier(provider, event.target.value, locale) }));
+              }}
+              // 失焦首判：离开输入框即做一次就地校验
+              onBlur={() => setFieldErrors((prev) => ({ ...prev, identifier: validateIdentifier(provider, identifier, locale) }))}
               // 占位示例：手机号或邮箱格式
               placeholder={provider === 'phone' ? '13800138000' : 'you@example.com'}
               // 提示浏览器按用户名做自动填充
               autoComplete="username"
               // 必填，交给浏览器做基础校验
               required
-              // 错误提示通过 aria-describedby 关联到表单错误段
-              aria-describedby="auth-form-error"
+              // 校验失败就近标注：aria-invalid + 错误段 aria-describedby
+              aria-invalid={Boolean(fieldErrors.identifier)}
+              aria-describedby={fieldErrors.identifier ? 'auth-error-identifier' : 'auth-form-error'}
             />{/* 账号输入框结束 */}
+            {fieldErrors.identifier && <p className="is-error" id="auth-error-identifier" role="alert">{fieldErrors.identifier}</p>}{/* 字段级错误：就近挂在输入框下方 */}
           </label>{/* 结束账号输入项 */}
 
           {mode !== 'code' ? ( // 密码模式展示密码输入框，验证码模式换成验证码行
@@ -559,17 +584,24 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
               <input
                 // 受控值绑定 password
                 value={password}
-                // 每次输入同步回状态
-                onChange={(event) => setPassword(event.target.value)}
+                // 每次输入同步回状态；已有字段错误时键入即复校
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: validatePassword(mode, event.target.value, locale) }));
+                }}
+                // 失焦首判
+                onBlur={() => setFieldErrors((prev) => ({ ...prev, password: validatePassword(mode, password, locale) }))}
                 // 密码类型，输入内容以圆点显示
                 type="password"
                 // 登录提示填充当前密码；注册时提示浏览器生成新口令
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                 // 必填
                 required
-                // 错误提示通过 aria-describedby 关联到表单错误段
-                aria-describedby="auth-form-error"
+                // 校验失败就近标注：aria-invalid + 错误段 aria-describedby
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? 'auth-error-password' : 'auth-form-error'}
               />{/* 密码输入框结束 */}
+              {fieldErrors.password && <p className="is-error" id="auth-error-password" role="alert">{fieldErrors.password}</p>}{/* 字段级错误：就近挂在输入框下方 */}
             </label> // 结束密码输入项
           ) : (
             <label>{/* 验证码模式：验证码输入框与发送按钮同行 */}
@@ -578,8 +610,13 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
                 <input
                   // 受控值绑定 code
                   value={code}
-                  // 每次输入同步回状态
-                  onChange={(event) => setCode(event.target.value)}
+                  // 每次输入同步回状态；已有字段错误时键入即复校
+                  onChange={(event) => {
+                    setCode(event.target.value);
+                    if (fieldErrors.code) setFieldErrors((prev) => ({ ...prev, code: validateCode(event.target.value, locale) }));
+                  }}
+                  // 失焦首判
+                  onBlur={() => setFieldErrors((prev) => ({ ...prev, code: validateCode(code, locale) }))}
                   // 六位数字验证码的占位示例
                   placeholder="000000"
                   // 移动端唤起数字键盘
@@ -588,9 +625,11 @@ export function Login({ onLogin, embedded = false, notice = null }: Props) {
                   maxLength={6}
                   // 必填
                   required
-                  // 错误提示通过 aria-describedby 关联到表单错误段
-                  aria-describedby="auth-form-error"
+                  // 校验失败就近标注：aria-invalid + 错误段 aria-describedby
+                  aria-invalid={Boolean(fieldErrors.code)}
+                  aria-describedby={fieldErrors.code ? 'auth-error-code' : 'auth-form-error'}
                 />{/* 验证码输入框结束 */}
+                {fieldErrors.code && <p className="is-error" id="auth-error-code" role="alert">{fieldErrors.code}</p>}{/* 字段级错误：就近挂在输入框下方 */}
                 <button
                   // 发送验证码按钮：普通按钮，避免触发表单提交
                   type="button"

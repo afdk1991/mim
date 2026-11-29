@@ -7,6 +7,7 @@ import { describeError } from '../api'; // 统一错误描述
 import type { Credential } from '../api'; // 请求凭证
 import { diffOptions, getSiteOptions, resetSiteOptions, saveSiteOptions } from '../api-site-options'; // 站点选项读写
 import type { OptionField, OptionGroup, OptionTab, OptionValue, OptionValues } from '../api-site-options'; // 结构与取值类型
+import { AdminErrorBar } from '../components'; // 共享错误条组件
 
 /** 页签内的分组卡片：渲染分组说明与逐字段控件 */
 function GroupCard(props: {
@@ -20,7 +21,7 @@ function GroupCard(props: {
   const { group, values, canWrite, busy, onChange, onResetGroup } = props; // 解构入参
   return (
     <section className="card">
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 'var(--sp-3)' }}>
         <div>
           <h3 style={{ margin: 0 }}>{group.label}</h3>
           {group.description ? <p className="page-desc" style={{ margin: '6px 0 0' }}>{group.description}</p> : null}
@@ -29,7 +30,7 @@ function GroupCard(props: {
           恢复默认
         </button>
       </div>
-      <div className="form" style={{ marginTop: 12 }}>
+      <div className="form" style={{ marginTop: 'var(--sp-3)' }}>
         {group.fields.map((field) => (
           <FieldRow
             key={field.key}
@@ -258,7 +259,7 @@ export function SiteOptions({ credential, permissions }: Props) {
           <h1>站点选项</h1>
           <p className="page-desc">Global & Features：站点图标、SEO、布局、搜索、移动 Tab、悬浮按钮、多语言、社交分享、邮件与自定义代码。</p>
         </header>
-        <p className="error">{error ?? '站点选项读取失败'}</p>
+        <AdminErrorBar message={error ?? '站点选项读取失败'} />
       </div>
     ); // 失败态保留页头
   } // 空结构分支结束
@@ -272,7 +273,7 @@ export function SiteOptions({ credential, permissions }: Props) {
         <p className="page-desc">Global & Features：站点图标、SEO、布局、搜索、移动 Tab、悬浮按钮、多语言、社交分享、邮件与自定义代码。保存即时生效，前台按公开字段渲染。</p>
       </header>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 14 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--sp-2)', alignItems: 'center', marginBottom: 14 }}>
         {tabs.map((tab) => (
           <button
             key={tab.key}
@@ -295,7 +296,7 @@ export function SiteOptions({ credential, permissions }: Props) {
         </button>
       </div>
 
-      {error ? <p className="error">{error}</p> : null}
+      {error ? <AdminErrorBar message={error} /> : null}
       {notice ? <p className="muted">{notice}</p> : null}
 
       <div className="cards" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>

@@ -13,6 +13,7 @@ import { navigatePath, pathOf } from '../router'; // 资讯条目详情深链接
 import type { Locale } from '@mim/i18n'; // 语言类型
 import { api, errorText } from '../api'; // 接口客户端与错误文案翻译
 import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明
+import { ListSkeleton } from '../components/list-skeleton'; // 列表骨架统一组件
 import type { // 引入依赖、类型或本地模块绑定
   AnnouncementItem,
   ChangelogItem,
@@ -415,7 +416,7 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
       </nav>
 
       {!loaded ? (
-        <p className="hint">{tr(locale, '加载中…', 'Loading…')}</p>
+        <ListSkeleton count={4} variant="row" /> // 首屏行骨架：各栏目加载完成原位替换
       ) : tab === 'announcements' && sortedAnnouncements.length === 0 ? (
         <EmptyState kind="post" title={tr(locale, '暂无公告', 'No announcements')} />
       ) : tab === 'changelog' && sortedChangelog.length === 0 ? (
