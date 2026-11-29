@@ -152,15 +152,42 @@ export function getMyRealname(db: Db, userId: string): RealnameView | null { // 
   return row ? toView(row) : null; // 视图或空
 } // getMyRealname 结束
 
-/** 管理端待审队列：按提交时间升序，先到先审 */
-export function listPendingRealnames(db: Db, limit = 50): Array<RealnameView & { user_id: string }> { // 队列条目带归属用户
+/** 实名队列查询选项 */
+export interface RealnameListOptions { // 只读查询选项
+  status?: string; // 审核状态：pending / approved / rejected；缺省全部
+  limit?: number; // 每页条数
+  offset?: number; // 偏移量
+} // RealnameListOptions 结束
+
+/** 管理端实名队列：按提交时间升序，支持状态筛选与分页；脱敏口径不变 */
+export function listRealnames(db: Db, opts: RealnameListOptions = {}): Array<RealnameView & { user_id: string }> { // 队列条目带归属用户
+  const where: string[] = []; // 动态条件
+  const params: unknown[] = []; // 绑定值
+  if (opts.status) { where.push('status = ?'); params.push(opts.status); } // 状态精确匹配
+  const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+  const limit = opts.limit ?? 50; // 每页缺省 50
+  const offset = opts.offset ?? 0; // 偏移缺省 0
   const rows = db // 查询起点
     .prepare( // 预编译队列语句
       `SELECT id, user_id, id_type, name_masked, id_last4, provider, status, reject_reason, reviewed_at, created_at
-         FROM realname_records WHERE status = 'pending' ORDER BY created_at ASC LIMIT ?`, // 先到先审
+         FROM realname_records${whereSql} ORDER BY created_at ASC LIMIT ? OFFSET ?`, // 先到先审 + 分页
     ) // prepare 结束
-    .all(limit) as Array<Record<string, unknown>>; // 行集合
+    .all(...params, limit, offset) as Array<Record<string, unknown>>; // 行集合
   return rows.map((row) => ({ ...toView(row), user_id: String(row.user_id) })); // 补 user_id 后映射视图
+} // listRealnames 结束
+
+/** 统计实名记录总数；可按状态收敛，与 listRealnames 同 WHERE 口径 */
+export function countRealnames(db: Db, status?: string): number { // 只读计数
+  const where: string[] = []; // 动态条件
+  const params: unknown[] = []; // 绑定值
+  if (status) { where.push('status = ?'); params.push(status); } // 状态精确匹配
+  const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+  return (db.prepare(`SELECT COUNT(*) AS n FROM realname_records${whereSql}`).get(...params) as { n: number }).n; // 总数
+} // countRealnames 结束
+
+/** 管理端待审队列（兼容旧调用方）：仅 pending，按提交时间升序先到先审 */
+export function listPendingRealnames(db: Db, limit = 50): Array<RealnameView & { user_id: string }> { // 队列条目带归属用户
+  return listRealnames(db, { status: 'pending', limit }); // 复用通用队列实现
 } // listPendingRealnames 结束
 
 /** 管理端审核：通过 / 驳回；驳回必须带原因 */

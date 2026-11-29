@@ -81,3 +81,38 @@ describe('卡密物理删除', () => {
     expect(anonymous.status).toBe(401); // 后台写操作必须鉴权
   });
 });
+
+describe('卡密列表状态筛选 / 分页与统计口径（#19）', () => {
+  /** 直查某状态计数，作为列表 total 与 stats 的对照口径 */
+  function countWhere(sql: string, ...params: unknown[]): number {
+    return (db.prepare(sql).get(...params) as { n: number }).n; // 单值 COUNT
+  } // countWhere 结束
+
+  it('status 筛选收敛、分页连续；stats 聚合跨全量不变；匿名 401', async () => {
+    insertCard('MIM-U1', 'unused'); // 未使用
+    insertCard('MIM-U2', 'unused'); // 未使用
+    insertCard('MIM-K1', 'used'); // 已兑换
+    insertCard('MIM-V1', 'unused', true); // 已作废
+
+    const anon = await request(app).get('/api/v1/admin/cards'); // 匿名
+    expect(anon.status).toBe(401); // 后台读同样要求鉴权
+
+    const all = await request(app).get('/api/v1/admin/cards').set(ADMIN_HEADERS);
+    expect(all.status).toBe(200); // 授权可读
+    // stats 跨全量聚合，与库内直查口径一致（不含状态筛选）
+    expect(all.body.stats.unused).toBe(countWhere("SELECT COUNT(*) AS n FROM wallet_cards WHERE status = 'unused' AND voided_at IS NULL"));
+    expect(all.body.stats.used).toBe(countWhere("SELECT COUNT(*) AS n FROM wallet_cards WHERE status = 'used'"));
+    expect(all.body.stats.voided).toBe(countWhere('SELECT COUNT(*) AS n FROM wallet_cards WHERE voided_at IS NOT NULL'));
+
+    const unused = await request(app).get('/api/v1/admin/cards').set(ADMIN_HEADERS).query({ status: 'unused' });
+    expect(unused.body.total).toBe(countWhere("SELECT COUNT(*) AS n FROM wallet_cards WHERE status = 'unused' AND voided_at IS NULL")); // 未使用筛选收敛
+    const used = await request(app).get('/api/v1/admin/cards').set(ADMIN_HEADERS).query({ status: 'used' });
+    expect(used.body.total).toBe(countWhere("SELECT COUNT(*) AS n FROM wallet_cards WHERE status = 'used'")); // 已兑换筛选收敛
+    const voided = await request(app).get('/api/v1/admin/cards').set(ADMIN_HEADERS).query({ status: 'voided' });
+    expect(voided.body.total).toBe(countWhere('SELECT COUNT(*) AS n FROM wallet_cards WHERE voided_at IS NOT NULL')); // 作废筛选收敛
+
+    const page = await request(app).get('/api/v1/admin/cards').set(ADMIN_HEADERS).query({ limit: 2, offset: 0 });
+    expect(page.body.cards).toHaveLength(2); // 当页两条
+    expect(page.body.total).toBe(all.body.stats.total); // 分页不改变全量 total
+  });
+});

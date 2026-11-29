@@ -3,9 +3,12 @@ import { useState } from 'react'; // 批量生成表单与最近一批回显
 import { describeError } from '../api'; // 统一错误文案
 import type { Credential } from '../api'; // 凭证类型
 import { createAdminCardBatch, deleteAdminCard, listAdminCards, voidAdminCard } from '../api-shop-admin'; // 卡密四类操作
-import type { AdminCard } from '../api-shop-admin'; // 卡密视图类型
+import type { AdminCard, CardStatusFilter } from '../api-shop-admin'; // 卡密视图与状态筛选类型
 import { useAsync } from '../hooks'; // 统一异步加载
 import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗
+
+/** 每页条数：卡密台账分页口径 */
+const PAGE_SIZE = 20;
 
 /** 入参：凭证与实时权限码 */
 interface Props {
@@ -38,7 +41,16 @@ function cardState(row: AdminCard): { label: string; className: string } {
 /** 卡密面板：嵌在商品管理的「卡密」页签内 */
 export function Cards({ credential, permissions }: Props) {
   const canWrite = permissions.includes('commerce:write'); // 与后端 requireCommerceWrite 对齐
-  const state = useAsync(() => listAdminCards(credential), [credential]); // 最近 500 张 + 统计
+  // 状态筛选草稿：点查询才写入生效条件
+  const [statusDraft, setStatusDraft] = useState<'' | CardStatusFilter>('');
+  const [appliedStatus, setAppliedStatus] = useState<'' | CardStatusFilter>('');
+  // 分页偏移
+  const [offset, setOffset] = useState(0);
+  // 卡密列表：状态 / 分页变化时重新请求；stats 为全量聚合，不随筛选分页变化
+  const state = useAsync(
+    () => listAdminCards(credential, { status: appliedStatus || undefined, limit: PAGE_SIZE, offset }),
+    [credential, appliedStatus, offset],
+  );
   const [busy, setBusy] = useState(false); // 写操作进行中
   const [notice, setNotice] = useState(''); // 成功提示
   const [error, setError] = useState(''); // 接口错误
@@ -46,10 +58,24 @@ export function Cards({ credential, permissions }: Props) {
   const [count, setCount] = useState('10'); // 生成张数
   const [errors, setErrors] = useState<Record<string, string>>({}); // 字段错误
   const [batch, setBatch] = useState<AdminCard[]>([]); // 最近一批生成的卡密
-  const cards = state.data?.cards ?? []; // 最近 500 张
-  const stats = state.data?.stats; // 用量统计
+  const cards = state.data?.cards ?? []; // 当前页卡密
+  const stats = state.data?.stats; // 全量用量统计（跨筛选 / 分页聚合）
+  const total = state.data?.total ?? 0; // 同条件总数
   // 待作废卡密：非空时弹出共享确认弹窗，确认后才走作废接口
   const [confirmVoid, setConfirmVoid] = useState<AdminCard | null>(null);
+
+  /** 提交卡密状态筛选：草稿写入生效条件并回到第一页 */
+  function applyCardFilter() {
+    setAppliedStatus(statusDraft);
+    setOffset(0);
+  } // applyCardFilter 结束
+
+  /** 重置卡密状态筛选：清空草稿与生效条件，回到第一页 */
+  function resetCardFilter() {
+    setStatusDraft('');
+    setAppliedStatus('');
+    setOffset(0);
+  } // resetCardFilter 结束
 
   /** 本地复制文本：逐条 / 批量复制都走剪贴板，不新增导出端点；失败给可读提示 */
   async function copyText(text: string, label: string) {
@@ -184,6 +210,20 @@ export function Cards({ credential, permissions }: Props) {
           </button>
         </div>
 
+        {/* 服务端状态筛选：未使用 / 已兑换 / 已作废，点查询后生效；不提供明文批量导出端点 */}
+        <div className="form inline">
+          <label>状态
+            <select value={statusDraft} onChange={(event) => setStatusDraft(event.target.value as '' | CardStatusFilter)}>
+              <option value="">全部</option>
+              <option value="unused">未使用</option>
+              <option value="used">已兑换</option>
+              <option value="voided">已作废</option>
+            </select>
+          </label>
+          <button type="button" className="btn primary" onClick={applyCardFilter}>查询</button>
+          <button type="button" className="btn ghost" onClick={resetCardFilter}>重置</button>
+        </div>
+
         <div className="hint">作废：保留台账并把卡密标记为不可兑换，可随时回查；删除：从数据库物理清除、不可恢复，仅未兑换或已作废的卡密可删（用于清理测试或探针记录）。删除会写入审计流水。</div>
 
         {state.loading ? <AdminSkeleton variant="row" count={3} /> : null}
@@ -263,7 +303,14 @@ export function Cards({ credential, permissions }: Props) {
           </table>
         ) : null}
 
-        {cards.length > 0 ? <div className="hint">仅展示最近 500 张；更早的卡密请按需在数据库中检索。</div> : null}
+        {/* 卡密分页条：上一页 / 当前区间 / 下一页；统计仍为全量口径 */}
+        <div className="pager">
+          <button className="btn ghost" type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</button>
+          <span className="muted">{total === 0 ? '0 / 0' : `${offset + 1}-${Math.min(offset + PAGE_SIZE, total)} / ${total}`}</span>
+          <button className="btn ghost" type="button" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>下一页</button>
+        </div>
+
+        {cards.length > 0 ? <div className="hint">当前页为服务端分页结果；卡密明文不提供批量导出，复制仅用于当前页分发核对。</div> : null}
       </section>
 
       {/* 作废确认：共享弹窗替代原生 confirm，确认后才走作废接口 */}

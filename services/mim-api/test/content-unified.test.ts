@@ -80,6 +80,46 @@ describe('统一内容与消息域', () => {
     expect(row.body).toContain('商城卡片加封面'); // 正文同步刷新
   });
 
+  it('快照详情回 200 且 metrics 为对象；不存在条目回 404 NOT_FOUND', async () => {
+    const list = await request(app).get('/api/v1/content/items?limit=200'); // 先取列表拿真实主键
+    expect(list.status).toBe(200); // 内容流公开
+    expect(list.body.items.length).toBeGreaterThan(0); // 种子回填已有条目
+    const first = list.body.items[0] as { id: string }; // 取第一条主键
+    const res = await request(app).get(`/api/v1/content/items/${first.id}`); // 读快照详情
+    expect(res.status).toBe(200); // 已发布快照可读
+    expect(res.body.item.id).toBe(first.id); // 主键一致
+    expect(res.body.item.metrics).toBeTypeOf('object'); // metrics_json 解析为对象
+    expect(res.body.item).toHaveProperty('source'); // 来源字段回传
+    expect(res.body.item).toHaveProperty('body'); // 正文快照回传
+    const missing = await request(app).get('/api/v1/content/items/ci_no_such_item'); // 不存在主键
+    expect(missing.status).toBe(404); // 与未发布同响应
+    expect(missing.body.code).toBe('NOT_FOUND'); // 统一 404 信封
+  });
+
+  it('列表 total 为真实 COUNT(*)，翻页连续不重叠；非法 kind 回 400', async () => {
+    const first = await request(app).get('/api/v1/content/items?limit=5'); // 第一页
+    expect(first.status).toBe(200); // 可读
+    expect(first.body.items).toHaveLength(5); // 单页 5 条
+    expect(first.body.total).toBeGreaterThanOrEqual(5); // total 为全量条数，不随单页截断
+    const second = await request(app).get('/api/v1/content/items?limit=5&offset=5'); // 第二页
+    expect(second.body.items).toHaveLength(5); // 第二页 5 条
+    const firstIds = (first.body.items as Array<{ id: string }>).map((i) => i.id); // 第一页主键
+    const secondIds = (second.body.items as Array<{ id: string }>).map((i) => i.id); // 第二页主键
+    expect(firstIds.filter((id) => secondIds.includes(id))).toHaveLength(0); // 两页不重叠
+    const beyond = await request(app).get(`/api/v1/content/items?limit=5&offset=${first.body.total}`); // 越过末尾
+    expect(beyond.body.items).toHaveLength(0); // 末页之后为空
+    const bad = await request(app).get('/api/v1/content/items?kind=bogus'); // 非法形态枚举
+    expect(bad.status).toBe(400); // 校验拦截
+    expect(bad.body.code).toBe('VALIDATION_FAILED'); // 统一校验错误信封
+  });
+
+  it('kind=video 筛选收敛到视频条目', async () => {
+    const res = await request(app).get('/api/v1/content/items?kind=video&limit=50'); // 按视频形态过滤
+    expect(res.status).toBe(200); // 可读
+    expect(res.body.items.length).toBeGreaterThan(0); // 种子含视频帖
+    expect((res.body.items as Array<{ kind: string }>).every((i) => i.kind === 'video')).toBe(true); // 只回视频条目
+  });
+
   it('回填幂等：重复执行不新增内容、会话与消息', async () => {
     const user = await newUser(); // 用户
     db.prepare(`INSERT INTO circles (id, slug, name, owner_id, created_at) VALUES ('c-idem-1', 'idem-circle', '幂等圈子', ?, '2026-11-10T00:00:00.000Z')`).run(user.userId); // 圈子

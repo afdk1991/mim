@@ -317,7 +317,9 @@ const READ_PATHS = [
   '/api/v1/shop/products',
   '/api/v1/content/items',
   '/api/v1/announcements',
+  '/api/v1/announcements/ann-seed-gray-release',
   '/api/v1/changelog',
+  '/api/v1/changelog/cl-seed-010',
   '/api/v1/changelog/versions',
   '/api/v1/promotions',
   '/api/v1/community/gallery/items',
@@ -421,6 +423,28 @@ async function probe(name, method, path, expect) {
 }
 
 for (const path of READ_PATHS) await probe('匿名可读 ' + path + ' 返回 200', 'GET', path, 200);
+// 统一内容快照详情：主键来自公开列表首条，避免硬编码快照 id；不存在主键必须回 404 NOT_FOUND
+const contentList = await request('GET', '/api/v1/content/items?limit=1');
+const contentFirst = contentList.body && Array.isArray(contentList.body.items) ? contentList.body.items[0] : null;
+if (contentFirst && contentFirst.id) {
+  const contentDetail = await request('GET', '/api/v1/content/items/' + contentFirst.id);
+  results.push({
+    name: '公开读 /content/items/:id 种子快照详情返回 200',
+    ok: contentDetail.status === 200 && contentDetail.body && contentDetail.body.item && contentDetail.body.item.id === contentFirst.id,
+    detail: 'status ' + contentDetail.status,
+  });
+} else {
+  results.push({ name: '公开读 /content/items/:id 种子快照详情返回 200', ok: false, detail: '公开列表未取到快照条目' });
+}
+const contentMissing = await request('GET', '/api/v1/content/items/ci_no_such_gate');
+results.push({
+  name: '公开读 /content/items/:id 不存在条目返回 404 NOT_FOUND',
+  ok: contentMissing.status === 404 && codeOf(contentMissing.body) === 'NOT_FOUND',
+  detail: 'status ' + contentMissing.status + ' / code ' + String(codeOf(contentMissing.body)),
+});
+// 公告 / 更新日志详情：草稿、归档、不存在一律 404，不向匿名泄露内部草稿存在性
+await probe('公告详情不存在主键返回 404', 'GET', '/api/v1/announcements/no-such-ann-gate', 404);
+await probe('更新日志详情不存在主键返回 404', 'GET', '/api/v1/changelog/no-such-entry-gate', 404);
 for (const path of AUTH_READ_PATHS) await probe('个人 / 交易读 ' + path + ' 返回 401', 'GET', path, 401);
 for (const item of WRITE_CASES) await probe('写操作 ' + item[0] + ' ' + item[1] + ' 返回 401', item[0], item[1], 401);
 for (const path of REMOVED_PATHS) await probe('已下线旧地址 ' + path + ' 返回 404', 'GET', path, 404);
@@ -605,6 +629,11 @@ results.push({
 });
 await probe('后台 GET /api/v1/admin/me 返回 401', 'GET', '/api/v1/admin/me', 401);
 await probe('后台 GET /api/v1/admin/shop/products 返回 401', 'GET', '/api/v1/admin/shop/products', 401);
+// 三轮新增后台只读端点：匿名无凭证一律 401（requirePermission 先于处理器拦截，占位 id 不影响断言）
+await probe('后台 GET /api/v1/admin/overview 返回 401', 'GET', '/api/v1/admin/overview', 401);
+await probe('后台 GET /api/v1/admin/audit-logs/export 返回 401', 'GET', '/api/v1/admin/audit-logs/export', 401);
+await probe('后台 GET /api/v1/admin/growth-dm/campaigns/1/deliveries 返回 401', 'GET', '/api/v1/admin/growth-dm/campaigns/1/deliveries', 401);
+await probe('后台 GET /api/v1/admin/shipments/1 返回 401', 'GET', '/api/v1/admin/shipments/1', 401);
 
 server.close();
 console.log('__AUTH_GATE_RESULT__' + JSON.stringify(results));

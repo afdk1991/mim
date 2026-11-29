@@ -81,3 +81,34 @@ describe('inspectIndexes 索引巡检', () => { // 调用 describe 并处理其�
     expect(audit.slowCandidates.length).toBeGreaterThan(0); // 断言：校验响应字段与冻结契约一致
   }); // 代码块结束
 }); // 代码块结束
+
+describe('GET /reports/admin 后台举报队列（#23）', () => {
+  const ADMIN_TOKEN = 'reports-admin-token'; // 引导管理令牌
+
+  it('offset + 真实 total，缺省 pending；分页连续；匿名 401', async () => {
+    const app = createApp({ db, jwtSecret: JWT_SECRET, env: { MIM_ADMIN_TOKEN: ADMIN_TOKEN } }); // 装配真实应用
+    const now = new Date().toISOString(); // 统一时间戳
+    db.prepare("INSERT INTO users (id, region, created_at, updated_at) VALUES ('u-rep-1', 'cn', ?, ?)").run(now, now); // 最小用户行满足外键
+    db.prepare( // 待处理举报
+      `INSERT INTO content_reports (id, reporter_id, target_type, target_id, reason, status, created_at, updated_at)
+       VALUES ('cr-1', 'u-rep-1', 'thread', 't1', '举报一', 'pending', ?, ?)`,
+    ).run(now, now);
+    db.prepare( // 已结案举报
+      `INSERT INTO content_reports (id, reporter_id, target_type, target_id, reason, status, created_at, updated_at)
+       VALUES ('cr-2', 'u-rep-1', 'thread', 't2', '举报二', 'resolved', ?, ?)`,
+    ).run(now, now);
+
+    const anon = await request(app).get('/api/v1/reports/admin'); // 匿名
+    expect(anon.status).toBe(401); // 未登录 401
+
+    const pending = await request(app).get('/api/v1/reports/admin').set('x-admin-token', ADMIN_TOKEN); // 缺省 pending
+    expect(pending.status).toBe(200); // 授权可读
+    expect(pending.body.total).toBe(1); // 仅待处理 1 条
+    expect(pending.body.items).toHaveLength(1); // 当页一条
+
+    const all = await request(app).get('/api/v1/reports/admin').set('x-admin-token', ADMIN_TOKEN).query({ status: 'all' });
+    expect(all.body.total).toBe(2); // 全部举报 2 条
+    const page = await request(app).get('/api/v1/reports/admin').set('x-admin-token', ADMIN_TOKEN).query({ status: 'all', limit: 1, offset: 0 });
+    expect(page.body.items).toHaveLength(1); // 分页当页一条，total 与当页解耦
+  });
+});

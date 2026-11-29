@@ -4,6 +4,14 @@
  * 只放类型声明，无任何运行时副作用；request.ts 与 endpoints.ts 都从这里取类型。
  */
 
+/** 通用分页包装：与后端 `{ items, total, offset, limit }` 同构；total 为同过滤条件下的真实 COUNT(*)。 */
+export interface Page<T> {
+  items: T[]; // 当前页条目
+  total: number; // 命中总数（同 WHERE 真实计数，不再用 items.length 假计数）
+  offset: number; // 实际偏移（0 起算，非法 / 负值后端回落 0）
+  limit: number; // 实际页长
+} // Page 分页包装结束
+
 /**
  * Mim Web API 客户端。
  * 对齐 services/mim-api 契约：Bearer 鉴权、refresh 轮换、写操作强制 Idempotency-Key、
@@ -436,8 +444,8 @@ export interface ShopOrder { // 商城订单
 
 // ---------- 统一交易域（commerce/orders）只读视图，与服务端 commerce/unified.ts 一一对应 ----------
 
-/** 统一订单来源产线：shop 实物卡密 / asset 付费资产 */
-export type UnifiedOrderSource = 'shop' | 'asset';
+/** 统一订单来源产线：shop 实物卡密 / asset 付费资产 / community 社区交易（与后端 parseSource 枚举一致） */
+export type UnifiedOrderSource = 'shop' | 'asset' | 'community';
 
 export interface UnifiedOrderItem { // 统一订单明细行
   id: string; // 明细主键
@@ -642,6 +650,7 @@ export interface ContentFeedItem {
   summary: string; // 摘要
   body: string; // 正文
   status: string; // 状态
+  metrics?: Record<string, number>; // 互动指标（浏览 / 点赞 / 评论等，解析自 metrics_json；脏 JSON 后端降级空对象，列表端可能缺省）
   created_at: string; // 发布时间
   updated_at: string; // 更新时间
 } // 统一内容条目结束

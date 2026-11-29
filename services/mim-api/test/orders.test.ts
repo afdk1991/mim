@@ -73,6 +73,31 @@ describe('统一交易域：回填与只读视图', () => {
     expect(bad.body.code).toBe('VALIDATION_FAILED'); // 统一校验错误信封
   });
 
+  it('订单列表 total 为真实 COUNT(*)，翻页连续；source 过滤后 total 同步收敛', async () => {
+    const { token, userId } = await newUser(); // 建一个独立账号
+    const shopRow = db.prepare('SELECT id, price_cents FROM shop_products LIMIT 1').get() as { id: string; price_cents: number }; // 取一个种子商品
+    db.prepare(
+      `INSERT INTO shop_orders (id, user_id, product_id, quantity, amount_cents, discount_cents, payable_cents, status, created_at, paid_at)
+       VALUES ('so-page-1', ?, ?, 1, ?, 0, ?, 'delivered', '2026-11-02T00:00:00.000Z', '2026-11-02T00:00:30.000Z')`,
+    ).run(userId, shopRow.id, shopRow.price_cents, shopRow.price_cents); // 实物线一笔
+    const assetRow = db.prepare('SELECT id, price_cents FROM paid_assets LIMIT 1').get() as { id: string; price_cents: number }; // 取一个付费资产
+    db.prepare(
+      `INSERT INTO asset_purchases (id, user_id, asset_id, amount_cents, created_at)
+       VALUES ('ap-page-1', ?, ?, ?, '2026-11-03T00:00:00.000Z')`,
+    ).run(userId, assetRow.id, Math.max(assetRow.price_cents, 100)); // 资产线一笔
+    backfillUnifiedCommerce(db); // 手动补回填
+    const first = await request(app).get('/api/v1/commerce/orders?limit=1').set('Authorization', `Bearer ${token}`); // 第一页
+    expect(first.status).toBe(200); // 登录后可读
+    expect(first.body.total).toBe(2); // 真实总条数，不再用 items.length 假计数
+    expect(first.body.items).toHaveLength(1); // 单页 1 条
+    const second = await request(app).get('/api/v1/commerce/orders?limit=1&offset=1').set('Authorization', `Bearer ${token}`); // 第二页
+    expect(second.body.items).toHaveLength(1); // 第二页 1 条
+    expect(second.body.items[0].id).not.toBe(first.body.items[0].id); // 两页主键不重叠
+    const shopOnly = await request(app).get('/api/v1/commerce/orders?source=shop').set('Authorization', `Bearer ${token}`); // 实物线过滤
+    expect(shopOnly.body.total).toBe(1); // 过滤后 total 同步收敛
+    expect(shopOnly.body.items[0].source).toBe('shop'); // 只剩实物线
+  });
+
   it('回填幂等：重复执行不新增行，也不改动既有订单', async () => {
     const { userId } = await newUser(); // 用户
     db.prepare(

@@ -87,10 +87,30 @@ function validateNumbers(kind: CouponKind, valueRaw: string, minRaw: string, max
   return { errors, value, minCents, maxUses }; // 汇总校验结果
 }
 
+/** 每页条数：优惠码台账分页口径 */
+const PAGE_SIZE = 20;
+
 /** 优惠码面板：嵌在商品管理的「优惠码」页签内 */
 export function Coupons({ credential, permissions }: Props) {
   const canWrite = permissions.includes('commerce:write'); // 与后端 requireCommerceWrite 对齐
-  const state = useAsync(() => listAdminCoupons(credential), [credential]); // 全量列表（含停用）
+  // 筛选草稿：编码 LIKE + 启停；点查询才写入生效条件
+  const [codeDraft, setCodeDraft] = useState('');
+  const [activeDraft, setActiveDraft] = useState<'' | 'true' | 'false'>('');
+  // 已生效筛选
+  const [appliedCode, setAppliedCode] = useState('');
+  const [appliedActive, setAppliedActive] = useState<'' | 'true' | 'false'>('');
+  // 分页偏移
+  const [offset, setOffset] = useState(0);
+  // 优惠码列表：筛选 / 分页变化时重新请求，回读真实 total
+  const state = useAsync(
+    () => listAdminCoupons(credential, {
+      code: appliedCode || undefined,
+      active: appliedActive === '' ? undefined : appliedActive === 'true',
+      limit: PAGE_SIZE,
+      offset,
+    }),
+    [credential, appliedCode, appliedActive, offset],
+  );
   const [busy, setBusy] = useState(false); // 写操作进行中
   const [notice, setNotice] = useState(''); // 成功提示
   const [error, setError] = useState(''); // 接口错误
@@ -101,7 +121,24 @@ export function Coupons({ credential, permissions }: Props) {
   const [editErrors, setEditErrors] = useState<Record<string, string>>({}); // 编辑字段错误
   // 待删除优惠码：非空时弹出共享确认弹窗，确认后才走删除接口
   const [confirmDelete, setConfirmDelete] = useState<AdminCoupon | null>(null);
-  const rows = state.data ?? []; // 列表数据
+  const rows = state.data?.coupons ?? []; // 当前页优惠码
+  const total = state.data?.total ?? 0; // 同条件匹配总数
+
+  /** 提交优惠码筛选：草稿写入生效条件并回到第一页 */
+  function applyCouponFilter() {
+    setAppliedCode(codeDraft.trim());
+    setAppliedActive(activeDraft);
+    setOffset(0);
+  } // applyCouponFilter 结束
+
+  /** 重置优惠码筛选：清空草稿与生效条件，回到第一页 */
+  function resetCouponFilter() {
+    setCodeDraft('');
+    setActiveDraft('');
+    setAppliedCode('');
+    setAppliedActive('');
+    setOffset(0);
+  } // resetCouponFilter 结束
 
   /** 统一执行写操作：成功后提示并刷新列表，失败统一转文案 */
   async function run(action: () => Promise<unknown>, success: string) {
@@ -316,7 +353,27 @@ export function Coupons({ credential, permissions }: Props) {
       <section className="panel">
         <div className="panel-head">
           <h3>优惠码列表</h3>
-          <span className="muted">共 {rows.length} 张</span>
+          <span className="muted">共 {total} 张</span>
+        </div>
+
+        {/* 服务端筛选：编码 LIKE + 启停，点查询后生效 */}
+        <div className="form inline">
+          <label>编码
+            <input
+              value={codeDraft}
+              onChange={(event) => setCodeDraft(event.target.value)}
+              placeholder="优惠码关键字"
+            />
+          </label>
+          <label>启停
+            <select value={activeDraft} onChange={(event) => setActiveDraft(event.target.value as '' | 'true' | 'false')}>
+              <option value="">全部</option>
+              <option value="true">启用</option>
+              <option value="false">停用</option>
+            </select>
+          </label>
+          <button type="button" className="btn primary" onClick={applyCouponFilter}>查询</button>
+          <button type="button" className="btn ghost" onClick={resetCouponFilter}>重置</button>
         </div>
 
         {/* 列表三态反馈 */}
@@ -377,6 +434,13 @@ export function Coupons({ credential, permissions }: Props) {
             </tbody>
           </table>
         ) : null}
+
+        {/* 优惠码分页条：上一页 / 当前区间 / 下一页 */}
+        <div className="pager">
+          <button className="btn ghost" type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</button>
+          <span className="muted">{total === 0 ? '0 / 0' : `${offset + 1}-${Math.min(offset + PAGE_SIZE, total)} / ${total}`}</span>
+          <button className="btn ghost" type="button" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>下一页</button>
+        </div>
       </section>
 
       {/* 删除确认：共享弹窗替代原生 confirm，确认后才走删除接口 */}

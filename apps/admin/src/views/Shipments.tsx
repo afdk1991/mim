@@ -8,19 +8,22 @@ import { useState } from 'react'; // 过滤、录单与售后处理状态
 import type { Credential } from '../api';
 // 引入错误文案翻译器：把后端错误对象转成可读提示
 import { describeError } from '../api';
-// 引入后台售后 / 发货订单行与筛选 / 物流状态类型
+// 引入后台售后 / 发货订单行与筛选 / 物流状态 / 轨迹类型
 import type {
   AdminAfterSalesRow, // 售后申请行类型
   AdminShipmentOrderRow, // 发货订单行类型
+  AfterSalesPage, // 售后分页结果
+  ShipmentOrderPage, // 发货订单分页结果
   ShipmentFilter, // 发货筛选页签取值
   ShipmentStatus, // 物流状态枚举
 } from '../api-shop-admin';
-// 引入发货与售后接口：录单、推进、售后审批与两类列表
+// 引入发货与售后接口：录单、推进、售后审批、两类列表与物流轨迹只读读取
 import {
   createShipment, // 新建发货单
+  getShipment, // 读取物流单轨迹（只读）
   handleAfterSales, // 审批售后申请
-  listAfterSales, // 售后申请列表
-  listShipmentOrders, // 发货订单列表
+  listAfterSales, // 售后申请列表（服务端筛选 + 分页）
+  listShipmentOrders, // 发货订单列表（服务端筛选 + 分页）
   updateShipment, // 推进物流单状态
 } from '../api-shop-admin';
 // 引入异步数据钩子：统一封装加载中 / 错误 / 刷新
@@ -49,6 +52,9 @@ const SHIPMENT_STATUS_LABEL: Record<ShipmentStatus, string> = {
   delivered: '已签收', // 已签收：收件人签收
   exception: '异常', // 异常：物流异常需人工介入
 };
+
+// 每页条数：发货订单与售后列表统一分页口径
+const PAGE_SIZE = 20;
 
 // 售后类型中文名
 const AFTER_SALES_KIND_LABEL: Record<string, string> = {
@@ -85,11 +91,13 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
   const canWrite = permissions.includes('commerce:write');
   // 当前发货页签：默认待发货
   const [filter, setFilter] = useState<ShipmentFilter>('to_ship');
+  // 发货订单分页偏移：切换页签时回到第一页
+  const [orderOffset, setOrderOffset] = useState(0);
 
-  // 订单列表：无写权限时不发请求，返回空数组占位
-  const listState = useAsync<AdminShipmentOrderRow[]>(
-    () => (canWrite ? listShipmentOrders(credential, filter) : Promise.resolve([])),
-    [credential, canWrite, filter],
+  // 订单列表：无写权限时不发请求，返回空页占位；筛选 / 分页变化时重新请求并回读真实 total
+  const listState = useAsync<ShipmentOrderPage>(
+    () => (canWrite ? listShipmentOrders(credential, filter, { limit: PAGE_SIZE, offset: orderOffset }) : Promise.resolve<ShipmentOrderPage>({ items: [], total: 0, offset: 0, limit: PAGE_SIZE })),
+    [credential, canWrite, filter, orderOffset],
   );
 
   // 录单表单：订单 ID / 物流公司 / 运单号
@@ -104,17 +112,26 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
   // 状态推进在途的物流单 ID，避免重复点击
   const [advancingId, setAdvancingId] = useState<string | null>(null);
 
-  // 售后列表：默认待处理，可切换查看全部
+  // 售后列表：默认待处理，可切换查看全部；分页偏移随筛选复位
   const [afterSalesAll, setAfterSalesAll] = useState(false);
-  const afterSalesState = useAsync<AdminAfterSalesRow[]>(
-    () => (canWrite ? listAfterSales(credential, afterSalesAll ? 'all' : 'pending') : Promise.resolve([])),
-    [credential, canWrite, afterSalesAll],
+  const [afterOffset, setAfterOffset] = useState(0);
+  const afterSalesState = useAsync<AfterSalesPage>(
+    () => (canWrite ? listAfterSales(credential, afterSalesAll ? 'all' : 'pending', { limit: PAGE_SIZE, offset: afterOffset }) : Promise.resolve<AfterSalesPage>({ items: [], total: 0, offset: 0, limit: PAGE_SIZE })),
+    [credential, canWrite, afterSalesAll, afterOffset],
   );
   // 售后处理在途与错误
   const [handlingId, setHandlingId] = useState<string | null>(null);
   const [afterSalesError, setAfterSalesError] = useState<string | null>(null);
   // 处理备注：审批同意 / 驳回时随附说明
   const [handleNote, setHandleNote] = useState('');
+
+  // 物流轨迹：当前展开查看轨迹的发货单 ID；为空时不发轨迹请求
+  const [trajectoryId, setTrajectoryId] = useState<string | null>(null);
+  // 轨迹明细只读加载：选中发货单后读取 GET /admin/shipments/:id
+  const trajectoryState = useAsync(
+    () => (trajectoryId ? getShipment(credential, trajectoryId) : Promise.resolve(null)),
+    [credential, trajectoryId],
+  );
 
   // 行内「填写单号」：把订单 ID 与收货信息填进表单，减少手抄错误
   function fillOrder(row: AdminShipmentOrderRow) {
@@ -196,8 +213,10 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
     }
   }
 
-  const rows = listState.data ?? []; // 发货订单行：缺省空数组
-  const afterSalesRows = afterSalesState.data ?? []; // 售后申请行：缺省空数组
+  const rows = listState.data?.items ?? []; // 发货订单当前页行：缺省空数组
+  const orderTotal = listState.data?.total ?? 0; // 发货订单同条件总数
+  const afterSalesRows = afterSalesState.data?.items ?? []; // 售后申请当前页行：缺省空数组
+  const afterSalesTotal = afterSalesState.data?.total ?? 0; // 售后同条件总数
 
   return (
     <div className="page">
@@ -219,16 +238,16 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
           <div className="panel">
             <div className="panel-head">
               <h3>发货任务</h3>
-              <span className="muted">共 {rows.length} 条</span>
+              <span className="muted">共 {orderTotal} 条</span>
             </div>
-            {/* 状态页签：点击切换发货筛选 */}
+            {/* 状态页签：点击切换发货筛选并回到第一页 */}
             <div className="tabs">
               {FILTER_TABS.map((tab) => (
                 <button
                   key={tab.value}
                   type="button"
                   className={`tab${tab.value === filter ? ' active' : ''}`}
-                  onClick={() => setFilter(tab.value)}
+                  onClick={() => { setFilter(tab.value); setOrderOffset(0); }}
                 >
                   {tab.label}
                 </button>
@@ -332,6 +351,15 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
                             </button>
                           </>
                         ) : null}
+                        {row.shipment_id ? (
+                          <button
+                            className="btn ghost"
+                            type="button"
+                            onClick={() => setTrajectoryId((prev) => (prev === row.shipment_id ? null : row.shipment_id))}
+                          >
+                            {trajectoryId === row.shipment_id ? '收起轨迹' : '物流轨迹'}
+                          </button>
+                        ) : null}
                         {row.after_sales_pending > 0 ? <div className="muted">售后待处理 {row.after_sales_pending}</div> : null}
                       </td>
                     </tr>
@@ -339,6 +367,45 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
                 </tbody>
               </table>
             ) : null}
+
+            {/* 物流轨迹只读区块：选中发货单后读取 GET /admin/shipments/:id；events 为空走既有空态 */}
+            {trajectoryId ? (
+              <div className="panel" style={{ marginTop: 'var(--sp-3)' }}>
+                <div className="panel-head">
+                  <h3>物流轨迹</h3>
+                  <button className="btn ghost" type="button" onClick={() => setTrajectoryId(null)}>收起</button>
+                </div>
+                {trajectoryState.loading ? <AdminSkeleton variant="row" count={2} /> : null}
+                {trajectoryState.error ? <AdminErrorBar message={describeError(trajectoryState.error)} onRetry={trajectoryState.reload} /> : null}
+                {trajectoryState.data ? (
+                  <>
+                    <div className="muted">
+                      {trajectoryState.data.carrier} · {trajectoryState.data.tracking_no} · 当前状态 {trajectoryState.data.status}
+                    </div>
+                    {trajectoryState.data.events.length === 0 ? (
+                      <AdminEmptyState kind="data" title="暂无轨迹" hint="该发货单尚未回传物流轨迹事件。" />
+                    ) : (
+                      <ul style={{ margin: 'var(--sp-2) 0 0', paddingLeft: 'var(--sp-4)' }}>
+                        {trajectoryState.data.events.map((event, index) => (
+                          <li key={`${event.at ?? 'na'}-${index}`}>
+                            <span className="badge draft">{event.event}</span>
+                            {event.note ? ` · ${event.note}` : ''}
+                            {event.at ? <span className="muted"> · {event.at.slice(0, 19).replace('T', ' ')}</span> : null}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* 发货订单分页条：上一页 / 当前区间 / 下一页 */}
+            <div className="pager">
+              <button className="btn ghost" type="button" disabled={orderOffset === 0} onClick={() => setOrderOffset(Math.max(0, orderOffset - PAGE_SIZE))}>上一页</button>
+              <span className="muted">{orderTotal === 0 ? '0 / 0' : `${orderOffset + 1}-${Math.min(orderOffset + PAGE_SIZE, orderTotal)} / ${orderTotal}`}</span>
+              <button className="btn ghost" type="button" disabled={orderOffset + PAGE_SIZE >= orderTotal} onClick={() => setOrderOffset(orderOffset + PAGE_SIZE)}>下一页</button>
+            </div>
           </div>
 
           {/* 录单面板：订单 ID / 物流公司 / 运单号表单 */}
@@ -380,8 +447,9 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
           <div className="panel">
             <div className="panel-head">
               <h3>售后申请</h3>
-              {/* 切换仅看 / 查看全部 */}
-              <button className="btn ghost" type="button" onClick={() => setAfterSalesAll((value) => !value)}>
+              <span className="muted">共 {afterSalesTotal} 条</span>
+              {/* 切换仅看 / 查看全部，同时回到第一页 */}
+              <button className="btn ghost" type="button" onClick={() => { setAfterSalesAll((value) => !value); setAfterOffset(0); }}>
                 {afterSalesAll ? '仅看待处理' : '查看全部'}
               </button>
             </div>
@@ -478,6 +546,13 @@ export function Shipments({ credential, permissions }: ShipmentsProps) {
                 </tbody>
               </table>
             ) : null}
+
+            {/* 售后分页条：上一页 / 当前区间 / 下一页 */}
+            <div className="pager">
+              <button className="btn ghost" type="button" disabled={afterOffset === 0} onClick={() => setAfterOffset(Math.max(0, afterOffset - PAGE_SIZE))}>上一页</button>
+              <span className="muted">{afterSalesTotal === 0 ? '0 / 0' : `${afterOffset + 1}-${Math.min(afterOffset + PAGE_SIZE, afterSalesTotal)} / ${afterSalesTotal}`}</span>
+              <button className="btn ghost" type="button" disabled={afterOffset + PAGE_SIZE >= afterSalesTotal} onClick={() => setAfterOffset(afterOffset + PAGE_SIZE)}>下一页</button>
+            </div>
             {/* 售后审批错误提示 */}
             {afterSalesError ? <AdminErrorBar message={afterSalesError} /> : null}
           </div>

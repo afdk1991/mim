@@ -69,10 +69,42 @@ export interface ProductPayload {
   card_keys?: string[];
 } // ProductPayload 结束
 
-/** 商品全量列表（含下架） */
-export async function listAdminProducts(credential: Credential): Promise<AdminProduct[]> {
-  const data = await request<{ products: AdminProduct[] }>('/admin/shop/products', { credential });
-  return data.products;
+/** 商品列表查询条件：q 按名称/编码 LIKE，status/kind 精确筛选，limit/offset 分页 */
+export interface AdminProductQuery {
+  // 名称 / 编码关键字
+  q?: string;
+  // 上架位筛选
+  status?: ProductStatus;
+  // 发货方式筛选
+  kind?: ProductKind;
+  // 每页条数
+  limit?: number;
+  // 偏移量
+  offset?: number;
+} // AdminProductQuery 结束
+
+/** 商品分页结果 */
+export interface AdminProductPage {
+  // 当前页商品
+  products: AdminProduct[];
+  // 同条件总数
+  total: number;
+  // 每页条数
+  limit: number;
+  // 偏移量
+  offset: number;
+} // AdminProductPage 结束
+
+/** 商品列表：q/status/kind/limit/offset 走服务端，回读真实 total */
+export async function listAdminProducts(credential: Credential, query: AdminProductQuery = {}): Promise<AdminProductPage> {
+  const params = new URLSearchParams();
+  if (query.q) params.set('q', query.q);
+  if (query.status) params.set('status', query.status);
+  if (query.kind) params.set('kind', query.kind);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
+  return request<AdminProductPage>(`/admin/shop/products${suffix}`, { credential });
 } // listAdminProducts 结束
 
 /** 新建商品：成功返回 201 与完整视图 */
@@ -149,10 +181,40 @@ export interface CouponPayload {
   expires_at?: string | null;
 } // CouponPayload 结束
 
-/** 优惠码全量列表（含停用与已用完） */
-export async function listAdminCoupons(credential: Credential): Promise<AdminCoupon[]> {
-  const data = await request<{ coupons: AdminCoupon[] }>('/admin/coupons', { credential });
-  return data.coupons;
+/** 优惠码列表查询条件：code LIKE 过滤；active 不传不过滤，true=启用，false=停用 */
+export interface AdminCouponQuery {
+  // 编码关键字（LIKE，截 40）
+  code?: string;
+  // 启停筛选：undefined 全部，true 启用，false 停用
+  active?: boolean;
+  // 每页条数
+  limit?: number;
+  // 偏移量
+  offset?: number;
+} // AdminCouponQuery 结束
+
+/** 优惠码分页结果 */
+export interface AdminCouponPage {
+  // 当前页优惠码
+  coupons: AdminCoupon[];
+  // 同条件总数
+  total: number;
+  // 每页条数
+  limit: number;
+  // 偏移量
+  offset: number;
+} // AdminCouponPage 结束
+
+/** 优惠码列表：code/active/limit/offset 走服务端，回读真实 total */
+export async function listAdminCoupons(credential: Credential, query: AdminCouponQuery = {}): Promise<AdminCouponPage> {
+  const params = new URLSearchParams();
+  if (query.code) params.set('code', query.code);
+  // 启停：true 传 1，false 传 0；不传 undefined 时后端不过滤
+  if (query.active !== undefined) params.set('active', query.active ? '1' : '0');
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
+  return request<AdminCouponPage>(`/admin/coupons${suffix}`, { credential });
 } // listAdminCoupons 结束
 
 /** 新建优惠码：成功返回 201 与完整视图 */
@@ -216,13 +278,8 @@ export interface CardStats {
   voided: number;
 } // CardStats 结束
 
-/** 卡密列表 + 统计响应 */
-export interface CardListResult {
-  // 最近 500 张
-  cards: AdminCard[];
-  // 用量统计
-  stats: CardStats;
-} // CardListResult 结束
+/** 卡密状态筛选：unused 未使用 / used 已兑换 / voided 已作废，缺省全部 */
+export type CardStatusFilter = 'unused' | 'used' | 'voided';
 
 /** 批量生成卡密：返回本批生成的全部码 */
 export async function createAdminCardBatch(
@@ -232,9 +289,38 @@ export async function createAdminCardBatch(
   return request<{ cards: AdminCard[]; count: number }>('/admin/cards/batch', { method: 'POST', body: payload, credential });
 } // createAdminCardBatch 结束
 
-/** 卡密列表与用量统计 */
-export async function listAdminCards(credential: Credential): Promise<CardListResult> {
-  return request<CardListResult>('/admin/cards', { credential });
+/** 卡密列表 + 统计 + 分页结果；stats 跨全量聚合，不受筛选 / 分页影响 */
+export interface CardListResult {
+  // 当前页卡密
+  cards: AdminCard[];
+  // 全量用量统计
+  stats: CardStats;
+  // 同条件总数
+  total: number;
+  // 每页条数
+  limit: number;
+  // 偏移量
+  offset: number;
+} // CardListResult 结束
+
+/** 卡密列表查询条件：status 可选过滤，limit/offset 分页 */
+export interface AdminCardQuery {
+  // 状态筛选，缺省全部
+  status?: CardStatusFilter;
+  // 每页条数
+  limit?: number;
+  // 偏移量
+  offset?: number;
+} // AdminCardQuery 结束
+
+/** 卡密列表与用量统计：status/limit/offset 走服务端，stats 仍为全量口径 */
+export async function listAdminCards(credential: Credential, query: AdminCardQuery = {}): Promise<CardListResult> {
+  const params = new URLSearchParams();
+  if (query.status) params.set('status', query.status);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
+  return request<CardListResult>(`/admin/cards${suffix}`, { credential });
 } // listAdminCards 结束
 
 /** 作废未使用卡密；已兑换不可作废，重复作废幂等 200 */
@@ -383,17 +469,29 @@ export interface AdminShipmentOrderRow {
   shipping: ShippingSnapshot | null;
 } // AdminShipmentOrderRow 结束
 
-/** 拉取发货工作台列表 */
+/** 发货订单分页结果 */
+export interface ShipmentOrderPage {
+  // 当前页订单
+  items: AdminShipmentOrderRow[];
+  // 同条件总数
+  total: number;
+  // 偏移量
+  offset: number;
+  // 每页条数
+  limit: number;
+} // ShipmentOrderPage 结束
+
+/** 拉取发货工作台列表：status 筛选 + limit/offset 分页，回读真实 total */
 export async function listShipmentOrders(
   credential: Credential,
   status: ShipmentFilter,
-  limit = 50,
-): Promise<AdminShipmentOrderRow[]> {
-  const data = await request<{ items: AdminShipmentOrderRow[]; total: number }>(
-    `/admin/shop/orders?status=${encodeURIComponent(status)}&limit=${limit}`,
-    { credential },
-  );
-  return data.items;
+  query: { limit?: number; offset?: number } = {},
+): Promise<ShipmentOrderPage> {
+  const params = new URLSearchParams();
+  params.set('status', status);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  return request<ShipmentOrderPage>(`/admin/shop/orders?${params.toString()}`, { credential });
 } // listShipmentOrders 结束
 
 /** 建发货单：填写物流公司与运单号，默认直接推进为中转（已发货） */
@@ -417,6 +515,43 @@ export function updateShipment(
 ): Promise<{ id: string; status: string; updated_at: string }> {
   return request(`/admin/shipments/${encodeURIComponent(shipmentId)}`, { method: 'PATCH', body: payload, credential });
 } // updateShipment 结束
+
+/** 物流轨迹单条事件：旧条目 status 字段已由后端归一为 event */
+export interface ShipmentEvent {
+  // 轨迹时间，可能为 null
+  at: string | null;
+  // 事件状态
+  event: string;
+  // 轨迹备注，可能为 null
+  note: string | null;
+} // ShipmentEvent 结束
+
+/** 物流单只读详情：含归一后的轨迹明细，events 为空时前端走既有空态 */
+export interface ShipmentDetail {
+  // 发货单主键
+  id: string;
+  // 关联订单
+  order_id: string;
+  // 物流公司
+  carrier: string;
+  // 运单号
+  tracking_no: string;
+  // 当前物流状态
+  status: string;
+  // 最近更新时间
+  updated_at: string;
+  // 轨迹明细
+  events: ShipmentEvent[];
+} // ShipmentDetail 结束
+
+/** 读取物流单轨迹：GET /admin/shipments/:id；无单 404，events_json 脏数据降级空数组 */
+export async function getShipment(credential: Credential, shipmentId: string): Promise<ShipmentDetail> {
+  const data = await request<{ shipment: ShipmentDetail }>(
+    `/admin/shipments/${encodeURIComponent(shipmentId)}`,
+    { credential },
+  );
+  return data.shipment;
+} // getShipment 结束
 
 /** 售后申请行：申请 + 订单 + 商品 + 用户 */
 export interface AdminAfterSalesRow {
@@ -448,10 +583,29 @@ export interface AdminAfterSalesRow {
   product_name: string;
 } // AdminAfterSalesRow 结束
 
-/** 拉取售后列表：pending 默认只看待处理，all 看全部 */
-export async function listAfterSales(credential: Credential, status: 'pending' | 'all' = 'pending'): Promise<AdminAfterSalesRow[]> {
-  const data = await request<{ items: AdminAfterSalesRow[] }>(`/admin/after-sales?status=${status}`, { credential });
-  return data.items;
+/** 售后申请分页结果 */
+export interface AfterSalesPage {
+  // 当前页售后单
+  items: AdminAfterSalesRow[];
+  // 同条件总数
+  total: number;
+  // 偏移量
+  offset: number;
+  // 每页条数
+  limit: number;
+} // AfterSalesPage 结束
+
+/** 拉取售后列表：pending 默认只看待处理，all 看全部；limit/offset 分页，回读真实 total */
+export async function listAfterSales(
+  credential: Credential,
+  status: 'pending' | 'all' = 'pending',
+  query: { limit?: number; offset?: number } = {},
+): Promise<AfterSalesPage> {
+  const params = new URLSearchParams();
+  params.set('status', status);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  return request<AfterSalesPage>(`/admin/after-sales?${params.toString()}`, { credential });
 } // listAfterSales 结束
 
 /** 处理售后：approve 会把实付金额退回用户余额并把订单置 refunded */

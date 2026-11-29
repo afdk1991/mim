@@ -16,6 +16,8 @@ import request from 'supertest'; // 进程内驱动 Express
 import type { Express } from 'express'; // 应用类型
 import { createApp } from '../src/app.js'; // 装配入口
 import { createDatabase } from '../src/db.js'; // 内存库工厂
+import { createUser } from '../src/identity.js'; // 直造正式用户（无后台角色）
+import { issueAccessToken } from '../src/auth.js'; // 造普通登录态令牌
 import { registerTestAccount, type TestAccount } from './_auth-helper.js'; // 测试账号辅助
 import { evaluateCoupon, previewCouponDiscount, type CouponPolicyRow } from '../src/commerce/policy.js'; // 券核验纯函数
 
@@ -182,5 +184,127 @@ describe('券核验纯函数', () => {
     expect(previewCouponDiscount('percent', 20, 0)).toBe(0); // 0 元单不产生优惠
     const valid = evaluateCoupon(couponRow({ kind: 'percent', value: 20 }), 3000, { redeemedByMe: false });
     expect(valid.discount_cents).toBe(600); // 核验通过时同步给出预估实减
+  });
+});
+
+describe('后台商城列表只读收口（#15–#18）', () => {
+  const ADMIN_TOKEN = 'shop-admin-token'; // 引导管理令牌
+  let adminDb: ReturnType<typeof createDatabase>; // 独立内存库
+  let adminApp: Express; // 独立应用实例
+
+  beforeEach(() => { // 每例重建，避免订单 / 券互相污染
+    adminDb = createDatabase(':memory:'); // 内存库
+    adminApp = createApp({ db: adminDb, jwtSecret: JWT_SECRET, env: { ...OPEN_ENV, MIM_ADMIN_TOKEN: ADMIN_TOKEN } }); // 开启引导通道
+  });
+
+  /** 直造无后台角色用户，返回主键与普通登录态 */
+  function makePlainUser(): { id: string; token: string } {
+    const u = createUser(adminDb, { region: 'cn', now: new Date().toISOString() }); // 直建账号
+    return { id: u.id, token: issueAccessToken(u.id, u.region, JWT_SECRET) }; // 令牌 + 主键
+  } // makePlainUser 结束
+
+  /** 落一笔商城订单，状态 / 发货方式可控 */
+  function seedShopOrder(userId: string, opts: { id: string; status: string; kind: string; now: string }): void {
+    const product = adminDb.prepare('SELECT id FROM shop_products LIMIT 1').get() as { id: string }; // 种子商品满足外键
+    adminDb.prepare(
+      `INSERT INTO shop_orders (id, user_id, product_id, quantity, amount_cents, payable_cents, status, delivery_kind, created_at, paid_at)
+       VALUES (?, ?, ?, 1, 5000, 5000, ?, ?, ?, ?)`,
+    ).run(opts.id, userId, product.id, opts.status, opts.kind, opts.now, opts.status === 'pending' ? null : opts.now);
+  } // seedShopOrder 结束
+
+  it('#15 后台订单 total 为同 WHERE 真实 COUNT；to_ship 筛选收敛；匿名 401、越权 403', async () => {
+    const user = makePlainUser(); // 普通用户对照
+    const now = new Date().toISOString(); // 统一时间戳
+    seedShopOrder(user.id, { id: 'so-a', status: 'paid', kind: 'physical', now }); // 已支付实物 → 待发货
+    seedShopOrder(user.id, { id: 'so-b', status: 'pending', kind: 'card_key', now }); // 待支付
+
+    const anon = await request(adminApp).get('/api/v1/admin/shop/orders'); // 匿名
+    expect(anon.status).toBe(401); // 未登录 401
+    const forbidden = await request(adminApp).get('/api/v1/admin/shop/orders').set('Authorization', `Bearer ${user.token}`); // 普通用户
+    expect(forbidden.status).toBe(403); // 无 commerce:write 权限 403
+
+    const toShip = await request(adminApp).get('/api/v1/admin/shop/orders').set('x-admin-token', ADMIN_TOKEN).query({ status: 'to_ship' });
+    expect(toShip.status).toBe(200); // 授权可读
+    expect(toShip.body.total).toBe(1); // 待发货仅 so-a
+    expect(toShip.body.items).toHaveLength(1); // 当页一条
+
+    const all = await request(adminApp).get('/api/v1/admin/shop/orders').set('x-admin-token', ADMIN_TOKEN).query({ status: 'all' });
+    expect(all.body.total).toBe(2); // 全部订单 2 笔
+    expect(all.body.total).toBe((adminDb.prepare('SELECT COUNT(*) AS n FROM shop_orders').get() as { n: number }).n); // 与库内直查一致
+  });
+
+  it('#16 售后队列 offset + 真实 total，缺省 pending；分页连续', async () => {
+    const user = makePlainUser(); // 归属用户
+    const now = new Date().toISOString(); // 统一时间戳
+    seedShopOrder(user.id, { id: 'so-as-1', status: 'paid', kind: 'physical', now }); // 售后单 1 关联订单
+    seedShopOrder(user.id, { id: 'so-as-2', status: 'paid', kind: 'physical', now }); // 售后单 2 关联订单
+    adminDb.prepare( // 待处理售后
+      `INSERT INTO after_sales_requests (id, order_id, user_id, kind, reason, status, created_at, updated_at)
+       VALUES ('as-a', 'so-as-1', ?, 'refund_only', '退款测试', 'pending', ?, ?)`,
+    ).run(user.id, now, now);
+    adminDb.prepare( // 已同意售后
+      `INSERT INTO after_sales_requests (id, order_id, user_id, kind, reason, status, created_at, updated_at)
+       VALUES ('as-b', 'so-as-2', ?, 'return_refund', '退货测试', 'approved', ?, ?)`,
+    ).run(user.id, now, now);
+
+    const anon = await request(adminApp).get('/api/v1/admin/after-sales'); // 匿名
+    expect(anon.status).toBe(401); // 未登录 401
+
+    const pending = await request(adminApp).get('/api/v1/admin/after-sales').set('x-admin-token', ADMIN_TOKEN); // 缺省 pending
+    expect(pending.status).toBe(200); // 授权可读
+    expect(pending.body.total).toBe(1); // 仅待处理 1 条
+    expect(pending.body.items).toHaveLength(1); // 当页一条
+
+    const all = await request(adminApp).get('/api/v1/admin/after-sales').set('x-admin-token', ADMIN_TOKEN).query({ status: 'all' });
+    expect(all.body.total).toBe(2); // 全部售后 2 条
+    const page1 = await request(adminApp).get('/api/v1/admin/after-sales').set('x-admin-token', ADMIN_TOKEN).query({ status: 'all', limit: 1, offset: 0 });
+    const page2 = await request(adminApp).get('/api/v1/admin/after-sales').set('x-admin-token', ADMIN_TOKEN).query({ status: 'all', limit: 1, offset: 1 });
+    expect(page1.body.items).toHaveLength(1); // 第一页一条
+    expect(page2.body.items).toHaveLength(1); // 第二页一条，分页连续不重不漏
+  });
+
+  it('#17 商品 q/status/kind 筛选 + 真实 total，列表包装 products', async () => {
+    const anon = await request(adminApp).get('/api/v1/admin/shop/products'); // 匿名
+    expect(anon.status).toBe(401); // 未登录 401
+
+    const all = await request(adminApp).get('/api/v1/admin/shop/products').set('x-admin-token', ADMIN_TOKEN);
+    expect(all.status).toBe(200); // 授权可读
+    expect(all.body.products).toBeDefined(); // 包装字段 products
+    expect(all.body.total).toBe((adminDb.prepare('SELECT COUNT(*) AS n FROM shop_products').get() as { n: number }).n); // 总数与直查一致
+
+    const seed = adminDb.prepare('SELECT code, kind, status FROM shop_products LIMIT 1').get() as { code: string; kind: string; status: string }; // 取种子商品做筛选样本
+    const byCode = await request(adminApp).get('/api/v1/admin/shop/products').set('x-admin-token', ADMIN_TOKEN).query({ q: seed.code.slice(0, 3) }); // 编码前缀模糊
+    expect(byCode.body.total).toBeGreaterThan(0); // 命中种子商品
+    const byKind = await request(adminApp).get('/api/v1/admin/shop/products').set('x-admin-token', ADMIN_TOKEN).query({ kind: seed.kind }); // 发货方式筛选
+    expect(byKind.body.total).toBe((adminDb.prepare('SELECT COUNT(*) AS n FROM shop_products WHERE kind = ?').get(seed.kind) as { n: number }).n); // 同口径计数
+    const byStatus = await request(adminApp).get('/api/v1/admin/shop/products').set('x-admin-token', ADMIN_TOKEN).query({ status: seed.status }); // 上架位筛选
+    expect(byStatus.body.total).toBe((adminDb.prepare('SELECT COUNT(*) AS n FROM shop_products WHERE status = ?').get(seed.status) as { n: number }).n); // 同口径计数
+  });
+
+  it('#18 券 code/active 筛选 + 真实 total，列表包装 coupons', async () => {
+    const now = new Date().toISOString(); // 统一时间戳
+    adminDb.prepare( // 启用券
+      `INSERT INTO coupons (id, code, kind, value, min_amount_cents, max_uses, used_count, active, starts_at, expires_at)
+       VALUES ('cp-a', 'CPACTIVE1', 'fixed', 500, 0, 100, 0, 1, NULL, ?)`,
+    ).run(now);
+    adminDb.prepare( // 停用券
+      `INSERT INTO coupons (id, code, kind, value, min_amount_cents, max_uses, used_count, active, starts_at, expires_at)
+       VALUES ('cp-b', 'CPOFF2', 'fixed', 500, 0, 100, 0, 0, NULL, ?)`,
+    ).run(now);
+
+    const anon = await request(adminApp).get('/api/v1/admin/coupons'); // 匿名
+    expect(anon.status).toBe(401); // 未登录 401
+
+    const all = await request(adminApp).get('/api/v1/admin/coupons').set('x-admin-token', ADMIN_TOKEN);
+    expect(all.status).toBe(200); // 授权可读
+    expect(all.body.coupons).toBeDefined(); // 包装字段 coupons
+    expect(all.body.total).toBe((adminDb.prepare('SELECT COUNT(*) AS n FROM coupons').get() as { n: number }).n); // 总数与直查一致（含种子券）
+
+    const activeCount = (adminDb.prepare('SELECT COUNT(*) AS n FROM coupons WHERE active = 1').get() as { n: number }).n; // 启用券直查口径
+    const active = await request(adminApp).get('/api/v1/admin/coupons').set('x-admin-token', ADMIN_TOKEN).query({ active: '1' });
+    expect(active.body.total).toBe(activeCount); // 启用筛选同口径
+    const offCount = (adminDb.prepare("SELECT COUNT(*) AS n FROM coupons WHERE code LIKE '%OFF%'").get() as { n: number }).n; // 编码模糊直查口径
+    const byCode = await request(adminApp).get('/api/v1/admin/coupons').set('x-admin-token', ADMIN_TOKEN).query({ code: 'OFF' }); // 编码模糊
+    expect(byCode.body.total).toBe(offCount); // 命中同口径券
   });
 });

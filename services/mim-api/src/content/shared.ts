@@ -14,6 +14,12 @@ export function parseLimit(raw: unknown, fallback: number, max: number): number 
   return Math.min(Math.max(parsed, 1), max); // 下限 1、上限 max，避免超大列表拖慢查询
 } // 代码块结束
 
+/** 解析分页 offset 查询参数：0 起算，非法 / 负值回落 0。 */
+export function parseOffset(raw: unknown): number {
+  const parsed = Number.parseInt(String(raw ?? ''), 10); // 空串 / 非数字均得 NaN
+  return Number.isFinite(parsed) ? Math.max(parsed, 0) : 0; // 负数与 NaN 均回落首页
+} // 代码块结束
+
 /** 读取整型环境变量；缺失 / 非法 / 负数时回落兜底值。 */
 export function envInt(env: Record<string, string | undefined>, key: string, fallback: number): number {
   const raw = env[key]?.trim(); // 去首尾空白，容忍配置里的空格

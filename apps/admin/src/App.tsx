@@ -47,11 +47,15 @@ import { Orders } from './views/Orders'; // 订单管理
 import { Entitlements } from './views/Entitlements'; // 权益
 // 审计流水：敏感操作的留痕查询（操作人 / 动作 / 对象 / 结果 / 时间）
 import { AuditLogs } from './views/AuditLogs'; // 审计流水
+// 举报队列：被举报内容的后台只读复核
+import { Reports } from './views/Reports'; // 举报队列
+// 申诉队列：被处置内容的后台只读复核
+import { Appeals } from './views/Appeals'; // 申诉队列
 // 账号注销：待删除队列、清理策略与手动触发一轮数据清理
 import { Deletions } from './views/Deletions'; // 账号注销队列
 
 /** 视图键：与侧栏保持一一对应，避免字符串散落各处 */
-type ViewKey = 'overview' | 'themeSettings' | 'withdrawals' | 'shipments' | 'roles' | 'users' | 'priceBatches' | 'invites' | 'realname' | 'contentOps' | 'communityAdmin' | 'pageBuilder' | 'growthDm' | 'products' | 'orders' | 'entitlements' | 'auditLogs' | 'deletions';
+type ViewKey = 'overview' | 'themeSettings' | 'withdrawals' | 'shipments' | 'roles' | 'users' | 'priceBatches' | 'invites' | 'realname' | 'contentOps' | 'communityAdmin' | 'pageBuilder' | 'growthDm' | 'products' | 'orders' | 'entitlements' | 'auditLogs' | 'deletions' | 'reports' | 'appeals';
 
 /** 侧栏分组键：按 zibll 子比主题后台的分组口径重排，组名与顺序即信息架构口径 */
 type NavGroupKey = 'global' | 'pages' | 'content' | 'users' | 'shop' | 'pay' | 'system';
@@ -116,6 +120,8 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'contentOps', label: '内容运营', permission: 'appearance:write' },
       // 社区运营：板块审核、首页指向、推荐权重、Tab 配置
       { key: 'communityAdmin', label: '社区运营', permission: 'appearance:write' },
+      // 申诉队列：被处置内容申诉复核，需要 content:write
+      { key: 'appeals', label: '申诉队列', permission: 'content:write' },
     ],
   },
   {
@@ -146,6 +152,8 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'shipments', label: '发货与售后', permission: 'commerce:write' },
       // 批量改价：后端 commerce:write 才可提交，导航同权限过滤
       { key: 'priceBatches', label: '批量改价', permission: 'commerce:write' },
+      // 举报队列：被举报内容复核，复用 commerce:write
+      { key: 'reports', label: '举报队列', permission: 'commerce:write' },
     ],
   },
   {
@@ -473,7 +481,7 @@ function renderView(
   auditPreset: AuditPreset | null,
 ) { // 业务步骤
   // 概览：身份统计 + 常用入口
-  if (key === 'overview') return <Overview identity={identity} onOpen={onNavigate} />;
+  if (key === 'overview') return <Overview credential={credential} identity={identity} onOpen={onNavigate} />;
   // 提现审核：申请队列、通过 / 驳回 / 标记到账、创作分成结算
   if (key === 'withdrawals') return <Withdrawals credential={credential} permissions={identity.permissions} />;
   // 发货与售后：待发货录单、物流推进与售后审批
@@ -506,8 +514,12 @@ function renderView(
   if (key === 'entitlements') return <Entitlements credential={credential} permissions={identity.permissions} />;
   // 审计流水：敏感操作留痕查询（只读），可接收来自其他视图的直达筛选条件
   if (key === 'auditLogs') return <AuditLogs credential={credential} permissions={identity.permissions} initialFilters={auditPreset} />;
+  // 举报队列：被举报内容只读复核，复用 commerce:write
+  if (key === 'reports') return <Reports credential={credential} permissions={identity.permissions} />;
+  // 申诉队列：被处置内容申诉只读复核，需要 content:write
+  if (key === 'appeals') return <Appeals credential={credential} permissions={identity.permissions} />;
   // 账号注销：待删除队列、清理策略与手动清理（写操作另需 privacy:write）
   if (key === 'deletions') return <Deletions credential={credential} permissions={identity.permissions} />;
   // 兜底：理论上不可达，仍返回概览保证不白屏
-  return <Overview identity={identity} onOpen={onNavigate} />;
+  return <Overview credential={credential} identity={identity} onOpen={onNavigate} />;
 } // renderView 结束：全部视图分发完毕

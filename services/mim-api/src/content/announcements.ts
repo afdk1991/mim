@@ -5,6 +5,7 @@
 
 import { AppError, uuidv7 } from '@mim/core-domain'; // 统一业务异常 + 时间有序主键
 import type { Db } from '../types.js'; // 数据库连接类型
+import { isWithinWindow } from './shared.js'; // 有效期判定：公开详情与列表同一口径
 
 /** 公告行（库内完整字段子集） */
 export interface AnnouncementRow {
@@ -29,6 +30,11 @@ export interface PublicAnnouncement {
   body: string; // 对象字段 body：记录一项配置或数据
   pinned: boolean; // 对象字段 pinned：记录一项配置或数据
   published_at: string; // 对象字段 published_at：记录一项配置或数据
+} // 代码块结束
+
+/** 公开详情条目：在列表字段之上补级别；author_id 等内部字段不下发。 */
+export interface PublicAnnouncementDetail extends PublicAnnouncement {
+  level: AnnouncementRow['level']; // 对象字段 level：记录一项配置或数据
 } // 代码块结束
 
 /** 新建 / 更新入参（zod 在路由层收口，业务层只认归一后的字段） */
@@ -62,8 +68,8 @@ function toPublic(row: AnnouncementRow): PublicAnnouncement {
   }; // 代码块结束
 } // 代码块结束
 
-/** 公开公告列表：草稿 / 归档 / 未生效 / 已过期一律不出现。 */
-export function listPublicAnnouncements(db: Db, now: string, limit: number): PublicAnnouncement[] {
+/** 公开公告列表：草稿 / 归档 / 未生效 / 已过期一律不出现；offset 用于翻页，缺省从第 0 条起。 */
+export function listPublicAnnouncements(db: Db, now: string, limit: number, offset = 0): PublicAnnouncement[] {
   const rows = db // 常量 rows：保存固定配置或一次性派生值
     .prepare( // 执行当前业务步骤
       `SELECT id, title, body, level, status, published_at, starts_at, ends_at, pinned, author_id, created_at, updated_at
@@ -72,10 +78,42 @@ export function listPublicAnnouncements(db: Db, now: string, limit: number): Pub
           AND (starts_at IS NULL OR starts_at <= ?)
           AND (ends_at IS NULL OR ends_at > ?)
         ORDER BY pinned DESC, COALESCE(published_at, starts_at, created_at) DESC
-        LIMIT ?`,
+        LIMIT ? OFFSET ?`,
     ) // 执行当前业务步骤
-    .all(now, now, limit) as AnnouncementRow[]; // 注册 ALL 路由 / 中间件处理器
+    .all(now, now, limit, Math.max(offset, 0)) as AnnouncementRow[]; // 注册 ALL 路由 / 中间件处理器
   return rows.map(toPublic); // 返回当前函数的处理结果
+} // 代码块结束
+
+/** 公开公告总数：与列表同一可见性口径（published + 有效期内），不数草稿 / 归档 / 过期行。 */
+export function countPublicAnnouncements(db: Db, now: string): number {
+  const row = db // 常量 row：保存固定配置或一次性派生值
+    .prepare( // 执行当前业务步骤
+      `SELECT COUNT(*) AS total FROM announcements
+        WHERE status = 'published'
+          AND (starts_at IS NULL OR starts_at <= ?)
+          AND (ends_at IS NULL OR ends_at > ?)`,
+    ) // 执行当前业务步骤
+    .get(now, now) as { total: number }; // 注册 GET 路由 / 中间件处理器
+  return row.total; // 返回当前函数的处理结果
+} // 代码块结束
+
+/**
+ * 公开公告详情：不存在 / 非 published / 未生效 / 已过期一律回 404，不区分原因避免泄露内部草稿。
+ * 投影只回公开字段，author_id、时间区间等内部字段不下发。
+ */
+export function getPublicAnnouncement(db: Db, id: string, now: string): PublicAnnouncementDetail {
+  const row = getAnnouncement(db, id); // 复用内部 getter：主键缺失已抛 NOT_FOUND
+  if (row.status !== 'published' || !isWithinWindow(row.starts_at, row.ends_at, now)) {
+    throw new AppError('NOT_FOUND', '公告不存在'); // 条件分支：非公开可见与不存在同响应
+  } // 代码块结束
+  return { // 返回当前函数的处理结果
+    id: row.id, // 对象字段 id：记录一项配置或数据
+    title: row.title, // 对象字段 title：记录一项配置或数据
+    body: row.body, // 对象字段 body：记录一项配置或数据
+    level: row.level, // 对象字段 level：记录一项配置或数据
+    pinned: row.pinned === 1, // 对象字段 pinned：记录一项配置或数据
+    published_at: row.published_at ?? row.starts_at ?? row.created_at, // 对象字段 published_at：记录一项配置或数据
+  }; // 代码块结束
 } // 代码块结束
 
 /** 管理端列表：全量状态，按置顶与创建时间倒序；limit 缺省时返回全量以保持旧契约。 */

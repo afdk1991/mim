@@ -152,6 +152,48 @@ describe('成长私信', () => {
     expect(res.status).toBe(403); // 权限不足
   });
 
+  it('#21 批次台账分页 total 与 status 筛选收敛', async () => {
+    const u = await registerTestAccount(app, '13900000101'); // 目标用户
+    await sendDm({ dedupe_key: 'gdm:list:a', title: 'A', body: 'a', audience: { user_ids: [u.userId] } }); // 批次 A
+    await sendDm({ dedupe_key: 'gdm:list:b', title: 'B', body: 'b', audience: { user_ids: [u.userId] } }); // 批次 B
+
+    const list = await request(app).get('/api/v1/admin/growth-dm/campaigns').set(adminHeaders()); // 全量台账
+    expect(list.status).toBe(200); // 授权可读
+    expect(list.body.total).toBe(2); // 两批次
+    expect(list.body.campaigns).toHaveLength(2); // 当页两条
+
+    const sent = await request(app).get('/api/v1/admin/growth-dm/campaigns').set(adminHeaders()).query({ status: 'sent' }); // 状态筛选
+    expect(sent.body.total).toBe(2); // 两批均已投递完成
+
+    const page = await request(app).get('/api/v1/admin/growth-dm/campaigns').set(adminHeaders()).query({ limit: 1, offset: 0 }); // 分页
+    expect(page.body.campaigns).toHaveLength(1); // 第一页一条
+    expect(page.body.total).toBe(2); // total 与当页解耦
+  });
+
+  it('#22 批次受众明细按 campaign_id 隔离分页；批次不存在 404；匿名 401', async () => {
+    const a = await registerTestAccount(app, '13900000102'); // 第一批目标
+    const b = await registerTestAccount(app, '13900000103'); // 第二批目标
+    const first = await sendDm({ dedupe_key: 'gdm:del:a', title: 'A', body: 'a', audience: { user_ids: [a.userId] } }); // 批次 A
+    const second = await sendDm({ dedupe_key: 'gdm:del:b', title: 'B', body: 'b', audience: { user_ids: [b.userId] } }); // 批次 B
+    const cidA = first.body.campaign.id as string; // 批次 A 主键
+    const cidB = second.body.campaign.id as string; // 批次 B 主键
+
+    const anon = await request(app).get(`/api/v1/admin/growth-dm/campaigns/${cidA}/deliveries`); // 匿名
+    expect(anon.status).toBe(401); // 未登录 401
+
+    const delA = await request(app).get(`/api/v1/admin/growth-dm/campaigns/${cidA}/deliveries`).set(adminHeaders()); // 批次 A 明细
+    expect(delA.status).toBe(200); // 授权可读
+    expect(delA.body.total).toBe(1); // 仅 A 的目标
+    expect(delA.body.items[0].user_id).toBe(a.userId); // 归属正确
+
+    const delB = await request(app).get(`/api/v1/admin/growth-dm/campaigns/${cidB}/deliveries`).set(adminHeaders()); // 批次 B 明细
+    expect(delB.body.total).toBe(1); // 仅 B 的目标
+    expect(delB.body.items[0].user_id).toBe(b.userId); // 隔离：不混入另一批次
+
+    const missing = await request(app).get('/api/v1/admin/growth-dm/campaigns/no-such-id/deliveries').set(adminHeaders()); // 不存在批次
+    expect(missing.status).toBe(404); // 404 不泄露存在性
+  });
+
   it('普通 1v1 收发、未读与系统会话互不影响', async () => {
     const a = await registerTestAccount(app, '13900000007'); // 用户 A
     const b = await registerTestAccount(app, '13900000008'); // 用户 B

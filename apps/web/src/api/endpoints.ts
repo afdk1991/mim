@@ -7,7 +7,7 @@
 
 import { ApiError, BASE, current, request, requestBlob } from './request.js'; // 所有端点的唯一出口：鉴权、幂等、错误信封与 401 重试；requestBlob 供附件下载
 import type { Locale } from '@mim/i18n'; // 语言标识类型：端点文案分流用到
-import type { Region, Provider, CaptchaScene, CaptchaIssue, SecurityStatus, CaptchaTicket, UserInfo, OAuthProviderInfo, OAuthBinding, RealnameRecord, LoginResult, MeResponse, DeletionStatus, AssetType, PresignedUrl, ImConversationType, ImMessageContentType, ImMessage, ImConversation, ImMember, ImUser, CommunityBoard, CommunityThreadMedia, CommunityThread, CommunityThreadDetail, ThreadAttachmentMeta, CommunityPost, CircleRole, CircleSummary, CircleMember, CirclePost, CircleNotice, CircleCreatePayload, VipPlan, WalletSnapshot, WalletTransaction, ShopProduct, ShopOrder, UnifiedOrder, UnifiedOrderSummary, UnifiedOrderSource, AfterSalesRequest, PaymentProvider, PaymentChannel, PaymentIntent, ThemeSettings, I18nSettings, PageBlock, PointsDeductionConfig, ContentFeedItem, AnnouncementItem, ChangelogItem, PromotionItem, AnnouncementUpsertPayload, ChangelogUpsertPayload, PromotionUpsertPayload, BoardTab, BoardTabInput, GrowthLevelProgress, MyGrowthBadge, FavoriteThreadItem, MyReportItem, MyCouponItem } from './types.js'; // 端点签名用到的类型仍定义在 types.ts，仅类型引用
+import type { Page, Region, Provider, CaptchaScene, CaptchaIssue, SecurityStatus, CaptchaTicket, UserInfo, OAuthProviderInfo, OAuthBinding, RealnameRecord, LoginResult, MeResponse, DeletionStatus, AssetType, PresignedUrl, ImConversationType, ImMessageContentType, ImMessage, ImConversation, ImMember, ImUser, CommunityBoard, CommunityThreadMedia, CommunityThread, CommunityThreadDetail, ThreadAttachmentMeta, CommunityPost, CircleRole, CircleSummary, CircleMember, CirclePost, CircleNotice, CircleCreatePayload, VipPlan, WalletSnapshot, WalletTransaction, ShopProduct, ShopOrder, UnifiedOrder, UnifiedOrderSummary, UnifiedOrderSource, AfterSalesRequest, PaymentProvider, PaymentChannel, PaymentIntent, ThemeSettings, I18nSettings, PageBlock, PointsDeductionConfig, ContentFeedItem, AnnouncementItem, ChangelogItem, PromotionItem, AnnouncementUpsertPayload, ChangelogUpsertPayload, PromotionUpsertPayload, BoardTab, BoardTabInput, GrowthLevelProgress, MyGrowthBadge, FavoriteThreadItem, MyReportItem, MyCouponItem } from './types.js'; // 端点签名用到的类型仍定义在 types.ts，仅类型引用
 
 export const api = { // 接口集合：按业务域分组，调用方按 api.xxx.yyy 使用
   requestCode(region: Region, provider: Provider, identifier: string, captcha?: { id: string; code: string }) { // 请求发送验证码（开发环境直接回传 dev_code）
@@ -404,8 +404,13 @@ export const api = { // 接口集合：按业务域分组，调用方按 api.xxx
     order(payload: { product_code: string; quantity?: number; coupon_code?: string; shipping?: { name: string; phone: string; address: string } }) { // 下单
       return request<{ order_id: string; status: string; payable_cents: number; discount_cents: number; delivery_kind: string }>('/shop/orders', { method: 'POST', body: payload }); // 返回当前函数的处理结果
     }, // 代码块结束
-    orders() { // 我的订单
-      return request<{ items: ShopOrder[] }>('/shop/orders', { idempotency: false }); // 返回当前函数的处理结果
+    orders(opts: { status?: ShopOrder['status']; limit?: number; offset?: number } = {}) { // 我的商城订单：可按状态 / 分页过滤，total 为本人同状态真实计数
+      const qs = new URLSearchParams(); // 查询串构造器
+      if (opts.status) qs.set('status', opts.status); // 订单状态精确匹配（非法枚举后端 400）
+      if (opts.limit != null) qs.set('limit', String(opts.limit)); // 页长：后端按默认 / 上限兜底
+      if (opts.offset != null) qs.set('offset', String(opts.offset)); // 偏移：0 起算
+      const suffix = qs.toString(); // 序列化查询串
+      return request<Page<ShopOrder>>(`/shop/orders${suffix ? `?${suffix}` : ''}`, { idempotency: false }); // 只读 GET，无需幂等键
     }, // 代码块结束
     confirm(id: string) { // 确认收货 / 完成人工发货
       return request<{ ok: boolean }>(`/shop/orders/${encodeURIComponent(id)}/confirm`, { method: 'POST', body: {} }); // 返回当前函数的处理结果
@@ -416,8 +421,13 @@ export const api = { // 接口集合：按业务域分组，调用方按 api.xxx
     afterSales(id: string, payload: { kind: 'refund_only' | 'return_refund' | 'repair'; reason: string; detail?: string; evidence?: string }) { // 发起售后申请
       return request<{ id: string; status: string }>(`/shop/orders/${encodeURIComponent(id)}/after-sales`, { method: 'POST', body: payload }); // 返回当前函数的处理结果
     }, // 代码块结束
-    myAfterSales() { // 我的售后申请列表
-      return request<{ items: AfterSalesRequest[] }>('/after-sales', { idempotency: false }); // 返回当前函数的处理结果
+    myAfterSales(opts: { status?: AfterSalesRequest['status']; limit?: number; offset?: number } = {}) { // 我的售后申请列表：可按状态 / 分页过滤，total 为本人同状态真实计数
+      const qs = new URLSearchParams(); // 查询串构造器
+      if (opts.status) qs.set('status', opts.status); // 售后状态精确匹配（非法枚举后端 400）
+      if (opts.limit != null) qs.set('limit', String(opts.limit)); // 页长：后端按默认 / 上限兜底
+      if (opts.offset != null) qs.set('offset', String(opts.offset)); // 偏移：0 起算
+      const suffix = qs.toString(); // 序列化查询串
+      return request<Page<AfterSalesRequest>>(`/after-sales${suffix ? `?${suffix}` : ''}`, { idempotency: false }); // 只读 GET
     }, // 代码块结束
     myCoupons() { // 我的优惠码清单：核验字段 + 失效原因（只读本人，匿名 401）
       return request<{ coupons: MyCouponItem[] }>('/shop/coupons/mine', { idempotency: false }); // 返回当前函数的处理结果
@@ -448,11 +458,13 @@ export const api = { // 接口集合：按业务域分组，调用方按 api.xxx
     channels() { // 支付渠道配置状态
       return request<{ channels: PaymentChannel[] }>('/payments/channels', { idempotency: false }); // 返回当前函数的处理结果
     }, // 代码块结束
-    orders(opts: { source?: UnifiedOrderSource } = {}) { // 我的统一订单列表（只读）；source 缺省返回三源全部，指定后只回该产线
+    orders(opts: { source?: UnifiedOrderSource; limit?: number; offset?: number } = {}) { // 我的统一订单列表（只读）；source 缺省三源全部，指定后只回该产线；total 为本人 + 产线过滤真实 COUNT
       const qs = new URLSearchParams(); // 查询串构造器
       if (opts.source) qs.set('source', opts.source); // 产线过滤参数
+      if (opts.limit != null) qs.set('limit', String(opts.limit)); // 页长：后端按默认兜底
+      if (opts.offset != null) qs.set('offset', String(opts.offset)); // 偏移：0 起算
       const suffix = qs.toString(); // 序列化查询串
-      return request<{ items: UnifiedOrder[]; total: number; limit: number }>(`/commerce/orders${suffix ? `?${suffix}` : ''}`, { idempotency: false }); // 只读 GET，无需幂等键
+      return request<Page<UnifiedOrder>>(`/commerce/orders${suffix ? `?${suffix}` : ''}`, { idempotency: false }); // 只读 GET，无需幂等键
     }, // 代码块结束
     order(id: string) { // 单笔统一订单详情（只读）；跨用户由服务端按 404 处理
       return request<{ order: UnifiedOrder }>(`/commerce/orders/${encodeURIComponent(id)}`, { idempotency: false }); // 只读 GET
@@ -480,19 +492,39 @@ export const api = { // 接口集合：按业务域分组，调用方按 api.xxx
   // ---------- 内容运营（content）：公告 / 更新日志 / 推广计划，公开只读；404 或空数组由前端静默隐藏 ----------
 
   content: { // 内容栏目：路径 /announcements、/changelog、/promotions
-    announcements(limit = 10) { // 公告清单：置顶优先，失败由调用方静默隐藏
-      return request<{ items: AnnouncementItem[] }>(`/announcements?limit=${limit}`, { auth: false, idempotency: false }); // 返回当前函数的处理结果
+    announcements(opts: { limit?: number; offset?: number } = {}) { // 公告清单：置顶优先；total 为公开可见性口径真实 COUNT，失败由调用方静默隐藏
+      const qs = new URLSearchParams(); // 查询串构造器
+      if (opts.limit != null) qs.set('limit', String(opts.limit)); // 页长：后端默认 20 / 上限 50 兜底
+      if (opts.offset != null) qs.set('offset', String(opts.offset)); // 偏移：0 起算
+      const suffix = qs.toString(); // 序列化查询串
+      return request<Page<AnnouncementItem>>(`/announcements${suffix ? `?${suffix}` : ''}`, { auth: false, idempotency: false }); // 公开只读，无需会话
     }, // 代码块结束
-    changelog(limit = 20) { // 更新日志时间线：按版本 / 发布时间倒序
-      return request<{ items: ChangelogItem[] }>(`/changelog?limit=${limit}`, { auth: false, idempotency: false }); // 返回当前函数的处理结果
+    announcement(id: string) { // 公告详情：按 id 直取公开投影；非 published / 未生效 / 过期 / 不存在 → 404
+      return request<{ announcement: AnnouncementItem }>(`/announcements/${encodeURIComponent(id)}`, { auth: false, idempotency: false }); // 编码 id，避免特殊字符破坏路径
+    }, // 代码块结束
+    changelog(opts: { limit?: number; offset?: number } = {}) { // 更新日志时间线：版本 / 发布时间倒序；total 为 published 口径真实 COUNT
+      const qs = new URLSearchParams(); // 查询串构造器
+      if (opts.limit != null) qs.set('limit', String(opts.limit)); // 页长：后端默认 20 / 上限 50 兜底
+      if (opts.offset != null) qs.set('offset', String(opts.offset)); // 偏移：0 起算
+      const suffix = qs.toString(); // 序列化查询串
+      return request<Page<ChangelogItem>>(`/changelog${suffix ? `?${suffix}` : ''}`, { auth: false, idempotency: false }); // 公开只读
+    }, // 代码块结束
+    changelogEntry(id: string) { // 更新日志详情：草稿 / 归档 / 不存在 → 404；changes 由后端还原为字符串数组
+      return request<{ entry: ChangelogItem }>(`/changelog/${encodeURIComponent(id)}`, { auth: false, idempotency: false }); // 编码 id
     }, // 代码块结束
     promotions() { // 推广计划卡片：进行中且在有效期内
       return request<{ items: PromotionItem[] }>('/promotions', { auth: false, idempotency: false }); // 返回当前函数的处理结果
     }, // 代码块结束
-    feed(limit = 50, kind?: string) { // 全站统一内容流：论坛主题 + 圈内动态 + 圈内公告（复用已有 GET /content/items，公开只读）
-      const qs = new URLSearchParams({ limit: String(limit) }); // 条数上限：后端按同样口径兜底
-      if (kind) qs.set('kind', kind); // 可选：按内容形态过滤（text / video / notice）
-      return request<{ items: ContentFeedItem[]; total: number }>(`/content/items?${qs.toString()}`, { auth: false, idempotency: false }); // 公开只读，无需会话
+    feed(opts: { kind?: string; container_id?: string; limit?: number; offset?: number } = {}) { // 全站统一内容流：论坛主题 + 圈内动态 + 圈内公告（GET /content/items，公开只读）；total 为同 WHERE 真实 COUNT
+      const qs = new URLSearchParams(); // 查询串构造器
+      if (opts.kind) qs.set('kind', opts.kind); // 可选：按内容形态过滤（text / video / notice …，非法枚举后端 400）
+      if (opts.container_id) qs.set('container_id', opts.container_id); // 可选：板块 / 圈子过滤
+      if (opts.limit != null) qs.set('limit', String(opts.limit)); // 页长：后端默认 50 / 上限 200 兜底
+      if (opts.offset != null) qs.set('offset', String(opts.offset)); // 偏移：0 起算
+      return request<Page<ContentFeedItem>>(`/content/items?${qs.toString()}`, { auth: false, idempotency: false }); // 公开只读，无需会话
+    }, // 代码块结束
+    feedItem(id: string) { // 统一内容快照详情：未发布 / 不存在 → 404；付费墙与媒体地址仍以源端点为准，本快照不发明新预览规则
+      return request<{ item: ContentFeedItem }>(`/content/items/${encodeURIComponent(id)}`, { auth: false, idempotency: false }); // 编码 id
     }, // 代码块结束
 
     // ===== 管理端 CRUD（复用 /admin/content/* 契约；挂 appearance:write 权限，无权限时前端静默隐藏）=====

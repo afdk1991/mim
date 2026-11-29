@@ -24,8 +24,10 @@ import { pathParam } from '../utils.js'; // 安全路径参数：拒绝数组与
 import { // 引入依赖、类型或本地模块绑定
   archiveAnnouncement, // 执行当前业务步骤
   countAdminAnnouncements, // 管理端总数
+  countPublicAnnouncements, // 公开列表同口径真实总数
   createAnnouncement, // 执行当前业务步骤
   deleteAnnouncement, // 执行当前业务步骤
+  getPublicAnnouncement, // 公开公告详情（可见性过滤后投影）
   listAdminAnnouncements, // 执行当前业务步骤
   listPublicAnnouncements, // 执行当前业务步骤
   publishAnnouncement, // 执行当前业务步骤
@@ -35,8 +37,10 @@ import { // 引入依赖、类型或本地模块绑定
   aggregateChangelogByVersion, // 执行当前业务步骤
   archiveChangelogEntry, // 执行当前业务步骤
   countAdminChangelog, // 管理端总数
+  countPublicChangelog, // 公开列表同口径真实总数
   createChangelogEntry, // 执行当前业务步骤
   deleteChangelogEntry, // 执行当前业务步骤
+  getPublicChangelogEntry, // 公开更新日志详情（published 过滤后投影）
   listAdminChangelog, // 执行当前业务步骤
   listPublicChangelog, // 执行当前业务步骤
   publishChangelogEntry, // 执行当前业务步骤
@@ -177,24 +181,42 @@ export function createContentOpsRouter(deps: ApiDeps): Router {
 
   // ===== 公开端点（免鉴权，须在全局 requireAuth 之前挂载）=====
 
-  /** 公开公告列表：置顶优先 + 发布时间倒序，只回已发布且在有效期内。 */
+  /** 公开公告列表：置顶优先 + 发布时间倒序，只回已发布且在有效期内；total 为同口径真实 COUNT(*)。 */
   router.get('/announcements', (req, res) => {
     const limit = parseLimit(req.query.limit, DEFAULT_LIMIT, MAX_LIMIT); // 常量 limit：保存固定配置或一次性派生值
-    const items = listPublicAnnouncements(deps.db, now(), limit); // 常量 items：保存固定配置或一次性派生值
-    res.json({ items }); // 执行当前业务步骤
+    const offset = readOffset(req.query.offset); // 分页偏移：非法 / 负数回落 0
+    const items = listPublicAnnouncements(deps.db, now(), limit, offset); // 常量 items：保存固定配置或一次性派生值
+    const total = countPublicAnnouncements(deps.db, now()); // 同过滤条件下的真实总数
+    res.json({ items, total, offset, limit }); // 分页结构：items 字段名沿用现状，补 total / offset / limit
   }); // 代码块结束
 
-  /** 公开更新日志：语义版本倒序 + 同版本时间倒序。 */
+  /** 公开公告详情：不存在 / 非 published / 未生效 / 过期均回 404，不回传 author_id 等内部字段。 */
+  router.get('/announcements/:id', (req, res) => {
+    const id = pathParam(req, 'id'); // 路径参数收敛，非字符串直接 400
+    const announcement = getPublicAnnouncement(deps.db, id, now()); // 可见性过滤后取公开投影
+    res.json({ announcement }); // 执行当前业务步骤
+  }); // 代码块结束
+
+  /** 公开更新日志：语义版本倒序 + 同版本时间倒序；total 为同口径真实 COUNT(*)。 */
   router.get('/changelog', (req, res) => {
     const limit = parseLimit(req.query.limit, DEFAULT_LIMIT, MAX_LIMIT); // 常量 limit：保存固定配置或一次性派生值
-    const items = listPublicChangelog(deps.db, limit); // 常量 items：保存固定配置或一次性派生值
-    res.json({ items }); // 执行当前业务步骤
+    const offset = readOffset(req.query.offset); // 分页偏移：非法 / 负数回落 0
+    const items = listPublicChangelog(deps.db, limit, offset); // 常量 items：保存固定配置或一次性派生值
+    const total = countPublicChangelog(deps.db); // 同过滤条件下的真实总数
+    res.json({ items, total, offset, limit }); // 分页结构：items 字段名沿用现状，补 total / offset / limit
   }); // 代码块结束
 
-  /** 更新日志按版本聚合视图：每版本取最新一条 + 条目数，版本倒序。 */
+  /** 更新日志按版本聚合视图：每版本取最新一条 + 条目数，版本倒序。须先于 /changelog/:id 注册避免被通配段吞并。 */
   router.get('/changelog/versions', (_req, res) => {
     const items = aggregateChangelogByVersion(deps.db); // 常量 items：保存固定配置或一次性派生值
     res.json({ items }); // 执行当前业务步骤
+  }); // 代码块结束
+
+  /** 公开更新日志详情：不存在 / 草稿 / 归档均回 404；changes 还原为字符串数组。 */
+  router.get('/changelog/:id', (req, res) => {
+    const id = pathParam(req, 'id'); // 路径参数收敛，非字符串直接 400
+    const entry = getPublicChangelogEntry(deps.db, id); // 可见性过滤后取公开投影
+    res.json({ entry }); // 执行当前业务步骤
   }); // 代码块结束
 
   /** 公开推广计划：只回进行中且在有效期内。 */

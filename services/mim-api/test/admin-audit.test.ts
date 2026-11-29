@@ -122,3 +122,65 @@ describe('审计字段口径与查询筛选', () => {
     expect(res.status).toBe(401); // 后台数据不公开
   });
 });
+
+describe('审计时间区间筛选与导出（#13 / #14）', () => {
+  /** 直接落一行可控时间戳的审计行，便于闭区间断言 */
+  function insertAudit(row: { id: string; action: string; created_at: string; detail?: Record<string, unknown>; result?: string; target?: string }): void {
+    db.prepare(
+      `INSERT INTO audit_logs (id, user_id, region, action, target, request_id, payload, created_at, result)
+         VALUES (?, ?, 'cn', ?, ?, 'req-x', ?, ?, ?)`,
+    ).run(row.id, 'admin-1', row.action, row.target ?? 'plan:p1', JSON.stringify(row.detail ?? {}), row.created_at, row.result ?? 'success');
+  } // insertAudit 结束
+
+  beforeEach(() => { // 铺三行不同时间 / 动作的对照数据
+    insertAudit({ id: 'aud-1', action: 'plan.create', created_at: '2026-11-01T00:00:00.000Z' }); // 月初
+    insertAudit({ id: 'aud-2', action: 'plan.create', created_at: '2026-11-10T00:00:00.000Z' }); // 月中
+    insertAudit({ id: 'aud-3', action: 'plan.delete', created_at: '2026-11-20T00:00:00.000Z' }); // 月末
+  }); // 种子结束
+
+  it('from/to 闭区间与 action AND 叠加；非法格式与区间倒置返回 400', async () => {
+    const range = await request(app).get('/api/v1/admin/audit-logs').set(ADMIN_HEADERS)
+      .query({ from: '2026-11-05T00:00:00.000Z', to: '2026-11-15T00:00:00.000Z' }); // 闭区间只覆盖月中
+    expect(range.status).toBe(200); // 查询可用
+    expect(range.body.total).toBe(1); // 仅命中 aud-2
+    expect(range.body.items[0].id).toBe('aud-2'); // 时间区间收敛正确
+
+    const combined = await request(app).get('/api/v1/admin/audit-logs').set(ADMIN_HEADERS)
+      .query({ action: 'plan.create', from: '2026-11-05T00:00:00.000Z', to: '2026-11-15T00:00:00.000Z' }); // 动作 + 区间 AND
+    expect(combined.body.total).toBe(1); // 两条件叠加后仍只命中 aud-2
+
+    const badFormat = await request(app).get('/api/v1/admin/audit-logs').set(ADMIN_HEADERS)
+      .query({ from: 'not-a-date' }); // 非法 ISO 串
+    expect(badFormat.status).toBe(400); // 格式非法 400
+    expect(badFormat.body.code).toBe('VALIDATION_FAILED'); // 统一校验错误码
+
+    const reversed = await request(app).get('/api/v1/admin/audit-logs').set(ADMIN_HEADERS)
+      .query({ from: '2026-11-20T00:00:00.000Z', to: '2026-11-05T00:00:00.000Z' }); // from 晚于 to
+    expect(reversed.status).toBe(400); // 区间倒置 400
+    expect(reversed.body.code).toBe('VALIDATION_FAILED'); // 统一校验错误码
+  });
+
+  it('导出 JSON 行数 = 列表 total；CSV 含表头且逗号 / 引号 / 换行完成转义；匿名 401', async () => {
+    // 补一条明细含逗号、双引号与换行的审计行，验证 CSV 转义
+    insertAudit({ id: 'aud-4', action: 'note.export', created_at: '2026-11-12T00:00:00.000Z', detail: { note: 'a,b"c\nd' } });
+
+    const json = await request(app).get('/api/v1/admin/audit-logs/export').set(ADMIN_HEADERS).query({ format: 'json' });
+    expect(json.status).toBe(200); // 导出可用
+    expect(json.body.total).toBe(4); // 与列表同条件总数
+    expect(json.body.items).toHaveLength(4); // JSON 行数 = total
+    expect(json.body.truncated).toBe(false); // 未触及 5000 行封顶
+
+    const csv = await request(app).get('/api/v1/admin/audit-logs/export').set(ADMIN_HEADERS).query({ format: 'csv' });
+    expect(csv.status).toBe(200); // CSV 导出可用
+    expect(csv.headers['content-type']).toContain('text/csv'); // 文本表格编码
+    const lines = (csv.text as string).split('\r\n'); // 按 CRLF 拆行
+    expect(lines[0]).toBe('时间,操作人,动作,对象类型,对象主键,结果,摘要'); // 中文表头齐全
+    // 含逗号 / 引号 / 换行的明细单元格被双引号包裹，内部引号成对翻倍
+    const escaped = lines.find((line: string) => line.includes('note.export')); // 定位含特殊字符的行
+    expect(escaped).toBeTruthy(); // 该行存在
+    expect(escaped).toContain('""'); // 内部双引号已翻倍转义
+
+    const anon = await request(app).get('/api/v1/admin/audit-logs/export'); // 不带令牌
+    expect(anon.status).toBe(401); // 导出同样要求后台鉴权
+  });
+});

@@ -520,6 +520,84 @@ describe('公告与更新日志状态流转', () => { // 调用 describe 并处�
   }); // 代码块结束
 }); // 代码块结束
 
+describe('公开公告 / 更新日志详情与分页（第三轮收口）', () => { // 单条只读详情 + 真实 total + 翻页连续
+  it('公告详情回公开投影，不含 author_id / 时间区间等内部字段', async () => {
+    const { app } = setup(); // 准备：构造本用例需要的输入或句柄
+    const res = await request(app).get('/api/v1/announcements/ann-seed-gray-release'); // 读种子已发布公告
+    expect(res.status).toBe(200); // 匿名可读
+    const ann = res.body.announcement as Record<string, unknown>; // 详情投影
+    expect(ann.id).toBe('ann-seed-gray-release'); // 主键回传
+    expect(ann.title).toBeTruthy(); // 标题非空
+    expect(ann.body).toBeTruthy(); // 正文非空
+    expect(ann).toHaveProperty('level'); // 级别随公开投影下发
+    expect(ann).toHaveProperty('pinned'); // 置顶标记保留
+    expect(ann).toHaveProperty('published_at'); // 发布时间保留
+    expect(ann).not.toHaveProperty('author_id'); // 内部作者字段不下发
+    expect(ann).not.toHaveProperty('starts_at'); // 有效期区间不下发
+    expect(ann).not.toHaveProperty('ends_at'); // 有效期区间不下发
+  }); // 代码块结束
+
+  it('草稿公告与不存在公告详情均回 404 NOT_FOUND，不区分原因', async () => {
+    const { app } = setup(); // 准备：构造本用例需要的输入或句柄
+    const draft = await request(app).get('/api/v1/announcements/ann-seed-draft'); // 种子草稿
+    expect(draft.status).toBe(404); // 草稿不公开
+    expect(draft.body.code).toBe('NOT_FOUND'); // 统一 404 信封
+    const missing = await request(app).get('/api/v1/announcements/no-such-announcement'); // 不存在主键
+    expect(missing.status).toBe(404); // 与草稿同响应
+    expect(missing.body.code).toBe('NOT_FOUND'); // 统一 404 信封
+  }); // 代码块结束
+
+  it('公告列表 total 为真实 COUNT(*)，翻页连续且不重叠', async () => {
+    const { app } = setup(); // 准备：构造本用例需要的输入或句柄
+    const first = await request(app).get('/api/v1/announcements?limit=5'); // 第一页
+    expect(first.status).toBe(200); // 可读
+    expect(first.body.items).toHaveLength(5); // 单页 5 条
+    expect(first.body.total).toBe(15); // 种子公开公告共 15 条（草稿不计入）
+    const second = await request(app).get('/api/v1/announcements?limit=5&offset=5'); // 第二页
+    expect(second.body.items).toHaveLength(5); // 第二页 5 条
+    const firstIds = (first.body.items as Array<{ id: string }>).map((i) => i.id); // 第一页主键集合
+    const secondIds = (second.body.items as Array<{ id: string }>).map((i) => i.id); // 第二页主键集合
+    expect(firstIds.filter((id) => secondIds.includes(id))).toHaveLength(0); // 两页不重叠
+    const beyond = await request(app).get('/api/v1/announcements?limit=5&offset=15'); // 越过末尾
+    expect(beyond.body.items).toHaveLength(0); // 末页之后为空
+    expect(beyond.body.total).toBe(15); // total 不随翻页变化
+  }); // 代码块结束
+
+  it('更新日志详情回 changes 字符串数组；草稿与不存在条目回 404', async () => {
+    const { app } = setup(); // 准备：构造本用例需要的输入或句柄
+    const res = await request(app).get('/api/v1/changelog/cl-seed-010'); // 读种子已发布版本
+    expect(res.status).toBe(200); // 匿名可读
+    const entry = res.body.entry as Record<string, unknown>; // 详情投影
+    expect(entry.id).toBe('cl-seed-010'); // 主键回传
+    expect(entry.version).toBe('0.0.10'); // 版本号回传
+    expect(Array.isArray(entry.changes)).toBe(true); // changes 还原为数组
+    expect((entry.changes as unknown[]).length).toBeGreaterThan(0); // 种子变更清单非空
+    const draft = await request(app) // 后台补一条草稿后按主键读详情
+      .post('/api/v1/admin/content/changelog') // 注册 POST 路由 / 中间件处理器
+      .set(adminWriteHeaders()) // 执行当前业务步骤
+      .send({ version: '0.0.99', title: '未发布', body: 'x', status: 'draft' }); // 草稿条目
+    const draftId = draft.body.item.id as string; // 草稿主键
+    const draftDetail = await request(app).get(`/api/v1/changelog/${draftId}`); // 读草稿详情
+    expect(draftDetail.status).toBe(404); // 草稿不公开
+    expect(draftDetail.body.code).toBe('NOT_FOUND'); // 统一 404 信封
+    const missing = await request(app).get('/api/v1/changelog/no-such-entry'); // 不存在主键
+    expect(missing.status).toBe(404); // 与草稿同响应
+  }); // 代码块结束
+
+  it('更新日志列表 total 为真实 COUNT(*)，翻页连续', async () => {
+    const { app } = setup(); // 准备：构造本用例需要的输入或句柄
+    const first = await request(app).get('/api/v1/changelog?limit=5'); // 第一页
+    expect(first.status).toBe(200); // 可读
+    expect(first.body.items).toHaveLength(5); // 单页 5 条
+    expect(first.body.total).toBe(11); // 种子已发布版本共 11 条
+    const second = await request(app).get('/api/v1/changelog?limit=5&offset=5'); // 第二页
+    expect(second.body.items).toHaveLength(5); // 第二页 5 条
+    const third = await request(app).get('/api/v1/changelog?limit=5&offset=10'); // 第三页
+    expect(third.body.items).toHaveLength(1); // 末页只剩 1 条
+    expect(third.body.total).toBe(11); // total 与页数无关
+  }); // 代码块结束
+}); // 代码块结束
+
 describe('账号公告注册口径', () => { // 自助注册默认关闭后的文案校正
   it('账号公告不再宣称游客注册，旧正文随域脚本重跑对齐', () => { // 只替换旧种子原文
     const db = createDatabase(':memory:'); // 内存库：已执行 schema.d 种子

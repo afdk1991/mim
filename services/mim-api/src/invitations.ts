@@ -66,10 +66,32 @@ export function getInviteByCode(db: Db, code: string): InviteRow | undefined { /
   return db.prepare('SELECT * FROM invitations WHERE UPPER(code) = UPPER(?)').get(code.trim()) as InviteRow | undefined; // 归一比对
 } // getInviteByCode 结束
 
-/** 列出全部邀请码（管理端），按创建时间倒序 */
-export function listInvitations(db: Db): InviteRow[] { // 只读列表
-  return db.prepare('SELECT * FROM invitations ORDER BY created_at DESC').all() as InviteRow[]; // 全量回读
+/** 邀请码列表分页 / 筛选入参 */
+export interface InviteListOptions { // 只读查询选项
+  status?: string; // 状态：active / disabled / exhausted；缺省全部
+  limit?: number; // 每页条数
+  offset?: number; // 偏移量
+} // InviteListOptions 结束
+
+/** 列出邀请码（管理端），按创建时间倒序，支持状态筛选与分页 */
+export function listInvitations(db: Db, opts: InviteListOptions = {}): InviteRow[] { // 只读列表
+  const where: string[] = []; // 动态条件
+  const params: unknown[] = []; // 绑定值
+  if (opts.status) { where.push('status = ?'); params.push(opts.status); } // 状态精确匹配
+  const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+  const limit = opts.limit ?? 200; // 每页缺省 200
+  const offset = opts.offset ?? 0; // 偏移缺省 0
+  return db.prepare(`SELECT * FROM invitations${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`).all(...params, limit, offset) as InviteRow[]; // 当页回读
 } // listInvitations 结束
+
+/** 统计邀请码总数；可按状态收敛，与 listInvitations 同 WHERE 口径 */
+export function countInvitations(db: Db, status?: string): number { // 只读计数
+  const where: string[] = []; // 动态条件
+  const params: unknown[] = []; // 绑定值
+  if (status) { where.push('status = ?'); params.push(status); } // 状态精确匹配
+  const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+  return (db.prepare(`SELECT COUNT(*) AS n FROM invitations${whereSql}`).get(...params) as { n: number }).n; // 总数
+} // countInvitations 结束
 
 /** 核销记录行 */
 export interface RedemptionRow {
@@ -81,25 +103,39 @@ export interface RedemptionRow {
   created_at: string; // 核销时间
 } // RedemptionRow 结束
 
-/** 查询核销记录；可按邀请码过滤 */
-export function listRedemptions(db: Db, code?: string): RedemptionRow[] { // 只读
-  if (code) { // 按码过滤分支
-    return db // 查询起点
-      .prepare( // 联表取冗余码
-        `SELECT r.id, r.invitation_id, i.code, r.user_id, r.identifier, r.created_at
-           FROM invitation_redemptions r JOIN invitations i ON i.id = r.invitation_id
-          WHERE UPPER(i.code) = UPPER(?) ORDER BY r.created_at DESC`,
-      ) // prepare 结束
-      .all(code.trim()) as RedemptionRow[]; // 过滤结果
-  } // 过滤分支结束
-  return db // 全量核销记录
-    .prepare( // 联表取冗余码
+/** 核销记录分页选项 */
+export interface RedemptionListOptions { // 只读查询选项
+  limit?: number; // 每页条数
+  offset?: number; // 偏移量
+} // RedemptionListOptions 结束
+
+/** 查询核销记录；可按邀请码过滤，支持分页 */
+export function listRedemptions(db: Db, code?: string, opts: RedemptionListOptions = {}): RedemptionRow[] { // 只读
+  const where: string[] = []; // 动态条件
+  const params: unknown[] = []; // 绑定值
+  if (code) { where.push('UPPER(i.code) = UPPER(?)'); params.push(code.trim()); } // 按码过滤，大小写不敏感
+  const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+  const limit = opts.limit ?? 200; // 每页缺省 200
+  const offset = opts.offset ?? 0; // 偏移缺省 0
+  return db // 联表取冗余码
+    .prepare(
       `SELECT r.id, r.invitation_id, i.code, r.user_id, r.identifier, r.created_at
          FROM invitation_redemptions r JOIN invitations i ON i.id = r.invitation_id
-        ORDER BY r.created_at DESC`,
+        ${whereSql} ORDER BY r.created_at DESC LIMIT ? OFFSET ?`,
     ) // prepare 结束
-    .all() as RedemptionRow[]; // 全量结果
+    .all(...params, limit, offset) as RedemptionRow[]; // 当页结果
 } // listRedemptions 结束
+
+/** 统计核销记录总数；可按邀请码过滤，与 listRedemptions 同 WHERE 口径 */
+export function countRedemptions(db: Db, code?: string): number { // 只读计数
+  const where: string[] = []; // 动态条件
+  const params: unknown[] = []; // 绑定值
+  if (code) { where.push('UPPER(i.code) = UPPER(?)'); params.push(code.trim()); } // 按码过滤
+  const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+  return (db.prepare(
+    `SELECT COUNT(*) AS n FROM invitation_redemptions r JOIN invitations i ON i.id = r.invitation_id${whereSql}`,
+  ).get(...params) as { n: number }).n; // 总数
+} // countRedemptions 结束
 
 /** 汇总统计：码量 / 活跃 / 已核销次数 */
 export function invitationStats(db: Db): { total: number; active: number; redemptions: number } { // 聚合只读

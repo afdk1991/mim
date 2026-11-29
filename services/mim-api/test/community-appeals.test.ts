@@ -349,3 +349,32 @@ describe('GET /growth/rules：成长与积分规则公开', () => {
     expect(res.body.rules.checkin.base_points).toBeGreaterThanOrEqual(0); // 签到基础分非负
   });
 });
+
+describe('后台申诉队列筛选 / 分页 / 真实 total（#24）', () => {
+  it('status 筛选收敛、offset 分页连续；total 为真实 COUNT；匿名 401', async () => {
+    const author = await auth('13800000901'); // 申诉人（同时作为后台复核人授权）
+    const now = new Date().toISOString(); // 统一时间戳
+    db.prepare( // 待处理申诉
+      `INSERT INTO community_appeals (id, user_id, target_type, target_id, reason, status, created_at)
+       VALUES ('ap-seed-1', ?, 'thread', 't1', '申诉一', 'pending', ?)`,
+    ).run(author.userId, now);
+    db.prepare( // 已受理申诉
+      `INSERT INTO community_appeals (id, user_id, target_type, target_id, reason, status, created_at)
+       VALUES ('ap-seed-2', ?, 'thread', 't2', '申诉二', 'accepted', ?)`,
+    ).run(author.userId, now);
+
+    const anon = await request(app).get('/api/v1/admin/appeals'); // 匿名
+    expect(anon.status).toBe(401); // 未登录 401
+
+    grantSuperadmin(author.userId); // 授权后台读取
+    const pending = await request(app).get('/api/v1/admin/appeals').set(author.headers).query({ status: 'pending' });
+    expect(pending.status).toBe(200); // 授权可读
+    expect(pending.body.total).toBe(1); // 仅待处理 1 条
+    const accepted = await request(app).get('/api/v1/admin/appeals').set(author.headers).query({ status: 'accepted' });
+    expect(accepted.body.total).toBe(1); // 已受理 1 条
+    const all = await request(app).get('/api/v1/admin/appeals').set(author.headers); // 不传 status 即全量
+    expect(all.body.total).toBe(2); // 两条申诉
+    const page = await request(app).get('/api/v1/admin/appeals').set(author.headers).query({ limit: 1, offset: 0 });
+    expect(page.body.items).toHaveLength(1); // 分页当页一条，total 与当页解耦
+  });
+});

@@ -1,7 +1,8 @@
-// 审计流水：查询后台敏感操作的留痕（操作人 / 动作 / 对象 / 结果 / 时间）
+// 审计流水：查询后台敏感操作的留痕（操作人 / 动作 / 对象 / 结果 / 时间），并支持按当前条件导出
 import { useEffect, useState } from 'react'; // 本地筛选、分页状态与直达条件同步
 import type { Credential } from '../api'; // 凭证类型
-import { describeError, listAuditLogs } from '../api'; // 审计查询 + 统一错误文案
+import { describeError, listAuditLogs, exportAuditLogs } from '../api'; // 审计查询 / 导出 + 统一错误文案
+import type { AuditExportFormat } from '../api'; // 导出格式类型
 import { useAsync } from '../hooks'; // 统一异步加载
 import { AdminEmptyState, AdminErrorBar, AdminSkeleton } from '../components'; // 共享展示组件
 
@@ -30,8 +31,13 @@ function presetToFilters(preset: AuditPresetFilters | null | undefined) {
     target_id: preset?.target_id ?? '',
     actor_id: preset?.actor_id ?? '',
     result: '' as '' | 'success' | 'failure',
+    from: '', // 时间下界（ISO-8601），空串表示不限
+    to: '', // 时间上界（ISO-8601），空串表示不限
   };
 } // presetToFilters 结束
+
+/** 筛选草稿 / 生效条件的统一类型：from/to 为 datetime-local 取值，提交后原样传给后端 */
+type AuditFilters = ReturnType<typeof presetToFilters>;
 
 /** 单页条数：审计行信息密度中等，20 条兼顾翻页成本与可读性 */
 const PAGE_SIZE = 20;
@@ -60,6 +66,10 @@ export function AuditLogs({ credential, permissions, initialFilters }: Props) {
   const [draft, setDraft] = useState(filters);
   // 当前页偏移
   const [offset, setOffset] = useState(0);
+  // 导出进行中的格式：非空时两个导出按钮禁用，避免重复触发下载
+  const [exporting, setExporting] = useState<AuditExportFormat | null>(null);
+  // 导出失败提示：与列表错误条区分，独立展示
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // 直达条件变化（从其他视图跳入）时同步筛选并回到第一页
   useEffect(() => {
@@ -76,11 +86,54 @@ export function AuditLogs({ credential, permissions, initialFilters }: Props) {
       target_id: filters.target_id.trim() || undefined, // 对象主键
       actor_id: filters.actor_id.trim() || undefined, // 操作人
       result: filters.result || undefined, // 结果
+      from: filters.from.trim() || undefined, // 时间下界（ISO-8601 闭区间）
+      to: filters.to.trim() || undefined, // 时间上界（ISO-8601 闭区间）
       limit: PAGE_SIZE, // 固定单页条数
       offset, // 当前偏移
     }),
     [credential, filters, offset],
   ); // pageState 结束
+
+  /** 把当前生效筛选映射为导出查询；导出不套分页，条件与列表同一套 WHERE */
+  function filtersToExportQuery() {
+    return {
+      action: filters.action.trim() || undefined,
+      target_type: filters.target_type.trim() || undefined,
+      target_id: filters.target_id.trim() || undefined,
+      actor_id: filters.actor_id.trim() || undefined,
+      result: filters.result || undefined,
+      from: filters.from.trim() || undefined,
+      to: filters.to.trim() || undefined,
+    };
+  } // filtersToExportQuery 结束
+
+  /** 触发浏览器保存导出 Blob；文件名带本地时间戳便于归档，链接用完即回收 */
+  function saveBlob(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob); // 生成本地临时下载地址
+    const anchor = document.createElement('a'); // 隐藏锚点承载 download 属性
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click(); // 触发下载
+    anchor.remove(); // 移出 DOM
+    URL.revokeObjectURL(url); // 回收临时地址，避免内存滞留
+  } // saveBlob 结束
+
+  /** 导出当前条件流水：format 决定 JSON / CSV；后端封顶 5000 条，不套分页 */
+  async function handleExport(format: AuditExportFormat): Promise<void> {
+    setExporting(format); // 标记进行中，按钮禁用
+    setExportError(null); // 清掉上一次导出失败提示
+    try {
+      const blob = await exportAuditLogs(credential, filtersToExportQuery(), format);
+      // 本地时间戳：文件名归档用，不参与后端筛选
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+      saveBlob(blob, `audit-logs-${stamp}.${format}`);
+    } catch (error) {
+      setExportError(describeError(error)); // 透出后端业务错误码与文案
+    } finally {
+      setExporting(null); // 解除进行中标记
+    }
+  } // handleExport 结束
 
   /** 提交筛选：条件变化时回到第一页，避免落在越界偏移上 */
   function apply() {
@@ -90,8 +143,8 @@ export function AuditLogs({ credential, permissions, initialFilters }: Props) {
 
   /** 重置筛选：清空草稿与已生效条件 */
   function reset() {
-    // 空条件对象：动作 / 对象 / 操作人 / 结果全部回落空串
-    const empty = { action: '', target_type: '', target_id: '', actor_id: '', result: '' as '' | 'success' | 'failure' };
+    // 空条件对象：动作 / 对象 / 操作人 / 结果 / 时间范围全部回落空串
+    const empty: AuditFilters = { action: '', target_type: '', target_id: '', actor_id: '', result: '', from: '', to: '' };
     setDraft(empty); // 清空草稿
     setFilters(empty); // 清空生效条件
     setOffset(0); // 回到第一页
@@ -154,6 +207,20 @@ export function AuditLogs({ credential, permissions, initialFilters }: Props) {
               <option value="failure">失败</option>
             </select>
           </label>
+          <label>开始时间
+            <input
+              type="datetime-local"
+              value={draft.from}
+              onChange={(event) => setDraft({ ...draft, from: event.target.value })}
+            />
+          </label>
+          <label>结束时间
+            <input
+              type="datetime-local"
+              value={draft.to}
+              onChange={(event) => setDraft({ ...draft, to: event.target.value })}
+            />
+          </label>
           <button type="button" className="btn primary" disabled={!canRead} onClick={apply}>查询</button>
           <button type="button" className="btn ghost" onClick={reset}>重置</button>
         </div>
@@ -164,7 +231,29 @@ export function AuditLogs({ credential, permissions, initialFilters }: Props) {
         <div className="panel-head">
           <h3>流水</h3>
           <span className="muted">共 {total} 条</span>
+          {/* 导出：按当前生效条件导出，不套分页；后端封顶 5000 条 */}
+          <div className="row">
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={!canRead || exporting !== null}
+              onClick={() => void handleExport('json')}
+            >
+              {exporting === 'json' ? '导出中…' : '导出 JSON'}
+            </button>
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={!canRead || exporting !== null}
+              onClick={() => void handleExport('csv')}
+            >
+              {exporting === 'csv' ? '导出中…' : '导出 CSV'}
+            </button>
+          </div>
         </div>
+
+        {/* 导出失败：独立错误条，不影响列表数据 */}
+        {exportError ? <AdminErrorBar message={exportError} onRetry={() => setExportError(null)} /> : null}
 
         {/* 加载 / 错误 / 空态三种前置状态 */}
         {pageState.loading && <AdminSkeleton variant="row" count={3} />}

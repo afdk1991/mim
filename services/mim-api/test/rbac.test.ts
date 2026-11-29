@@ -357,6 +357,42 @@ describe('GET /admin/users 用户检索与分页', () => { // 需要 user:read
     expect(res.status).toBe(400); // 断言 400
     expect(res.body.code).toBe('VALIDATION_FAILED'); // 断言校验失败
   }); // 非法分页用例结束
+
+  it('#26 role 服务端筛选命中授权用户；非法角色码空集不报错；q 与 role AND 叠加', async () => {
+    const alice = await login('13900000031'); // 第一个用户
+    const bob = await login('13900000032'); // 第二个用户
+    db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run('Alice 角色', alice.userId); // 直接写展示名供 q 命中
+    await grantRole(alice.userId, 'viewer'); // Alice 授 viewer，Bob 无角色
+
+    const byRole = await request(app) // 按角色筛选
+      .get('/api/v1/admin/users')
+      .query({ role: 'viewer' })
+      .set(adminHeaders());
+    expect(byRole.status).toBe(200); // 授权可读
+    expect(byRole.body.total).toBe(1); // 仅命中 Alice
+    expect(byRole.body.users[0].id).toBe(alice.userId); // 归属正确
+
+    const illegal = await request(app) // 非法角色码：空集而非 400
+      .get('/api/v1/admin/users')
+      .query({ role: 'not-a-role' })
+      .set(adminHeaders());
+    expect(illegal.status).toBe(200); // 不报错
+    expect(illegal.body.total).toBe(0); // 空集
+
+    const combined = await request(app) // q 与 role AND 叠加
+      .get('/api/v1/admin/users')
+      .query({ q: 'Alice', role: 'viewer' })
+      .set(adminHeaders());
+    expect(combined.body.total).toBe(1); // 两条件同时满足
+    expect(combined.body.users[0].id).toBe(alice.userId); // 仍为 Alice
+
+    const clash = await request(app) // q 命中 Bob、role 只命中 Alice → 空集
+      .get('/api/v1/admin/users')
+      .query({ q: '13900000032', role: 'viewer' })
+      .set(adminHeaders());
+    expect(clash.body.total).toBe(0); // AND 叠加收敛为空
+    void bob; // Bob 作为无角色对照
+  }); // 角色筛选用例结束
 }); // 用户检索分组结束
 
 describe('用户角色授权（GET / POST / DELETE）', () => { // 授权是 RBAC 落地的最后一环

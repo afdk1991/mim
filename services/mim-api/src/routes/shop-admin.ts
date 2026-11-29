@@ -12,7 +12,7 @@
  * shop_card_keys）；卡密作废留痕列 voided_at 走 schema.d 的 ALTER_ADD 补齐，不改既有建表语句。
  */
 
-import { Router } from 'express'; // 路由工厂：产出可挂到 /api/v1 的 Router 实例
+import { Router, type Request } from 'express'; // 路由工厂：产出可挂到 /api/v1 的 Router 实例；Request 类型供分页辅助签名
 import { randomInt } from 'node:crypto'; // 卡密码段随机字符选取，避免可猜测
 import { z } from 'zod'; // 声明式请求体校验，统一经 parse 转译为 VALIDATION_FAILED
 import { AppError, uuidv7 } from '@mim/core-domain'; // 统一业务异常 + 主键生成
@@ -307,6 +307,13 @@ function insertCardKeyBatch(db: Db, productId: string, keys: string[], now: stri
   } // 批次循环结束
 } // insertCardKeyBatch 结束
 
+/** 分页参数收敛：limit 1-200，offset ≥ 0；非法数字回落缺省值 */
+function parsePagination(req: Request, fallbackLimit = 50): { limit: number; offset: number } { // 只读分页辅助
+  const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? fallbackLimit) || fallbackLimit)); // 每页条数封顶 200
+  const offset = Math.max(0, Number(req.query.offset ?? 0) || 0); // 偏移量不为负
+  return { limit, offset }; // 交出收敛后的分页参数
+} // parsePagination 结束
+
 // ── 路由装配 ─────────────────────────────────────────────────────────────────
 
 export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂：对外暴露装配入口
@@ -317,18 +324,30 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
 
   // ── 商品 ──────────────────────────────────────────────────────────────────
 
-  /** GET /admin/shop/products — 商品全量列表（含下架），附可售数量与卡密总数 */
-  router.get('/admin/shop/products', perm, (_req, res) => {
+  /** GET /admin/shop/products — 商品列表（含下架），支持 q/status/kind 筛选与分页，附可售数量与卡密总数 */
+  router.get('/admin/shop/products', perm, (req, res) => {
+    const q = String(req.query.q ?? '').trim().slice(0, 64); // 关键字最长 64，与用户列表同上限
+    const status = typeof req.query.status === 'string' ? req.query.status : ''; // 上架位筛选
+    const kind = typeof req.query.kind === 'string' ? req.query.kind : ''; // 发货方式筛选
+    const { limit, offset } = parsePagination(req); // 分页收敛
+    const where: string[] = []; // 动态条件
+    const params: unknown[] = []; // 绑定值
+    if (q) { where.push('(p.name LIKE ? OR p.code LIKE ?)'); const like = `%${q}%`; params.push(like, like); } // 名称 / 编码模糊匹配
+    if (status) { where.push('p.status = ?'); params.push(status); } // 上架位精确匹配
+    if (kind) { where.push('p.kind = ?'); params.push(kind); } // 发货方式精确匹配
+    const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+    const total = (db.prepare(`SELECT COUNT(*) AS n FROM shop_products p${whereSql}`).get(...params) as { n: number }).n; // 同条件真实总数
     const rows = db.prepare(
       `SELECT p.*,
               CASE WHEN p.kind = 'virtual_auto'
                 THEN (SELECT COUNT(*) FROM shop_card_keys k WHERE k.product_id = p.id AND k.status = 'unused')
                 ELSE p.stock END AS available,
               (SELECT COUNT(*) FROM shop_card_keys k WHERE k.product_id = p.id) AS key_count
-         FROM shop_products p
-        ORDER BY p.sort_order, p.code`, // 排序权重优先，其次编码保证输出稳定
-    ).all() as ProductRow[]; // 商品总量有限，一次性全取
-    res.json({ products: rows.map(productView) }); // 统一包一层 products 字段
+         FROM shop_products p${whereSql}
+        ORDER BY p.sort_order, p.code
+        LIMIT ? OFFSET ?`, // 排序权重优先，其次编码保证输出稳定
+    ).all(...params, limit, offset) as ProductRow[]; // 当页商品
+    res.json({ products: rows.map(productView), total, limit, offset }); // 列表 + 总数 + 分页回显
   }); // GET 商品列表结束
 
   /** POST /admin/shop/products — 新建商品；自动发货商品可随单录入卡密批次 */
@@ -412,10 +431,20 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
 
   // ── 优惠码 ────────────────────────────────────────────────────────────────
 
-  /** GET /admin/coupons — 优惠码全量列表（含停用与已用完） */
-  router.get('/admin/coupons', perm, (_req, res) => {
-    const rows = db.prepare('SELECT * FROM coupons ORDER BY code').all() as CouponRow[]; // 编码排序保证输出稳定
-    res.json({ coupons: rows.map(couponView) }); // 统一包一层 coupons 字段
+  /** GET /admin/coupons — 优惠码列表（含停用与已用完），支持 code/active 筛选与分页 */
+  router.get('/admin/coupons', perm, (req, res) => {
+    const code = String(req.query.code ?? '').trim().slice(0, 40); // 编码关键字最长 40
+    const activeRaw = req.query.active; // 启停筛选：未传不过滤，传 1/true 启用，其余停用
+    const active = activeRaw === undefined ? null : activeRaw === '1' || activeRaw === 'true'; // 布尔归一
+    const { limit, offset } = parsePagination(req); // 分页收敛
+    const where: string[] = []; // 动态条件
+    const params: unknown[] = []; // 绑定值
+    if (code) { where.push('code LIKE ?'); params.push(`%${code}%`); } // 编码模糊匹配
+    if (active !== null) { where.push('active = ?'); params.push(active ? 1 : 0); } // 启停精确匹配
+    const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+    const total = (db.prepare(`SELECT COUNT(*) AS n FROM coupons${whereSql}`).get(...params) as { n: number }).n; // 同条件真实总数
+    const rows = db.prepare(`SELECT * FROM coupons${whereSql} ORDER BY code LIMIT ? OFFSET ?`).all(...params, limit, offset) as CouponRow[]; // 编码排序 + 分页
+    res.json({ coupons: rows.map(couponView), total, limit, offset }); // 列表 + 总数 + 分页回显
   }); // GET 优惠码列表结束
 
   /** POST /admin/coupons — 新建优惠码；code 入库统一大写 */
@@ -488,9 +517,18 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
     res.status(201).json({ cards: created.map(cardView), count: created.length }); // 回传本批卡密视图
   }); // POST 卡密批次结束
 
-  /** GET /admin/cards — 卡密列表（最近 500 张）+ 用量统计 */
-  router.get('/admin/cards', perm, (_req, res) => {
-    const rows = db.prepare('SELECT * FROM wallet_cards ORDER BY created_at DESC, code LIMIT 500').all() as CardRow[]; // 倒序取最近批次
+  /** GET /admin/cards — 卡密列表（默认最近 500 张）+ 用量统计；支持 status 筛选与分页。不开放卡密明文批量导出 */
+  router.get('/admin/cards', perm, (req, res) => {
+    const status = typeof req.query.status === 'string' ? req.query.status : ''; // unused/used/voided，缺省全部
+    const { limit, offset } = parsePagination(req, 500); // 分页收敛，沿用 500 上限
+    const where: string[] = []; // 动态条件
+    const params: unknown[] = []; // 绑定值（当前状态枚举均为代码常量，无外部插值）
+    if (status === 'unused') { where.push("status = 'unused' AND voided_at IS NULL"); } // 未使用且未作废
+    else if (status === 'used') { where.push("status = 'used'"); } // 已兑换
+    else if (status === 'voided') { where.push('voided_at IS NOT NULL'); } // 已作废
+    const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+    const total = (db.prepare(`SELECT COUNT(*) AS n FROM wallet_cards${whereSql}`).get(...params) as { n: number }).n; // 同状态真实总数
+    const rows = db.prepare(`SELECT * FROM wallet_cards${whereSql} ORDER BY created_at DESC, code LIMIT ? OFFSET ?`).all(...params, limit, offset) as CardRow[]; // 倒序取当页
     const stats = db.prepare(
       `SELECT
          COUNT(*) AS total,
@@ -498,8 +536,8 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
          SUM(CASE WHEN status = 'used' THEN 1 ELSE 0 END) AS used,
          SUM(CASE WHEN voided_at IS NOT NULL THEN 1 ELSE 0 END) AS voided
        FROM wallet_cards`,
-    ).get() as { total: number; unused: number; used: number; voided: number }; // 聚合统计一行
-    res.json({ cards: rows.map(cardView), stats }); // 列表 + 统计一并下发
+    ).get() as { total: number; unused: number; used: number; voided: number }; // 聚合统计一行（口径不变，跨全量卡密）
+    res.json({ cards: rows.map(cardView), stats, total, limit, offset }); // 列表 + 统计 + 总数 + 分页回显
   }); // GET 卡密列表结束
 
   /** POST /admin/cards/:code/void — 作废未使用卡密；已兑换不可作废，重复作废幂等 200 */
@@ -592,10 +630,10 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
 
   // ── 发货 ──────────────────────────────────────────────────────────────────
 
-  /** GET /admin/shop/orders — 订单列表：按发货 / 售后状态筛选，供后台待办视图 */
+  /** GET /admin/shop/orders — 订单列表：按发货 / 售后状态筛选，供后台待办视图；total 为同 WHERE 真实 COUNT */
   router.get('/admin/shop/orders', perm, (req, res) => {
     const status = String(req.query.status ?? 'to_ship'); // 默认只看待发货
-    const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 50) || 50)); // 分页上限 200
+    const { limit, offset } = parsePagination(req); // 分页收敛，上限 200
     const where: string[] = []; // 动态条件
     if (status === 'to_ship') { // 已支付、实物、未建发货单
       where.push("o.status = 'paid' AND o.delivery_kind = 'physical' AND s.id IS NULL");
@@ -608,6 +646,14 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
     } else if (status === 'refunded') { // 已退款
       where.push("o.status = 'refunded'");
     } // 其它值按全部处理
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''; // 无筛选则全量
+    const total = (db.prepare(
+      `SELECT COUNT(*) AS n FROM shop_orders o
+         JOIN shop_products p ON p.id = o.product_id
+         LEFT JOIN users u ON u.id = o.user_id
+         LEFT JOIN shipments s ON s.order_id = o.id
+        ${whereSql}`,
+    ).get() as { n: number }).n; // 同条件真实总数
     const rows = db.prepare(
       `SELECT o.id, o.user_id, o.quantity, o.payable_cents, o.status, o.delivery_kind, o.shipping_json,
               o.created_at, o.paid_at, o.delivered_at, p.code AS product_code, p.name AS product_name,
@@ -618,11 +664,11 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
          JOIN shop_products p ON p.id = o.product_id
          LEFT JOIN users u ON u.id = o.user_id
          LEFT JOIN shipments s ON s.order_id = o.id
-        ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+        ${whereSql}
         ORDER BY o.created_at DESC
         LIMIT ? OFFSET ?`,
-    ).all(limit, Math.max(0, Number(req.query.offset ?? 0) || 0)) as Array<Record<string, unknown>>; // 订单 + 物流 + 售后计数
-    res.json({ items: rows.map(orderView), total: rows.length }); // 统一视图
+    ).all(limit, offset) as Array<Record<string, unknown>>; // 订单 + 物流 + 售后计数
+    res.json({ items: rows.map(orderView), total, offset, limit }); // 统一视图 + 真实总数 + 分页回显
   });
 
   /** POST /admin/shop/orders/:id/shipments — 填物流公司与单号，建发货单并推进为已发货 */
@@ -653,6 +699,31 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
     res.status(201).json({ shipment: { id, order_id: order.id, carrier: body.carrier, tracking_no: body.tracking_no, status: status, created_at: now, updated_at: now } });
   });
 
+  /** GET /admin/shipments/:id — 物流轨迹只读；events_json 解析失败降级 events: []，无单 404 */
+  router.get('/admin/shipments/:id', perm, (req, res) => {
+    const shipment = db.prepare('SELECT * FROM shipments WHERE id = ?').get(pathParam(req, 'id')) as
+      | { id: string; order_id: string; carrier: string; tracking_no: string; status: string; events_json: string; updated_at: string }
+      | undefined; // 按主键取发货单
+    if (!shipment) throw new AppError('NOT_FOUND', '发货记录不存在'); // 404：无此发货单
+    const rawEvents = jsonParse<Array<Record<string, unknown>>>(shipment.events_json) ?? []; // 容错解析历史轨迹，脏数据降级空数组
+    const events = rawEvents.map((entry) => ({ // 轨迹归一对外视图：兼容旧条目 status 字段
+      at: typeof entry.at === 'string' ? entry.at : null, // 轨迹时间
+      event: typeof entry.event === 'string' ? entry.event : (typeof entry.status === 'string' ? entry.status : ''), // 事件状态
+      note: typeof entry.note === 'string' ? entry.note : null, // 轨迹备注
+    })); // 映射结束
+    res.json({ // 只读轨迹响应
+      shipment: { // 发货单视图
+        id: shipment.id, // 主键
+        order_id: shipment.order_id, // 关联订单
+        carrier: shipment.carrier, // 物流公司
+        tracking_no: shipment.tracking_no, // 运单号
+        status: shipment.status, // 当前物流状态
+        updated_at: shipment.updated_at, // 最近更新时间
+        events, // 轨迹明细
+      }, // 发货单视图结束
+    }); // 响应结束
+  }); // GET 物流轨迹结束
+
   /** PATCH /admin/shipments/:id — 推进物流状态；delivered 同步订单为已签收 */
   router.patch('/admin/shipments/:id', perm, (req, res) => {
     const body = parse(
@@ -680,9 +751,21 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
 
   // ── 售后 ──────────────────────────────────────────────────────────────────
 
-  /** GET /admin/after-sales — 售后申请列表，默认待处理 */
+  /** GET /admin/after-sales — 售后申请列表，默认待处理；补 offset 与真实 total */
   router.get('/admin/after-sales', perm, (req, res) => {
-    const status = String(req.query.status ?? 'pending');
+    const status = String(req.query.status ?? 'pending'); // 缺省 pending；all 为全部
+    const { limit, offset } = parsePagination(req, 200); // 分页收敛，沿用 200 上限
+    const where: string[] = []; // 动态条件
+    const params: unknown[] = []; // 绑定值
+    if (status !== 'all') { where.push('a.status = ?'); params.push(status); } // 状态精确筛选
+    const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // all 不过滤
+    const total = (db.prepare(
+      `SELECT COUNT(*) AS n FROM after_sales_requests a
+         JOIN shop_orders o ON o.id = a.order_id
+         JOIN shop_products p ON p.id = o.product_id
+         LEFT JOIN users u ON u.id = a.user_id
+        ${whereSql}`,
+    ).get(...params) as { n: number }).n; // 同条件真实总数
     const rows = db.prepare(
       `SELECT a.*, o.payable_cents, o.status AS order_status, o.delivery_kind,
               p.name AS product_name, u.display_name AS user_nickname
@@ -690,10 +773,10 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
          JOIN shop_orders o ON o.id = a.order_id
          JOIN shop_products p ON p.id = o.product_id
          LEFT JOIN users u ON u.id = a.user_id
-        ${status === 'all' ? '' : 'WHERE a.status = ?'}
-        ORDER BY a.created_at DESC LIMIT 200`,
-    ).all(...(status === 'all' ? [] : [status])) as Array<Record<string, unknown>>;
-    res.json({ items: rows });
+        ${whereSql}
+        ORDER BY a.created_at DESC LIMIT ? OFFSET ?`,
+    ).all(...params, limit, offset) as Array<Record<string, unknown>>; // 当页售后单
+    res.json({ items: rows, total, offset, limit }); // 列表 + 总数 + 分页回显
   });
 
   /** POST /admin/after-sales/:id/handle — 同意即退款入余额；驳回仅留痕 */

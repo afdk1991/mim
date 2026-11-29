@@ -1,11 +1,10 @@
-// 订单管理：全部商城订单只读总览，处理动作收敛在「发货与售后」
-// 引入 React 状态钩子：useState 维护搜索框输入文本
+// 订单管理：商城订单只读总览，处理动作收敛在「发货与售后」；状态筛选与分页走服务端，关键词在当前页本地过滤
 import { useState } from 'react';
 // 引入错误文案翻译器：把后端错误对象翻译成界面可读提示
 import { describeError } from '../api';
 // 引入凭证类型：约束组件入参的会话凭证结构
 import type { Credential } from '../api';
-// 引入后台订单列表接口：拉取发货侧订单行数据
+// 引入后台订单列表接口：拉取发货侧订单行数据（服务端筛选 + 分页）
 import { listShipmentOrders } from '../api-shop-admin';
 // 引入订单行与筛选类型：约束列表行结构与过滤取值范围
 import type { AdminShipmentOrderRow, ShipmentFilter } from '../api-shop-admin';
@@ -32,6 +31,19 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: '已取消', // 已取消：订单作废不再履约
 };
 
+/** 服务端状态筛选选项：与后端 /admin/shop/orders 的 status 枚举对齐，all 为全量 */
+const STATUS_FILTERS: Array<{ value: ShipmentFilter; label: string }> = [
+  { value: 'all', label: '全部状态' },
+  { value: 'to_ship', label: '待发货' },
+  { value: 'shipped', label: '已发货' },
+  { value: 'delivered', label: '已签收' },
+  { value: 'pending_payment', label: '待支付' },
+  { value: 'refunded', label: '已退款' },
+];
+
+/** 每页条数：与后台其他列表分页口径一致 */
+const PAGE_SIZE = 20;
+
 /** 分转元，保留两位小数 */
 function formatYuan(cents: number): string {
   // 后端金额以分存储，展示时除以 100 并补齐两位小数
@@ -40,19 +52,29 @@ function formatYuan(cents: number): string {
 
 /** 订单管理主视图 */
 export function Orders({ credential, onNavigate }: Props) {
-  // all 由后端按「全部」处理，避免前端并发拉取五种状态
-  // 异步拉取订单列表：上限 100 条，凭证变化时重新请求
-  const state = useAsync(() => listShipmentOrders(credential, 'all' as ShipmentFilter, 100), [credential]);
-  // 搜索关键词状态：受控输入框，初始为空串表示不做筛选
+  // 服务端状态筛选：默认全部，切换时回到第一页
+  const [status, setStatus] = useState<ShipmentFilter>('all');
+  // 当前分页偏移量
+  const [offset, setOffset] = useState(0);
+  // 搜索关键词状态：受控输入框，在当前页本地过滤
   const [keyword, setKeyword] = useState('');
 
-  // 全量行：用于区分「确实没有订单」与「搜索无匹配」两种空态
-  const allRows = state.data ?? [];
-  // 本地关键词过滤：对订单号、商品名、商品编码、昵称做大小写不敏感包含匹配
-  const rows = allRows.filter((row) => {
+  // 异步拉取订单列表：状态 / 偏移变化时重新请求，回读真实 total
+  const state = useAsync(
+    () => listShipmentOrders(credential, status, { limit: PAGE_SIZE, offset }),
+    [credential, status, offset],
+  );
+
+  // 当前页行：数据未就绪时用空数组
+  const pageRows = state.data?.items ?? [];
+  // 同条件匹配总数：用于分页器与页头计数
+  const total = state.data?.total ?? 0;
+
+  // 本地关键词过滤：对订单号、商品名、商品编码、昵称做大小写不敏感包含匹配（仅当前页）
+  const rows = pageRows.filter((row) => {
     // 归一化查询词：去首尾空白并转小写，匹配不区分大小写
     const q = keyword.trim().toLowerCase();
-    // 空关键词直接保留全部行，不做任何过滤
+    // 空关键词直接保留当前页全部行
     if (!q) return true;
     // 任一字段命中即保留该行：订单号 / 商品名 / 商品编码 / 用户昵称
     return (
@@ -63,6 +85,13 @@ export function Orders({ credential, onNavigate }: Props) {
     );
   });
 
+  /** 切换服务端状态：重置关键词与分页到第一页 */
+  function changeStatus(next: ShipmentFilter): void {
+    setStatus(next);
+    setOffset(0);
+    setKeyword('');
+  } // changeStatus 结束
+
   return (
     <div className="page">
       {/* 页头：标题与视图说明，提示发货售后在另一视图处理 */}
@@ -72,14 +101,19 @@ export function Orders({ credential, onNavigate }: Props) {
       </header>
 
       <div className="panel">
-        {/* 面板头：标题与当前可见条数（过滤后） */}
+        {/* 面板头：标题与匹配总数 */}
         <div className="panel-head">
           <h3>订单总览</h3>
-          <span className="muted">共 {rows.length} 条</span>
+          <span className="muted">共 {total} 条</span>
         </div>
 
-        {/* 搜索框：受控输入，关键词在前端本地过滤列表 */}
+        {/* 状态筛选 + 搜索框：状态走服务端，关键词在当前页本地过滤 */}
         <div className="row">
+          <select aria-label="按状态筛选" value={status} onChange={(event) => changeStatus(event.target.value as ShipmentFilter)}>
+            {STATUS_FILTERS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
           <input
             aria-label="搜索订单"
             placeholder="搜索订单号 / 商品 / 用户"
@@ -92,12 +126,12 @@ export function Orders({ credential, onNavigate }: Props) {
         {state.loading ? <AdminSkeleton variant="row" count={3} /> : null}
         {/* 错误提示：请求失败时展示翻译后的错误文案，可重试 */}
         {state.error ? <AdminErrorBar message={describeError(state.error)} onRetry={state.reload} /> : null}
-        {/* 空态分流：全量为空与搜索无匹配给出不同说明文案 */}
+        {/* 空态分流：服务端结果为空与当前页搜索无匹配给出不同说明文案 */}
         {!state.loading && !state.error && rows.length === 0 ? (
-          allRows.length === 0 ? (
-            <AdminEmptyState kind="data" title="当前没有订单" hint="商城还没有产生订单，用户下单后才会出现在这里；可先到「商品管理」确认商品已上架。" />
+          pageRows.length === 0 ? (
+            <AdminEmptyState kind="data" title="当前状态下没有订单" hint="调整状态筛选后重新查询；可先到「商品管理」确认商品已上架。" />
           ) : (
-            <AdminEmptyState kind="search" title="没有匹配的订单" hint="换个关键词试试。" />
+            <AdminEmptyState kind="search" title="当前页没有匹配的订单" hint="换个关键词试试，或翻到其他页。" />
           )
         ) : null}
 
@@ -106,19 +140,12 @@ export function Orders({ credential, onNavigate }: Props) {
           <table className="table">
             <thead>
               <tr>
-                {/* 表头：订单编号（截断展示） */}
                 <th>订单</th>
-                {/* 表头：商品名称与编码 */}
                 <th>商品</th>
-                {/* 表头：下单用户 */}
                 <th>用户</th>
-                {/* 表头：实付金额与数量 */}
                 <th>实付</th>
-                {/* 表头：订单状态 */}
                 <th>状态</th>
-                {/* 表头：下单时间 */}
                 <th>下单时间</th>
-                {/* 表头：履约操作入口 */}
                 <th>操作</th>
               </tr>
             </thead>
@@ -154,6 +181,13 @@ export function Orders({ credential, onNavigate }: Props) {
             </tbody>
           </table>
         ) : null}
+
+        {/* 分页条：上一页 / 当前区间 / 下一页，按 PAGE_SIZE 翻页 */}
+        <div className="pager">
+          <button className="btn ghost" type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</button>
+          <span className="muted">{total === 0 ? '0 / 0' : `${offset + 1}-${Math.min(offset + PAGE_SIZE, total)} / ${total}`}</span>
+          <button className="btn ghost" type="button" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>下一页</button>
+        </div>
       </div>
     </div>
   );

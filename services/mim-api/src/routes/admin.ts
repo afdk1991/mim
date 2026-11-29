@@ -9,7 +9,7 @@ import { RBAC_PERMISSIONS } from '../db.js'; // 内置权限点清单：超管�
 import { clockOf } from '../domain.js'; // 统一时钟：测试可注入固定时间，避免断言抖动
 import { loadPermissions, requirePermission } from '../middleware.js'; // 实时权限加载 + 细粒度权限门禁
 import { parse } from '../validate.js'; // zod 校验包装：失败抛 VALIDATION_FAILED 并透出 issues
-import { jsonParse, pathParam } from '../utils.js'; // JSON 文本容错解析 + 路径参数类型收敛
+import { csvEscape, jsonParse, pathParam } from '../utils.js'; // JSON 文本容错解析 + 路径参数类型收敛 + CSV 转义
 import { runPriceBatch, listBatches, getBatch, rollbackBatch } from '../commerce/price-batch.js'; // 批量改价：执行 / 列表 / 回滚
 import { auditActor, audited, writeAudit } from '../audit.js'; // 统一审计留痕：操作人 / 动作 / 对象 / 结果
 import type { AuditLogRow } from '../audit.js'; // 审计查询行结构
@@ -105,9 +105,10 @@ const userRoleGrantSchema = z.object({
   role_code: z.string().min(1), // 角色码必填，存在性在处理器内单独校验以返回 404
 }); // userRoleGrantSchema 结束
 
-/** 用户列表查询参数：q / limit / offset 全部走 coerce，容忍 query 里的字符串形态 */
+/** 用户列表查询参数：q / role / limit / offset 全部走 coerce，容忍 query 里的字符串形态 */
 const userListQuerySchema = z.object({
   q: z.string().trim().max(64).optional(), // 关键字，最长 64 字符，避免超长 LIKE 拖慢查询
+  role: z.string().trim().min(1).max(40).optional(), // 角色码精确筛选；非法角色码由 EXISTS 空集兜底，不报错
   limit: z.coerce.number().int().min(1).max(100).default(20), // 每页条数，上限 100 防止大页拖库
   offset: z.coerce.number().int().min(0).default(0), // 偏移量，负数直接判参数错误
 }); // userListQuerySchema 结束
@@ -206,6 +207,55 @@ export function createAdminRouter(deps: ApiDeps): Router { // 导出函数 creat
       permissions: [...loadPermissions(db, user.id)].sort(), // 实时计算的有效权限，撤销后立即消失
     }); // 响应体结束
   }); // GET /admin/me 结束
+
+  // ── 后台概览：纯既有表 COUNT / SUM 聚合，不发明新财务口径 ──────────────────────
+
+  /** 取一行 COUNT(*) 聚合，空表兜底 0 */
+  function countOne(sql: string, ...params: unknown[]): number { // 只读计数辅助
+    const row = db.prepare(sql).get(...params) as { n: number | null } | undefined; // 取聚合行
+    return row?.n ?? 0; // NULL 聚合结果兜底为 0
+  } // countOne 结束
+
+  /**
+   * GET /admin/overview — 后台首屏业务统计（用户 / 订单 / 成交额 / 各待办队列计数）。
+   * 权限：rbac:read（三个内置角色均持有，与 /admin/me 同门禁）。
+   *
+   * 口径暂定项（B-25，待产品 / 财务确认）：GMV 取数表暂按统一 `orders` 表，
+   * 状态范围 `paid` + `delivered`，金额 `SUM(payable_cents)`；退款（refunded）
+   * 不计入本 GMV 桶，沿用既有个人 summary（commerce/unified.ts）的已支付口径。
+   * 待办队列各计数口径与对应后台列表一致，不在此处重新定义状态机。
+   */
+  router.get('/admin/overview', requirePermission('rbac:read'), (_req, res) => {
+    const active = countOne("SELECT COUNT(*) AS n FROM users WHERE status = 'active'"); // 在职用户
+    const pendingDeletion = countOne("SELECT COUNT(*) AS n FROM users WHERE status = 'pending_deletion'"); // 待注销
+    const ordersTotal = countOne('SELECT COUNT(*) AS n FROM orders'); // 统一订单总数
+    const ordersPaid = countOne("SELECT COUNT(*) AS n FROM orders WHERE status IN ('paid','delivered')"); // 已支付口径含已发货
+    const ordersDelivered = countOne("SELECT COUNT(*) AS n FROM orders WHERE status = 'delivered'"); // 已签收
+    const gmvRow = db.prepare(
+      "SELECT COALESCE(SUM(payable_cents), 0) AS n FROM orders WHERE status IN ('paid','delivered')",
+    ).get() as { n: number }; // GMV：仅 paid/delivered 桶，金额单位分
+    const todos = { // 各待办队列计数，状态口径与对应后台队列端点一致
+      boards: countOne("SELECT COUNT(*) AS n FROM community_boards WHERE status = 'pending'"), // 待审板块
+      // 待发货：已支付实物订单且未建发货单，口径同 /admin/shop/orders 的 to_ship 筛选
+      to_ship: countOne(
+        `SELECT COUNT(*) AS n FROM shop_orders o
+           LEFT JOIN shipments s ON s.order_id = o.id
+          WHERE o.status = 'paid' AND o.delivery_kind = 'physical' AND s.id IS NULL`,
+      ), // 待发货实物单
+      after_sales: countOne("SELECT COUNT(*) AS n FROM after_sales_requests WHERE status = 'pending'"), // 待售后
+      withdrawals: countOne("SELECT COUNT(*) AS n FROM withdrawal_requests WHERE status IN ('pending','approved')"), // 处理中提现
+      realname: countOne("SELECT COUNT(*) AS n FROM realname_records WHERE status = 'pending'"), // 待实名审核
+      reports: countOne("SELECT COUNT(*) AS n FROM content_reports WHERE status = 'pending'"), // 待处理举报
+      appeals: countOne("SELECT COUNT(*) AS n FROM community_appeals WHERE status = 'pending'"), // 待处理申诉
+      pending_deletion: pendingDeletion, // 待注销（与 users.pending_deletion 同源）
+    }; // todos 结束
+    res.json({ // 概览响应：金额单位一律分
+      users: { active, pending_deletion: pendingDeletion }, // 用户分组
+      orders: { total: ordersTotal, paid: ordersPaid, delivered: ordersDelivered }, // 订单分组
+      gmv_cents: gmvRow.n, // 成交额（分，口径见上方 B-25 暂定说明）
+      todos, // 待办分组
+    }); // 响应体结束
+  }); // GET /admin/overview 结束
 
   // ── 权限点：只读，内置清单由种子维护 ──────────────────────────────────────────
 
@@ -384,21 +434,31 @@ export function createAdminRouter(deps: ApiDeps): Router { // 导出函数 creat
     const query = parse(userListQuerySchema, req.query); // 校验并收敛 query 参数
     const keyword = query.q ?? ''; // 未提供时用空串占位，SQL 里据此短路
     const like = `%${keyword}%`; // LIKE 模糊匹配模式（SQLite 参数化绑定，注入无风险）
-    // users 表没有手机号/邮箱列，标识信息在 identities 表，故用 EXISTS 子查询覆盖按手机号/邮箱搜索
-    const whereSql = `(? = '' OR u.id LIKE ? OR u.display_name LIKE ? OR EXISTS (
-      SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.identifier LIKE ?
-    ))`; // 空关键字时恒真，等价于不过滤
+    const where: string[] = []; // 动态 WHERE 片段
+    const whereParams: unknown[] = []; // 与片段对齐的绑定值
+    if (keyword) { // 有关键字才挂身份 / 昵称 LIKE；空关键字等价于不过滤
+      // users 表没有手机号/邮箱列，标识信息在 identities 表，故用 EXISTS 子查询覆盖按手机号/邮箱搜索
+      where.push(`(u.id LIKE ? OR u.display_name LIKE ? OR EXISTS (
+        SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.identifier LIKE ?
+      ))`); // 昵称 / 展示名 / 身份标识三选一命中
+      whereParams.push(like, like, like); // 三个 LIKE 占位
+    } // 关键字分支结束
+    if (query.role) { // 角色码精确筛选，与关键字 AND 叠加；非法角色码命中空集不报错
+      where.push('EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id AND ur.role_code = ?)'); // 授权关系子查询
+      whereParams.push(query.role); // 角色码绑定值
+    } // 角色筛选分支结束
+    const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件时全量
     const totalRow = db // 常量 totalRow：保存固定配置或一次性派生值
-      .prepare(`SELECT COUNT(*) AS total FROM users u WHERE ${whereSql}`) // 先取总数供前端分页
-      .get(keyword, like, like, like) as { total: number }; // 四个占位：keyword、id、display_name、identifier
+      .prepare(`SELECT COUNT(*) AS total FROM users u${whereSql}`) // 先取总数供前端分页
+      .get(...whereParams) as { total: number }; // 绑定值与 WHERE 片段对齐
     const rows = db // 常量 rows：保存固定配置或一次性派生值
       .prepare( // 执行当前业务步骤
         `SELECT u.id, u.region, u.status, u.display_name, u.locale, u.timezone, u.created_at, u.updated_at
-           FROM users u WHERE ${whereSql}
+           FROM users u${whereSql}
           ORDER BY u.created_at DESC
           LIMIT ? OFFSET ?`, // 按注册时间倒序，新用户在前
       ) // 执行当前业务步骤
-      .all(keyword, like, like, like, query.limit, query.offset) as UserListRow[]; // 五个占位与上面顺序一致
+      .all(...whereParams, query.limit, query.offset) as UserListRow[]; // 绑定值后接分页参数
     const roleMap = new Map<string, string[]>(); // 用户 ID → 角色码数组
     if (rows.length > 0) { // 条件分支：按判断结果选择后续处理路径
       // 当前页有数据时才查授权表，避免空查询
@@ -597,20 +657,46 @@ export function createAdminRouter(deps: ApiDeps): Router { // 导出函数 creat
 
   // ---------- 审计查询：后台可查建号 / 重置口令 / 角色变更 / 提现审核 / 改价 / 套餐与卡密操作 ----------
 
-  /** 审计查询入参：全部可选，limit / offset 控制分页 */
+  /** 审计查询入参：全部可选；from/to 为 ISO-8601 闭区间，limit/offset 控制分页 */
   const auditQuerySchema = z.object({
     action: z.string().trim().min(1).max(80).optional(), // 动作码精确匹配
     target_type: z.string().trim().min(1).max(40).optional(), // 对象类型
     target_id: z.string().trim().min(1).max(120).optional(), // 对象主键 / 业务编码
     actor_id: z.string().trim().min(1).max(120).optional(), // 操作人
     result: z.enum(['success', 'failure']).optional(), // 结果
+    from: z.string().trim().min(1).max(40).optional(), // 起始时间（含），ISO-8601
+    to: z.string().trim().min(1).max(40).optional(), // 截止时间（含），ISO-8601
     limit: z.coerce.number().int().min(1).max(200).optional().default(50), // 单页条数
     offset: z.coerce.number().int().min(0).max(1_000_000).optional().default(0), // 偏移量
   }); // auditQuerySchema 结束
 
-  /** GET /admin/audit-logs — 审计流水（倒序），按动作 / 对象 / 操作人 / 结果筛选 */
-  router.get('/admin/audit-logs', requirePermission('rbac:read'), (req, res) => {
-    const query = parse(auditQuerySchema, req.query); // 查询串校验：非法类型直接 400
+  /** 审计导出单批封顶行数：导出不套分页，超限在响应头标注截断 */
+  const AUDIT_EXPORT_CAP = 5000; // 封顶常量
+
+  /** 解析 ISO-8601 时间串；非法返回 NaN，由调用方判 400 */
+  function parseAuditIso(value: string | undefined): number | null { // 时间解析辅助
+    if (!value) return null; // 未提供返回 null
+    const ms = Date.parse(value); // 统一按 UTC 解析
+    return Number.isNaN(ms) ? NaN : ms; // 非法日期显式返回 NaN
+  } // parseAuditIso 结束
+
+  /** 校验 from/to：格式非法 400，from>to 400；只传一端合法 */
+  function validateAuditRange(query: z.infer<typeof auditQuerySchema>): void { // 区间校验
+    const fromMs = parseAuditIso(query.from); // 起始毫秒
+    if (query.from && Number.isNaN(fromMs)) { // 起始格式非法
+      throw new AppError('VALIDATION_FAILED', 'from 时间格式非法，需 ISO-8601', { field: 'from' }); // 400
+    } // 起始校验结束
+    const toMs = parseAuditIso(query.to); // 截止毫秒
+    if (query.to && Number.isNaN(toMs)) { // 截止格式非法
+      throw new AppError('VALIDATION_FAILED', 'to 时间格式非法，需 ISO-8601', { field: 'to' }); // 400
+    } // 截止校验结束
+    if (query.from && query.to && (fromMs ?? 0) > (toMs ?? 0)) { // 区间倒置
+      throw new AppError('VALIDATION_FAILED', 'from 不能晚于 to', { fields: ['from', 'to'] }); // 400
+    } // 区间校验结束
+  } // validateAuditRange 结束
+
+  /** 组装审计流水共享 WHERE：列表与导出复用同一套条件（AND 叠加） */
+  function auditWhere(query: z.infer<typeof auditQuerySchema>): { clause: string; params: unknown[] } { // 条件构建
     const where: string[] = []; // WHERE 片段
     const params: unknown[] = []; // 绑定值
     if (query.action) { where.push('action = ?'); params.push(query.action); } // 动作精确匹配
@@ -618,35 +704,89 @@ export function createAdminRouter(deps: ApiDeps): Router { // 导出函数 creat
     if (query.result) { where.push('result = ?'); params.push(query.result); } // 结果筛选
     if (query.target_type && query.target_id) { where.push('target = ?'); params.push(`${query.target_type}:${query.target_id}`); } // 类型 + 主键精确匹配
     if (query.target_type && !query.target_id) { where.push('target LIKE ?'); params.push(`${query.target_type}:%`); } // 只给类型时按前缀匹配
-    const clause = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无筛选则全量
+    if (query.from) { where.push('created_at >= ?'); params.push(query.from); } // 起始闭区间
+    if (query.to) { where.push('created_at <= ?'); params.push(query.to); } // 截止闭区间
+    return { clause: where.length > 0 ? ` WHERE ${where.join(' AND ')}` : '', params }; // 无筛选则全量
+  } // auditWhere 结束
+
+  /** 审计行 → 对外视图：payload 容错解析，_ip 提列后从明细剔除（脱敏口径与列表一致） */
+  function auditLogView(row: AuditLogRow) { // 视图映射
+    const detail = jsonParse<Record<string, unknown>>(row.payload) ?? {}; // payload 容错解析
+    const ip = typeof detail._ip === 'string' ? detail._ip : null; // 来源 IP 单独提列
+    delete detail._ip; // 明细里不再重复
+    const target = row.target ?? ''; // 旧数据可能没有 target，统一按空串处理
+    const split = target.indexOf(':'); // target 格式 `类型:主键`
+    return { // 视图对象结束
+      id: row.id, // 审计主键
+      actor_id: row.user_id, // 操作人
+      region: row.region, // 区域
+      action: row.action, // 动作码
+      target_type: split >= 0 ? target.slice(0, split) : target, // 对象类型
+      target_id: split >= 0 ? target.slice(split + 1) : null, // 对象主键
+      result: row.result, // 结果
+      detail, // 已脱敏明细
+      ip, // 来源 IP
+      request_id: row.request_id, // 请求链路 ID
+      created_at: row.created_at, // 时间
+    }; // 视图对象结束
+  } // auditLogView 结束
+
+  /** GET /admin/audit-logs — 审计流水（倒序），按动作 / 对象 / 操作人 / 结果 / 时间区间筛选 */
+  router.get('/admin/audit-logs', requirePermission('rbac:read'), (req, res) => {
+    const query = parse(auditQuerySchema, req.query); // 查询串校验：非法类型直接 400
+    validateAuditRange(query); // 时间区间格式与倒置校验
+    const { clause, params } = auditWhere(query); // 共享 WHERE 与绑定值
     const total = (db.prepare(`SELECT COUNT(1) AS n FROM audit_logs${clause}`).get(...params) as { n: number }).n; // 总数
     const rows = db.prepare(`SELECT * FROM audit_logs${clause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`).all(...params, query.limit, query.offset) as AuditLogRow[]; // 倒序分页
-    res.json({
+    res.json({ // 响应结束
       total, // 命中总数
       limit: query.limit, // 回显分页参数
       offset: query.offset, // 回显分页参数
-      items: rows.map((row) => { // 逐行转视图
-        const detail = jsonParse<Record<string, unknown>>(row.payload) ?? {}; // payload 容错解析
-        const ip = typeof detail._ip === 'string' ? detail._ip : null; // 来源 IP 单独提列
-        delete detail._ip; // 明细里不再重复
-        const target = row.target ?? ''; // 旧数据可能没有 target，统一按空串处理
-        const split = target.indexOf(':'); // target 格式 `类型:主键`
-        return {
-          id: row.id, // 审计主键
-          actor_id: row.user_id, // 操作人
-          region: row.region, // 区域
-          action: row.action, // 动作码
-          target_type: split >= 0 ? target.slice(0, split) : target, // 对象类型
-          target_id: split >= 0 ? target.slice(split + 1) : null, // 对象主键
-          result: row.result, // 结果
-          detail, // 已脱敏明细
-          ip, // 来源 IP
-          request_id: row.request_id, // 请求链路 ID
-          created_at: row.created_at, // 时间
-        }; // 视图对象结束
-      }), // map 结束
+      items: rows.map(auditLogView), // 逐行转视图
     }); // 响应结束
   }); // GET 审计流水结束
+
+  /**
+   * GET /admin/audit-logs/export — 同条件只读导出，不新增导出存储表。
+   * `?format=json`（默认）下发全量命中行；`?format=csv` 下发转义后的 CSV 文本。
+   * 单批封顶 AUDIT_EXPORT_CAP 行，超限在响应头标注截断（X-Truncated / X-Total / X-Returned）。
+   */
+  router.get('/admin/audit-logs/export', requirePermission('rbac:read'), (req, res) => {
+    const query = parse(auditQuerySchema, req.query); // 查询串校验
+    validateAuditRange(query); // 时间区间校验
+    const format = String(req.query.format ?? 'json'); // 导出格式，默认 json
+    if (format !== 'json' && format !== 'csv') { // 仅支持两种序列化形态
+      throw new AppError('VALIDATION_FAILED', 'format 仅支持 json | csv', { field: 'format' }); // 400
+    } // 格式校验结束
+    const { clause, params } = auditWhere(query); // 与列表同一 WHERE
+    const total = (db.prepare(`SELECT COUNT(1) AS n FROM audit_logs${clause}`).get(...params) as { n: number }).n; // 同条件总数
+    const rows = db.prepare(`SELECT * FROM audit_logs${clause} ORDER BY created_at DESC, id DESC LIMIT ?`).all(...params, AUDIT_EXPORT_CAP) as AuditLogRow[]; // 封顶取行
+    const views = rows.map(auditLogView); // 复用列表脱敏视图
+    const truncated = total > views.length; // 是否触及截断上限
+    res.setHeader('X-Total', String(total)); // 命中总数（含未导出部分）
+    res.setHeader('X-Returned', String(views.length)); // 本批实际返回行数
+    if (truncated) res.setHeader('X-Truncated', '1'); // 截断标记：1 表示尚有未导出行
+    if (format === 'csv') { // CSV 形态
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8'); // 文本表格编码
+      const header = ['时间', '操作人', '动作', '对象类型', '对象主键', '结果', '摘要']; // 表头中文列名
+      const lines = [header.map(csvEscape).join(',')]; // 表头行，逐列转义
+      for (const view of views) { // 逐行序列化
+        const summary = JSON.stringify(view.detail ?? {}); // 摘要取已脱敏明细 JSON
+        lines.push([ // 一行七列
+          view.created_at, // 时间
+          view.actor_id ?? '', // 操作人
+          view.action, // 动作
+          view.target_type ?? '', // 对象类型
+          view.target_id ?? '', // 对象主键
+          view.result, // 结果
+          summary, // 摘要
+        ].map((cell) => csvEscape(String(cell))).join(',')); // 引号 / 换行 / 逗号统一转义
+      } // 行循环结束
+      res.send(lines.join('\r\n')); // CSV 文本，CRLF 换行
+      return; // 结束 CSV 分支
+    } // CSV 分支结束
+    res.json({ items: views, total, truncated, limit: AUDIT_EXPORT_CAP }); // JSON 形态：明细 + 总数 + 截断标记
+  }); // GET 审计导出结束
 
   return router; // 返回装配完成的管理面路由
 } // createAdminRouter 结束

@@ -3,14 +3,15 @@
  *   - /community/news/announcement/:id 公告
  *   - /community/news/changelog/:id    更新日志
  *   - /community/news/feed/:id         原 /news 统一内容流条目
- * 数据仍来自既有公开只读接口（/announcements、/changelog、/content/items），
- * 不新增数据源、不复制静态文案；条目缺失时给出可返回的提示而不是白屏。
+ * 数据来自公开只读详情端点（/announcements/:id、/changelog/:id、/content/items/:id），
+ * 按主键直取，不再拉全量清单后本地 find；不新增数据源、不复制静态文案；
+ * 条目缺失（404）与接口失败分流到不同空态，失败可重试，缺失给出可返回的提示而不是白屏。
  * 论坛帖子详情由 Community 自身渲染（/community/post/:id），此处只负责资讯类内容。
  */
 
 import { useEffect, useRef, useState } from 'react'; // 状态与副作用
 import type { Locale } from '@mim/i18n'; // 语言类型
-import { api } from '../api'; // 接口客户端
+import { api, ApiError } from '../api'; // 接口客户端 + 统一错误类型：404 与其他失败分流到不同空态
 import { authorProfile, threadDetail, type CommunityTag } from '../api/community.js'; // 论坛帖子详情 + 作者公开卡：内容流来源为 community_thread 时补齐媒体、作者与标签口径
 import { resolvePublicUrl } from '../api/request.js'; // 公开地址归一化：API 签名链接与 Web 静态产物分流
 import type { CommunityThreadMedia } from '../api'; // 帖子媒体（图片 / 视频 + 时长与分辨率）
@@ -168,34 +169,30 @@ export function ContentDetail({ locale, kind, id }: Props) {
 
   useEffect(() => { // 条目加载副作用
     let alive = true; // 卸载后不再写状态
-    const load = async (): Promise<DetailItem | null> => { // 异步加载函数：按形态段取对应公开清单
-      if (kind === 'announcement') { // 公告：公开清单中按 id 查找
-        const { items } = await api.content.announcements(50); // 公告清单按 id 查找
-        const hit = items.find((entry) => entry.id === id); // 命中条目
-        return hit ? { id: hit.id, title: hit.title, body: hit.body, meta: `${tr(locale, '公告', 'Announcement')} · ${fmtTime(hit.published_at)}` } : null; // 命中则归一化为详情模型，未命中返回 null
+    const load = async (): Promise<DetailItem | null> => { // 异步加载函数：按形态段直取对应公开详情端点
+      if (kind === 'announcement') { // 公告：按 id 直取公开详情；非 published / 过期 / 不存在由后端回 404
+        const { announcement } = await api.content.announcement(id); // 公开投影：id/title/body/level/pinned/published_at
+        return { id: announcement.id, title: announcement.title, body: announcement.body, meta: `${tr(locale, '公告', 'Announcement')} · ${fmtTime(announcement.published_at)}` }; // 归一化为详情模型
       } // 公告分支结束
-      if (kind === 'changelog') { // 更新日志：公开清单中按 id 查找
-        const { items } = await api.content.changelog(50); // 更新日志清单按 id 查找
-        const hit = items.find((entry) => entry.id === id); // 命中条目
-        return hit ? { id: hit.id, title: hit.title, body: hit.body, meta: `${tr(locale, '更新日志', 'Changelog')} · ${hit.version} · ${fmtTime(hit.published_at)}` } : null; // 归一化模型（含版本号与发布时间）
+      if (kind === 'changelog') { // 更新日志：按 id 直取；草稿 / 归档 / 不存在由后端回 404
+        const { entry } = await api.content.changelogEntry(id); // 公开投影：version/title/body/changes/published_at
+        return { id: entry.id, title: entry.title, body: entry.body, meta: `${tr(locale, '更新日志', 'Changelog')} · ${entry.version} · ${fmtTime(entry.published_at)}` }; // 归一化模型（含版本号与发布时间）
       } // 日志分支结束
-      if (kind === 'feed') { // 统一内容流：论坛 / 圈子动态
-        const { items } = await api.content.feed(100); // 统一内容流清单按 id 查找
-        const hit = items.find((entry) => entry.id === id); // 命中条目
-        if (!hit) return null; // 条目不存在
+      if (kind === 'feed') { // 统一内容流：论坛 / 圈子动态，按 id 直取回填快照
+        const item = (await api.content.feedItem(id)).item; // 快照投影：本表无封面 / 未解锁媒体，付费墙与媒体地址仍以源端点为准
         const detail: DetailItem = { // 组装归一化详情对象
-          id: hit.id, // 主键
-          title: hit.title, // 标题
-          body: hit.body || hit.summary, // 正文优先取 body，回落 summary
-          meta: `${feedSourceLabel(locale, hit.source)} · ${fmtTime(hit.created_at)}`, // 元信息行：来源标签 + 发布时间
+          id: item.id, // 主键
+          title: item.title, // 标题
+          body: item.body || item.summary, // 正文优先取 body，回落 summary
+          meta: `${feedSourceLabel(locale, item.source)} · ${fmtTime(item.created_at)}`, // 元信息行：来源标签 + 发布时间
           // 论坛主题可直达原帖详情；圈子内容暂无独立详情页，不伪造入口
-          link: hit.source === 'community_thread'
-            ? { label: tr(locale, '查看原帖与评论', 'Open thread and comments'), path: pathOf('community', `post/${encodeURIComponent(hit.source_id)}`) } // 论坛原帖深链接（帖子详情页）
+          link: item.source === 'community_thread'
+            ? { label: tr(locale, '查看原帖与评论', 'Open thread and comments'), path: pathOf('community', `post/${encodeURIComponent(item.source_id)}`) } // 论坛原帖深链接（帖子详情页）
             : undefined, // 非论坛来源不挂关联入口
         }; // 详情收口
-        if (hit.source === 'community_thread') { // 原帖媒体：与帖子详情同一份付费墙口径
+        if (item.source === 'community_thread') { // 原帖媒体：与帖子详情同一份付费墙口径
           try { // 原帖不可读时退回内容流摘要，不影响正文展示
-            const page = await threadDetail(hit.source_id); // 详情已按解锁态隐藏锁定媒体
+            const page = await threadDetail(item.source_id); // 详情已按解锁态隐藏锁定媒体
             detail.media = page.thread.media ?? []; // 图片 / 视频（含时长与分辨率）
             detail.priceCents = page.thread.price_cents ?? 0; // 用于锁定提示
             detail.tags = (page.thread as { tags?: CommunityTag[] }).tags ?? []; // 标签 chips（元信息不随付费墙隐藏）
@@ -226,8 +223,9 @@ export function ContentDetail({ locale, kind, id }: Props) {
       setItem(next); // 落库归一化条目
       pushRecentThread({ id: next.id, title: next.title }); // 记入最近浏览（本地 LRU，不接后端）
       setState('ready'); // 切换到就绪态
-    }).catch(() => { // 加载失败回调
-      if (alive) setState('failed'); // 接口失败：给出重试，而不是误报「条目不存在」
+    }).catch((err) => { // 加载失败回调：404 判「条目不存在 / 已下线」，其余网络 / 5xx 判可重试失败
+      if (!alive) return; // 已卸载
+      setState(err instanceof ApiError && err.status === 404 ? 'missing' : 'failed'); // 404 走缺失空态，其余走重试空态
     }); // 失败回调结束
     return () => { alive = false; }; // 清理
   }, [kind, id, locale, attempt]); // 副作用依赖：形态 / 主键 / 语言 / 重试次数

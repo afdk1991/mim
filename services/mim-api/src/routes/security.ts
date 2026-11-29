@@ -114,13 +114,20 @@ export function createSecurityRouter(deps: ApiDeps): Router { // 导出函数 cr
     res.json({ items }); // 执行当前业务步骤
   }); // 代码块结束
 
-  /** 运营视角：按状态列出举报。 */
+  /** 运营视角：按状态列出举报（缺省 pending），补 offset 与真实 total。 */
   router.get('/reports/admin', requirePermission('commerce:write'), (req, res) => {
-    const status = typeof req.query.status === 'string' ? req.query.status : 'pending'; // 常量 status：保存固定配置或一次性派生值
-    const items = deps.db // 常量 items：保存固定配置或一次性派生值
-      .prepare('SELECT id, reporter_id, target_type, target_id, reason, detail, status, admin_note, created_at FROM content_reports WHERE status = ? ORDER BY created_at ASC LIMIT 100') // 执行当前业务步骤
-      .all(status); // 注册 ALL 路由 / 中间件处理器
-    res.json({ items }); // 执行当前业务步骤
+    const status = typeof req.query.status === 'string' ? req.query.status : 'pending'; // 状态筛选；all 为全部
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 100) || 100)); // 每页条数 1-200，沿用 100 缺省
+    const offset = Math.max(0, Number(req.query.offset ?? 0) || 0); // 偏移量不为负
+    const where: string[] = []; // 动态条件
+    const params: unknown[] = []; // 绑定值
+    if (status !== 'all') { where.push('status = ?'); params.push(status); } // 状态精确筛选
+    const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // all 不过滤
+    const total = (deps.db.prepare(`SELECT COUNT(*) AS n FROM content_reports${whereSql}`).get(...params) as { n: number }).n; // 同条件真实总数
+    const items = deps.db // 当页举报单
+      .prepare(`SELECT id, reporter_id, target_type, target_id, reason, detail, status, admin_note, created_at FROM content_reports${whereSql} ORDER BY created_at ASC LIMIT ? OFFSET ?`)
+      .all(...params, limit, offset); // 绑定值后接分页参数
+    res.json({ items, total, offset, limit }); // 列表 + 总数 + 分页回显
   }); // 代码块结束
 
   /** 索引巡检：缺失索引建议与慢查询候选（只读，供 DBA / 运营复核执行计划）。 */

@@ -9,6 +9,7 @@ import type { Credential, GrowthDmAudienceInput, GrowthDmPreview, UserListRow } 
 import {
   ApiError, // 结构化错误
   describeError, // 错误文案
+  listCampaignDeliveries, // 批次受众明细（只读）
   listGrowthDmCampaigns, // 批次台账
   listUsers, // 复用现有用户检索
   previewGrowthDm, // 受众预览
@@ -16,6 +17,9 @@ import {
 } from '../api'; // 接口方法
 import { useAsync } from '../hooks'; // 异步加载
 import { AdminConfirmDialog, AdminEmptyState, AdminErrorBar, AdminFieldError, AdminSkeleton } from '../components'; // 共享展示组件 + 确认弹窗 + 字段错误
+
+/** 台账 / 受众明细每页条数 */
+const PAGE_SIZE = 20;
 
 /** 界面入参：当前凭证与权限集合 */
 interface Props {
@@ -51,7 +55,22 @@ export function GrowthDm({ credential, permissions }: Props) {
   const [busy, setBusy] = useState(false); // 请求进行中
   const [error, setError] = useState<string | null>(null); // 错误文案
   const [notice, setNotice] = useState<string | null>(null); // 成功提示
-  const campaignsState = useAsync(() => listGrowthDmCampaigns(credential, 20), [credential]); // 批次台账
+  // 台账状态筛选：缺省全部；分页偏移
+  const [campaignStatus, setCampaignStatus] = useState<'' | 'sending' | 'sent' | 'failed'>('');
+  const [campaignOffset, setCampaignOffset] = useState(0);
+  // 批次台账：状态 / 分页变化时重新请求，回读真实 total
+  const campaignsState = useAsync(
+    () => listGrowthDmCampaigns(credential, { status: campaignStatus || undefined, limit: PAGE_SIZE, offset: campaignOffset }),
+    [credential, campaignStatus, campaignOffset],
+  );
+  // 受众明细抽屉：当前展开的批次 ID；为空时不发明细请求
+  const [detailCampaignId, setDetailCampaignId] = useState<string | null>(null);
+  const [detailOffset, setDetailOffset] = useState(0);
+  // 受众明细：按批次分页只读，不回私信正文
+  const deliveriesState = useAsync(
+    () => (detailCampaignId ? listCampaignDeliveries(credential, detailCampaignId, { limit: PAGE_SIZE, offset: detailOffset }) : Promise.resolve({ items: [], total: 0, limit: PAGE_SIZE, offset: 0 })),
+    [credential, detailCampaignId, detailOffset],
+  );
   // 链接字段级错误：跳转地址 / 按钮文案就地红字
   const [linkErrors, setLinkErrors] = useState<{ linkUrl?: string; linkLabel?: string }>({});
   // 待确认群发：非空时弹出共享确认弹窗，确认后才真正发信
@@ -155,6 +174,18 @@ export function GrowthDm({ credential, permissions }: Props) {
     setSelected((prev) => (prev.some((u) => u.id === user.id) ? prev.filter((u) => u.id !== user.id) : [...prev, user]));
   }; // toggleUser 结束
 
+  // 台账当前页批次与总数；受众明细当前页行与总数
+  const campaigns = campaignsState.data?.campaigns ?? [];
+  const campaignTotal = campaignsState.data?.total ?? 0;
+  const deliveries = deliveriesState.data?.items ?? [];
+  const deliveryTotal = deliveriesState.data?.total ?? 0;
+
+  /** 展开 / 收起某批次的受众明细，切换批次时复位明细分页 */
+  function toggleDetail(campaignId: string) {
+    setDetailCampaignId((prev) => (prev === campaignId ? null : campaignId));
+    setDetailOffset(0);
+  } // toggleDetail 结束
+
   return (
     <div className="page">
       <header className="page-head">
@@ -251,13 +282,30 @@ export function GrowthDm({ credential, permissions }: Props) {
       </section>
 
       <section className="panel">
-        <div className="panel-head"><h3>批次台账</h3><span className="muted">{campaignsState.data?.length ?? 0}</span></div>
+        <div className="panel-head">
+          <h3>批次台账</h3>
+          <span className="muted">共 {campaignTotal} 批</span>
+        </div>
+        {/* 台账状态筛选：sending / sent / failed，点选即生效并回到第一页 */}
+        <div className="form inline">
+          <label>状态
+            <select
+              value={campaignStatus}
+              onChange={(e) => { setCampaignStatus(e.target.value as '' | 'sending' | 'sent' | 'failed'); setCampaignOffset(0); }}
+            >
+              <option value="">全部</option>
+              <option value="sending">发送中</option>
+              <option value="sent">已完成</option>
+              <option value="failed">失败</option>
+            </select>
+          </label>
+        </div>
         {campaignsState.loading && <AdminSkeleton variant="row" count={3} />}
         {campaignsState.error !== null && <AdminErrorBar message={describeError(campaignsState.error)} onRetry={campaignsState.reload} />}
-        {!campaignsState.loading && campaignsState.error === null && (campaignsState.data ?? []).length === 0 ? (
+        {!campaignsState.loading && campaignsState.error === null && campaigns.length === 0 ? (
           <AdminEmptyState kind="data" title="还没有发送记录" hint="发送成功后批次会在此留账。" />
         ) : null}
-        {(campaignsState.data ?? []).map((row) => (
+        {campaigns.map((row) => (
           <div className="deploy-row" key={row.id}>
             <div className="deploy-kv">
               <strong>{row.title}</strong>
@@ -267,9 +315,60 @@ export function GrowthDm({ credential, permissions }: Props) {
             <div className="deploy-columns">
               <span className="muted">{row.dedupe_key}</span>
               {row.link_url && <span className="muted">{row.link_url}</span>}
+              <button type="button" className="btn ghost small" onClick={() => toggleDetail(row.id)}>
+                {detailCampaignId === row.id ? '收起明细' : '受众明细'}
+              </button>
             </div>
           </div>
         ))}
+
+        {/* 台账分页条：上一页 / 当前区间 / 下一页 */}
+        {campaignTotal > 0 ? (
+          <div className="pager">
+            <button className="btn ghost" type="button" disabled={campaignOffset === 0} onClick={() => setCampaignOffset(Math.max(0, campaignOffset - PAGE_SIZE))}>上一页</button>
+            <span className="muted">{campaignTotal === 0 ? '0 / 0' : `${campaignOffset + 1}-${Math.min(campaignOffset + PAGE_SIZE, campaignTotal)} / ${campaignTotal}`}</span>
+            <button className="btn ghost" type="button" disabled={campaignOffset + PAGE_SIZE >= campaignTotal} onClick={() => setCampaignOffset(campaignOffset + PAGE_SIZE)}>下一页</button>
+          </div>
+        ) : null}
+
+        {/* 受众明细抽屉：按批次分页只读；不回私信正文 */}
+        {detailCampaignId ? (
+          <div className="panel" style={{ marginTop: 'var(--sp-3)' }}>
+            <div className="panel-head">
+              <h3>受众明细</h3>
+              <span className="muted">共 {deliveryTotal} 人</span>
+              <button type="button" className="btn ghost" onClick={() => setDetailCampaignId(null)}>收起</button>
+            </div>
+            {deliveriesState.loading ? <AdminSkeleton variant="row" count={2} /> : null}
+            {deliveriesState.error !== null ? <AdminErrorBar message={describeError(deliveriesState.error)} onRetry={deliveriesState.reload} /> : null}
+            {!deliveriesState.loading && deliveries.length === 0 ? (
+              <AdminEmptyState kind="data" title="暂无受众明细" hint="该批次尚未记录投递明细。" />
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>用户</th><th>会话</th><th>消息</th><th>投递时间</th></tr></thead>
+                  <tbody>
+                    {deliveries.map((row) => (
+                      <tr key={`${row.user_id}:${row.message_id ?? row.conversation_id ?? ''}`}>
+                        <td>{row.user_name ?? row.user_id}</td>
+                        <td><code>{row.conversation_id ?? '—'}</code></td>
+                        <td><code>{row.message_id ?? '—'}</code></td>
+                        <td>{row.created_at.slice(0, 16)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {deliveryTotal > 0 ? (
+              <div className="pager">
+                <button className="btn ghost" type="button" disabled={detailOffset === 0} onClick={() => setDetailOffset(Math.max(0, detailOffset - PAGE_SIZE))}>上一页</button>
+                <span className="muted">{deliveryTotal === 0 ? '0 / 0' : `${detailOffset + 1}-${Math.min(detailOffset + PAGE_SIZE, deliveryTotal)} / ${deliveryTotal}`}</span>
+                <button className="btn ghost" type="button" disabled={detailOffset + PAGE_SIZE >= deliveryTotal} onClick={() => setDetailOffset(detailOffset + PAGE_SIZE)}>下一页</button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       {/* 群发确认：共享弹窗替代原生 confirm，确认后才真正发信 */}

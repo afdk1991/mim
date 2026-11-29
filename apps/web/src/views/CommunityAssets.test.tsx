@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'; // 测试编排与
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'; // React 组件渲染与交互
 import type { Locale } from '@mim/i18n'; // 语言标签类型
 import { CommunityAssets } from './CommunityAssets.js'; // 待测组件
-import type { AssetDetail, AssetListItem } from '../api/assets.js'; // 资产数据类型
+import type { AssetDetail, AssetListItem, AssetPage } from '../api/assets.js'; // 资产数据类型
 import { fetchAsset, fetchAssets, purchaseAsset } from '../api/assets.js'; // 被 mock 的数据端点
 import { navigatePath } from '../router.js'; // 被 mock 的站内跳转
 
@@ -85,6 +85,11 @@ function makeDetail(item: AssetListItem, overrides: Partial<AssetDetail> = {}): 
   };
 }
 
+/** 列表分页响应工厂：与后端 { items, total, offset, limit, vip_level } 同构。 */
+function makePage(items: AssetListItem[], vip_level = 0): AssetPage {
+  return { items, total: items.length, offset: 0, limit: 60, vip_level };
+}
+
 afterEach(() => {
   cleanup(); // 卸载上一用例渲染的组件树
   vi.clearAllMocks(); // 清空 mock 调用记录与返回值
@@ -92,10 +97,7 @@ afterEach(() => {
 
 describe('AssetList 列表视图', () => {
   it('catalog 本地封面派生 1x/2x srcSet，src 指向静态产物路径', async () => {
-    vi.mocked(fetchAssets).mockResolvedValue({
-      items: [makeItem('a1', '目录封面帖', '/catalog/store.jpg')], // 单条本地封面
-      vip_level: 0, // 非会员
-    });
+    vi.mocked(fetchAssets).mockResolvedValue(makePage([makeItem('a1', '目录封面帖', '/catalog/store.jpg')])); // 单条本地封面
 
     render(<CommunityAssets locale={zhCN} hasSession={false} />); // 匿名渲染列表
     const img = (await screen.findByText('目录封面帖')).closest('button')!.querySelector('img')!; // 卡片内封面图
@@ -105,10 +107,7 @@ describe('AssetList 列表视图', () => {
   });
 
   it('外链封面保留绝对地址，不派生 2x 高清档', async () => {
-    vi.mocked(fetchAssets).mockResolvedValue({
-      items: [makeItem('a2', '外链封面帖', 'https://cdn.example.com/ext.jpg')], // 绝对外链封面
-      vip_level: 0,
-    });
+    vi.mocked(fetchAssets).mockResolvedValue(makePage([makeItem('a2', '外链封面帖', 'https://cdn.example.com/ext.jpg')]));
 
     render(<CommunityAssets locale={zhCN} hasSession={false} />);
     const img = (await screen.findByText('外链封面帖')).closest('button')!.querySelector('img')!;
@@ -118,10 +117,7 @@ describe('AssetList 列表视图', () => {
   });
 
   it('空封面退化为类型名占位，卡片内不渲染 img', async () => {
-    vi.mocked(fetchAssets).mockResolvedValue({
-      items: [makeItem('a3', '无封面帖', null)], // 无封面
-      vip_level: 0,
-    });
+    vi.mocked(fetchAssets).mockResolvedValue(makePage([makeItem('a3', '无封面帖', null)])); // 无封面
 
     render(<CommunityAssets locale={zhCN} hasSession={false} />);
     const card = (await screen.findByText('无封面帖')).closest('button')!; // 卡片节点
@@ -131,10 +127,7 @@ describe('AssetList 列表视图', () => {
   });
 
   it('点击整卡调用 navigatePath 进入详情深链接', async () => {
-    vi.mocked(fetchAssets).mockResolvedValue({
-      items: [makeItem('a4', '可跳转帖', '/catalog/frontier.jpg')],
-      vip_level: 0,
-    });
+    vi.mocked(fetchAssets).mockResolvedValue(makePage([makeItem('a4', '可跳转帖', '/catalog/frontier.jpg')]));
 
     render(<CommunityAssets locale={zhCN} hasSession={false} />);
     const card = (await screen.findByText('可跳转帖')).closest('button')!; // 整卡按钮

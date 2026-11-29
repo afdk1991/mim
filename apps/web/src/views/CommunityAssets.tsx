@@ -38,6 +38,9 @@ const KIND_LABEL: Record<AssetKind, { zh: string; en: string }> = { // 类型展
   video: { zh: '视频', en: 'Video' }, // 视频
 }; // 类型展示名结束
 
+/** 资产列表首页页长（与后端默认 60 / 上限 100 对齐）。 */
+const ASSET_LIMIT = 60;
+
 /** 价格文案：0 显示「免费」，其余统一交给 formatCurrency（千分位 + 本地化币种符号）。 */
 function priceLabel(isZh: boolean, cents: number): string {
   if (cents <= 0) return isZh ? '免费' : 'Free'; // 免费资产不显示金额
@@ -59,25 +62,46 @@ function AssetList({ locale, hasSession, onRequireLogin }: Props) {
   const [query, setQuery] = useState(''); // 已提交的关键词
   const [kind, setKind] = useState<AssetKind | ''>(''); // 类型筛选
   const [items, setItems] = useState<AssetListItem[]>([]); // 列表数据
+  const [total, setTotal] = useState(0); // 命中总数（同过滤条件真实 COUNT）
   const [vipLevel, setVipLevel] = useState(0); // 当前会员等级
   const [loading, setLoading] = useState(true); // 加载态
-  const [error, setError] = useState(''); // 错误文案
+  const [error, setError] = useState(''); // 首读错误文案
+  const [moreBusy, setMoreBusy] = useState(false); // 加载更多忙碌态：防重复点击
+  const [moreError, setMoreError] = useState(''); // 翻页独立错误：不影响已渲染清单
   const [reloadTick, setReloadTick] = useState(0); // 重试计数：递增后重新跑加载副作用
 
-  useEffect(() => { // 关键词 / 类型 / 登录态 / 重试计数变化时重新拉取
+  useEffect(() => { // 关键词 / 类型 / 登录态 / 重试计数变化时重新拉取（回到第一页）
     let alive = true; // 避免卸载后写状态
     setLoading(true); // 进入加载
-    fetchAssets({ q: query, kind }) // 列表接口匿名可读
+    fetchAssets({ q: query, kind, limit: ASSET_LIMIT }) // 列表接口匿名可读，带首页页长
       .then((res) => { // 成功分支
         if (!alive) return; // 已卸载：丢弃本次结果
         setItems(res.items); // 列表
+        setTotal(res.total); // 回读真实总数
         setVipLevel(res.vip_level); // 会员等级
         setError(''); // 清空错误
+        setMoreError(''); // 清空上一轮翻页错误
       })
       .catch((err) => { if (alive) setError(errorText(locale, err)); }) // 失败：统一错误文案
       .finally(() => { if (alive) setLoading(false); }); // 无论成败都退出加载
     return () => { alive = false; }; // 卸载时置灰，防止竞态
-  }, [query, kind, locale, hasSession, reloadTick]);
+  }, [query, kind, locale, hasSession, reloadTick]); // 首屏副作用依赖：搜索 / 类型 / 登录态 / 重试变化回到第一页
+
+  /** 加载更多：按已加载条数取下一页，编码去重追加并回写最新 total；失败只记独立错误条。 */
+  async function loadMore() {
+    if (moreBusy) return; // 防重复点击
+    setMoreBusy(true); // 进入忙碌态
+    setMoreError(''); // 清掉上一轮翻页错误
+    try { // 下一页请求开始
+      const res = await fetchAssets({ q: query, kind, limit: ASSET_LIMIT, offset: items.length }); // 下一页
+      setItems((prev) => { const seen = new Set(prev.map((item) => item.code)); return [...prev, ...res.items.filter((item) => !seen.has(item.code))]; }); // 编码去重追加
+      setTotal(res.total); // 回写最新总数
+    } catch (err) { // 翻页失败分支：已渲染清单不动
+      setMoreError(errorText(locale, err)); // 翻页失败：统一文案，已渲染清单不动
+    } finally { // 忙碌态复位分支
+      setMoreBusy(false); // 退出忙碌态
+    } // finally 结束
+  } // loadMore 结束
 
   // 搜索防抖：草稿停顿 250ms 后自动提交；提交按钮与回车仍是既有触发口径
   useEffect(() => {
@@ -161,6 +185,13 @@ function AssetList({ locale, hasSession, onRequireLogin }: Props) {
           <button type="button" className="asset-btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{isZh ? '重试' : 'Retry'}</button>
         </div>
       ) : null}
+      {/* 翻页错误态：加载更多失败时独立提示，已渲染清单保留；重试重跑下一页 */}
+      {moreError && !error ? (
+        <div className="asset-error error-row" role="status">
+          <span>{moreError}</span>
+          <button type="button" className="asset-btn ghost small" onClick={() => void loadMore()}>{isZh ? '重试' : 'Retry'}</button>
+        </div>
+      ) : null}
       {loading ? <ListSkeleton count={6} variant="card" /> : null} // 首屏卡片骨架：与真实网格同比例，加载完成原位替换
 
       {/* 列表为空时给出可执行的下一步，而不是空白页 */}
@@ -200,6 +231,15 @@ function AssetList({ locale, hasSession, onRequireLogin }: Props) {
           </button> // 整卡按钮结束
         ))}
       </div> {/* 网格容器结束 */}
+
+      {/* 加载更多：已取完总数时不再渲染入口；翻页失败由上方独立错误条兜底 */}
+      {!loading && !error && items.length > 0 && items.length < total && (
+        <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
+          <button type="button" className="asset-btn ghost" disabled={moreBusy} onClick={() => void loadMore()}>
+            {moreBusy ? (isZh ? '加载中…' : 'Loading…') : (isZh ? '加载更多' : 'Load more')}
+          </button>
+        </div>
+      )}
     </div> // 列表页根容器结束
   ); // return 结束
 } // AssetList 结束

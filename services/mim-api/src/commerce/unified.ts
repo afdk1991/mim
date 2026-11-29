@@ -55,6 +55,7 @@ export interface UnifiedOrder {
 export interface UnifiedOrderQuery {
   source?: UnifiedOrderSource; // 来源产线过滤
   limit?: number; // 分页大小，缺省由路由层解析
+  offset?: number; // 分页偏移，缺省从第 0 条起
 }
 
 /** 回填结果计数：启动日志与测试断言共用 */
@@ -283,20 +284,34 @@ function assembleOrder(db: Db, row: RawOrderRow): UnifiedOrder {
   };
 }
 
-/** 统一订单只读查询：按用户倒序取最近 N 条，并附带明细；source 缺省返回三源全部 */
-export function listUnifiedOrders(db: Db, userId: string, query: UnifiedOrderQuery = {}): UnifiedOrder[] {
-  const limit = query.limit ?? 50; // 分页大小缺省 50
+/** 统一订单过滤条件装配：list / count 共用同一 WHERE，保证分页条数与总数口径一致。 */
+function orderWhere(userId: string, query: UnifiedOrderQuery): { where: string; params: unknown[] } {
   const where: string[] = ['o.user_id = ?']; // 归属过滤为必填条件
   const params: unknown[] = [userId]; // 与 where 占位符顺序一致的绑定参数
   if (query.source) { where.push('o.source = ?'); params.push(query.source); } // 指定产线时追加过滤，保留各页面原口径
+  return { where: where.join(' AND '), params }; // 返回装配结果
+} // 代码块结束
+
+/** 统一订单只读查询：按用户倒序取最近 N 条，并附带明细；source 缺省返回三源全部；offset 用于翻页。 */
+export function listUnifiedOrders(db: Db, userId: string, query: UnifiedOrderQuery = {}): UnifiedOrder[] {
+  const limit = query.limit ?? 50; // 分页大小缺省 50
+  const offset = Math.max(query.offset ?? 0, 0); // 偏移非法值回落首页
+  const { where, params } = orderWhere(userId, query); // 复用同一过滤装配
   const rows = db
     .prepare(
       `SELECT o.id, o.user_id, o.source, o.source_id, o.status, o.channel, o.currency, o.total_cents, o.discount_cents,
               o.payable_cents, o.created_at, o.paid_at
-         FROM orders o WHERE ${where.join(' AND ')} ORDER BY o.created_at DESC LIMIT ?`,
+         FROM orders o WHERE ${where} ORDER BY o.created_at DESC LIMIT ? OFFSET ?`,
     )
-    .all(...params, limit) as RawOrderRow[]; // 先取订单主体
+    .all(...params, limit, offset) as RawOrderRow[]; // 先取订单主体
   return rows.map((row) => assembleOrder(db, row)); // 逐条组装视图
+}
+
+/** 统一订单总数：与列表同一归属 / 产线过滤下的真实 COUNT(*)，不再用 items.length 假计数。 */
+export function countUnifiedOrders(db: Db, userId: string, query: UnifiedOrderQuery = {}): number {
+  const { where, params } = orderWhere(userId, query); // 复用同一过滤装配
+  const row = db.prepare(`SELECT COUNT(*) AS total FROM orders o WHERE ${where}`).get(...params) as { total: number }; // 注册 GET 路由 / 中间件处理器
+  return row.total; // 返回当前函数的处理结果
 }
 
 /** 单笔统一订单：找不到或不属于当前用户时返回 null，路由据此回 404（不泄露他人订单是否存在） */

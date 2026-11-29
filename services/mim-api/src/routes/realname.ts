@@ -19,7 +19,8 @@ import { audited, auditActor } from '../audit.js'; // 统一审计留痕：实�
 import { clockOf } from '../domain.js'; // 可注入时钟
 import { // 引入依赖、类型或本地模块绑定
   getMyRealname, // 本人状态查询
-  listPendingRealnames, // 待审队列
+  listRealnames, // 实名队列（筛选 + 分页）
+  countRealnames, // 队列总数
   reviewRealname, // 审核流转
   submitRealname, // 提交实名
   type RealnameIdType, // 证件类型
@@ -67,9 +68,13 @@ export function createRealnameRouter(deps: ApiDeps): Router { // 依赖显式注
     res.json({ record: view }); // 未提交为 null，前端据此展示表单
   }); // 结束 GET /auth/realname/status
 
-  router.get('/admin/realname/queue', requirePermission('user:read'), (_req, res) => { // 待审队列
-    const queue = listPendingRealnames(deps.db, 50); // 取前 50 条待审
-    res.json({ queue }); // 回显队列条目（脱敏字段）
+  router.get('/admin/realname/queue', requirePermission('user:read'), (req, res) => { // 实名队列：状态筛选 + 分页 + 真实 total
+    const status = typeof req.query.status === 'string' ? req.query.status : ''; // 状态筛选，缺省全部；脱敏口径不变
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 50) || 50)); // 每页条数 1-200，沿用 50 缺省
+    const offset = Math.max(0, Number(req.query.offset ?? 0) || 0); // 偏移量不为负
+    const queue = listRealnames(deps.db, { status: status || undefined, limit, offset }); // 当页队列条目
+    const total = countRealnames(deps.db, status || undefined); // 同条件真实总数
+    res.json({ queue, total, offset, limit }); // 队列条目（脱敏字段）+ 总数 + 分页回显
   }); // 结束 GET /admin/realname/queue
 
   router.post('/admin/realname/:id/review', requirePermission('rbac:write'), (req, res) => { // 审核流转

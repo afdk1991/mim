@@ -15,11 +15,22 @@ interface Props { // 入参
 /** 证件类型中文名 */
 const ID_TYPE: Record<string, string> = { id_card: '身份证', passport: '护照', other: '其他证件' }; // 类型文案
 
+/** 每页条数：实名队列分页口径 */
+const PAGE_SIZE = 20;
+
 /** 实名审核视图主体 */
 export function Realname({ credential, permissions, onNavigate }: Props) { // 业务步骤
   const canRead = permissions.includes('user:read'); // 队列读权限
   const canReview = permissions.includes('rbac:write'); // 审核写权限
-  const queueState = useAsync(() => (canRead ? listRealnameQueue(credential) : Promise.resolve<RealnameQueueItem[]>([])), [credential, canRead]); // 待审队列
+  // 状态筛选草稿：点查询才写入生效条件；分页偏移
+  const [statusDraft, setStatusDraft] = useState<'' | 'pending' | 'approved' | 'rejected'>('');
+  const [appliedStatus, setAppliedStatus] = useState<'' | 'pending' | 'approved' | 'rejected'>('');
+  const [offset, setOffset] = useState(0);
+  // 实名队列：状态 / 分页变化时重新请求，回读真实 total；脱敏口径不变
+  const queueState = useAsync(
+    () => (canRead ? listRealnameQueue(credential, { status: appliedStatus || undefined, limit: PAGE_SIZE, offset }) : Promise.resolve({ queue: [] as RealnameQueueItem[], total: 0, offset: 0, limit: PAGE_SIZE })),
+    [credential, canRead, appliedStatus, offset],
+  ); // 待审队列
   const [rejecting, setRejecting] = useState<{ id: string; reason: string } | null>(null); // 驳回表单
   const [error, setError] = useState(''); // 错误
   const [notice, setNotice] = useState(''); // 提示
@@ -42,7 +53,8 @@ export function Realname({ credential, permissions, onNavigate }: Props) { // �
     } // 业务步骤
   } // review 结束
 
-  const queue = queueState.data ?? []; // 队列数据
+  const queue = queueState.data?.queue ?? []; // 当前页队列数据
+  const total = queueState.data?.total ?? 0; // 同条件总数
 
   return ( // 返回当前函数的处理结果
     <div className="page">{/* 执行当前业务步骤 */}
@@ -57,7 +69,20 @@ export function Realname({ credential, permissions, onNavigate }: Props) { // �
       {notice && <div className="panel hint">{notice}</div>}
 
       <section className="panel">{/* 执行当前业务步骤 */}
-        <div className="panel-head"><h3>待审队列</h3><span className="muted">{queue.length} 条</span><button type="button" className="btn ghost" onClick={queueState.reload}>刷新</button></div>
+        <div className="panel-head"><h3>实名审核队列</h3><span className="muted">{total} 条</span><button type="button" className="btn ghost" onClick={queueState.reload}>刷新</button></div>
+        {/* 服务端状态筛选：pending / approved / rejected，点查询后生效 */}
+        <div className="form inline">
+          <label>状态
+            <select value={statusDraft} onChange={(event) => setStatusDraft(event.target.value as '' | 'pending' | 'approved' | 'rejected')}>
+              <option value="">全部</option>
+              <option value="pending">待审核</option>
+              <option value="approved">已通过</option>
+              <option value="rejected">已驳回</option>
+            </select>
+          </label>
+          <button type="button" className="btn primary" onClick={() => { setAppliedStatus(statusDraft); setOffset(0); }}>查询</button>
+          <button type="button" className="btn ghost" onClick={() => { setStatusDraft(''); setAppliedStatus(''); setOffset(0); }}>重置</button>
+        </div>
         {queueState.loading && <AdminSkeleton variant="row" count={3} />}
         {Boolean(queueState.error) && <AdminErrorBar message={describeError(queueState.error)} onRetry={queueState.reload} />}
         {queue.length === 0 && !queueState.loading && !queueState.error ? (
@@ -94,6 +119,13 @@ export function Realname({ credential, permissions, onNavigate }: Props) { // �
             )}
           </article>
         ))}
+
+        {/* 实名队列分页条：上一页 / 当前区间 / 下一页 */}
+        <div className="pager">
+          <button className="btn ghost" type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</button>
+          <span className="muted">{total === 0 ? '0 / 0' : `${offset + 1}-${Math.min(offset + PAGE_SIZE, total)} / ${total}`}</span>
+          <button className="btn ghost" type="button" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>下一页</button>
+        </div>
       </section>
     </div>
   ); // 执行当前业务步骤

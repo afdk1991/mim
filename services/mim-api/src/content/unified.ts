@@ -10,6 +10,7 @@
  * 边界与 P0-A 一致：只建表、只回填、只读；旧表与旧接口原样服务，写路径后续逐条迁移。
  */
 
+import { AppError } from '@mim/core-domain'; // 统一业务异常：非公开快照回 404
 import type { Db } from '../types.js'; // 数据库类型
 
 /** 内容来源：论坛主题 / 圈内动态 / 圈内公告 */
@@ -31,6 +32,22 @@ export interface ContentItem {
   created_at: string; // 发布时间
   updated_at: string; // 更新时间
 }
+
+/** 统一内容快照详情：在条目字段之上补 metrics_json 解析后的计数对象。 */
+export interface ContentItemDetail extends ContentItem {
+  metrics: Record<string, unknown>; // 计数快照（views / likes / replies 等，来源 metrics_json）
+}
+
+/** 解析 metrics_json：空值 / 脏 JSON 降级为空对象，避免详情 500。 */
+function parseMetrics(raw: string | null): Record<string, unknown> {
+  if (!raw || !raw.trim()) return {}; // 空值视为无计数
+  try { // 异常捕获起点：包裹可能抛出错误的操作
+    const parsed: unknown = JSON.parse(raw); // 内容服务：解析计数快照
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}; // 只接受普通对象
+  } catch { // 代码块结束
+    return {}; // 脏数据降级为空对象
+  } // 代码块结束
+} // 代码块结束
 
 /** 统一会话 */
 export interface UnifiedConversation {
@@ -172,19 +189,46 @@ export function backfillUnifiedContentMessaging(db: Db): ContentBackfillResult {
   return result; // 返回计数
 }
 
-/** 统一内容流：公开只读，按容器 / 形态过滤，按时间倒序 */
-export function listContentItems(db: Db, options: { kind?: string; containerId?: string; limit?: number } = {}): ContentItem[] {
-  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200); // 与订单接口同一分页口径
+/** 内容流过滤条件装配：list / count 共用同一 WHERE，保证分页条数与总数口径一致。 */
+function contentWhere(options: { kind?: string; containerId?: string }): { where: string[]; values: Array<string | number> } {
   const where: string[] = ['status = ?']; // 默认只出已发布内容，隐藏与归档不外泄
   const values: Array<string | number> = ['published']; // 对应占位符
   if (options.kind) { where.push('kind = ?'); values.push(options.kind); } // 按形态过滤（text / video / notice …）
   if (options.containerId) { where.push('container_id = ?'); values.push(options.containerId); } // 按板块 / 圈子过滤
-  values.push(limit); // LIMIT 占位
+  return { where, values }; // 返回装配结果
+} // 代码块结束
+
+/** 统一内容流：公开只读，按容器 / 形态过滤，按时间倒序；offset 用于翻页。 */
+export function listContentItems(db: Db, options: { kind?: string; containerId?: string; limit?: number; offset?: number } = {}): ContentItem[] {
+  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200); // 与订单接口同一分页口径
+  const offset = Math.max(options.offset ?? 0, 0); // 偏移非法值回落首页
+  const { where, values } = contentWhere(options); // 复用同一过滤装配
+  values.push(limit, offset); // LIMIT / OFFSET 占位
   const rows = db
-    .prepare(`SELECT id, source, source_id, container_kind, container_id, author_id, kind, title, summary, body, status, created_at, updated_at FROM content_items WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT ?`)
+    .prepare(`SELECT id, source, source_id, container_kind, container_id, author_id, kind, title, summary, body, status, created_at, updated_at FROM content_items WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
     .all(...values) as ContentItem[]; // 查询
   return rows; // 返回统一条目
-}
+} // 代码块结束
+
+/** 统一内容流总数：与列表同一过滤条件下的真实 COUNT(*)。 */
+export function countContentItems(db: Db, options: { kind?: string; containerId?: string } = {}): number {
+  const { where, values } = contentWhere(options); // 复用同一过滤装配
+  const row = db.prepare(`SELECT COUNT(*) AS total FROM content_items WHERE ${where.join(' AND ')}`).get(...values) as { total: number }; // 注册 GET 路由 / 中间件处理器
+  return row.total; // 返回当前函数的处理结果
+} // 代码块结束
+
+/**
+ * 统一内容快照详情：不存在 / 未发布一律回 404。
+ * 本表是回填快照，付费墙与媒体地址仍以源端点为准；本端点不下发未解锁媒体，也不发明新的预览规则。
+ */
+export function getPublicContentItem(db: Db, id: string): ContentItemDetail {
+  const row = db
+    .prepare('SELECT id, source, source_id, container_kind, container_id, author_id, kind, title, summary, body, status, metrics_json, created_at, updated_at FROM content_items WHERE id = ?')
+    .get(id) as (ContentItem & { metrics_json: string | null }) | undefined; // 按主键取单行
+  if (!row || row.status !== 'published') throw new AppError('NOT_FOUND', '内容不存在'); // 非公开可见与不存在同响应
+  const { metrics_json, ...rest } = row; // 拆分计数快照文本与条目字段
+  return { ...rest, metrics: parseMetrics(metrics_json) }; // 解析后作为 metrics 对象下发
+} // 代码块结束
 
 /** 我的会话：从 members_json 里判断成员身份，避免再 join 两套成员表 */
 export function listConversations(db: Db, userId: string, limit = 50): UnifiedConversation[] {

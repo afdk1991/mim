@@ -211,6 +211,43 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return (payload ?? undefined) as T;
 } // 代码块结束
 
+/** 下载类接口：直接读取 Blob（不解析 JSON），供审计流水导出等附件下载使用；错误信封与 request 同一口径 */
+async function requestBlob(path: string, credential: Credential | null = null): Promise<Blob> {
+  // 组装请求头：鉴权口径与普通 request 一致，token 走自定义头，bearer 走标准 Authorization
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (credential?.kind === 'token') {
+    headers['X-Admin-Token'] = credential.value;
+  } else if (credential?.kind === 'bearer') {
+    headers.Authorization = `Bearer ${credential.value}`;
+  }
+  // 只读 GET，天然幂等，无需补幂等键；绕过 HTTP 缓存避免拿到旧导出
+  const response = await fetch(`${BASE}${path}`, { method: 'GET', cache: 'no-store', headers });
+  // 非 2xx 先读文本尝试解析扁平错误信封，避免页面拿到乱码错误体
+  if (!response.ok) {
+    const text = await response.text();
+    let envelope: { code?: string; message?: string; request_id?: string; details?: unknown } = {};
+    if (text.length > 0) {
+      try {
+        envelope = JSON.parse(text) as typeof envelope;
+      } catch {
+        envelope = {}; // 非 JSON 错误响应按空信封兜底
+      }
+    }
+    const error = new ApiError(
+      response.status,
+      envelope.code ?? 'HTTP_ERROR',
+      envelope.message ?? response.statusText,
+      envelope.request_id ?? '',
+      envelope.details,
+    );
+    // 401 同样走全局凭证失效通知，与普通请求一致
+    if (response.status === 401) notifyUnauthorized(error);
+    throw error;
+  }
+  // 直接返回二进制 Blob；文件名由调用方按导出类型与日期生成
+  return response.blob();
+} // requestBlob 结束
+
 // ── 认证 ──────────────────────────────────────────────────────────────────
 
 /** 登录后返回的用户主体：与后端 userPayload 字段严格对齐 */
@@ -322,6 +359,63 @@ export function getAdminMe(credential: Credential): Promise<AdminIdentity> {
   // 读取身份端点
   return request<AdminIdentity>('/admin/me', { credential });
 } // 代码块结束
+
+// ── 概览统计面板 ────────────────────────────────────────────────────────────
+
+/** 概览用户分组计数 */
+export interface OverviewUsers {
+  // 在职（active）用户数
+  active: number;
+  // 待注销（pending_deletion）用户数
+  pending_deletion: number;
+} // OverviewUsers 结束
+
+/** 概览订单分组计数 */
+export interface OverviewOrders {
+  // 订单总数
+  total: number;
+  // 已支付口径（paid / delivered）
+  paid: number;
+  // 已签收（delivered）
+  delivered: number;
+} // OverviewOrders 结束
+
+/** 概览待办分组计数：各队列口径与对应后台列表一致 */
+export interface OverviewTodos {
+  // 待审板块
+  boards: number;
+  // 待发货实物单
+  to_ship: number;
+  // 待处理售后
+  after_sales: number;
+  // 处理中提现
+  withdrawals: number;
+  // 待实名审核
+  realname: number;
+  // 待处理举报
+  reports: number;
+  // 待处理申诉
+  appeals: number;
+  // 待注销账号
+  pending_deletion: number;
+} // OverviewTodos 结束
+
+/** 概览响应：金额单位一律分；GMV 为暂定口径（B-25 待确认），前端不新增财务承诺文案 */
+export interface OverviewStats {
+  // 用户分组
+  users: OverviewUsers;
+  // 订单分组
+  orders: OverviewOrders;
+  // 成交额（分，paid/delivered 桶，暂定口径）
+  gmv_cents: number;
+  // 待办分组
+  todos: OverviewTodos;
+} // OverviewStats 结束
+
+/** 拉取概览统计面板：GET /admin/overview（rbac:read），无查询参数 */
+export function fetchOverview(credential: Credential): Promise<OverviewStats> {
+  return request<OverviewStats>('/admin/overview', { credential });
+} // fetchOverview 结束
 
 /** 权限点视图 */
 export interface PermissionView {
@@ -474,15 +568,17 @@ export interface UserListPage {
   offset: number;
 } // 代码块结束
 
-/** 分页查询用户：q 同时匹配 ID / 展示名 / 登录标识 */
+/** 分页查询用户：q 同时匹配 ID / 展示名 / 登录标识；role 为角色码精确筛选，与 q AND 叠加 */
 export function listUsers(
   credential: Credential, // 对象字段 credential：记录一项配置或数据
-  query: { q?: string; limit?: number; offset?: number } = {}, // 对象字段 query：记录一项配置或数据
+  query: { q?: string; role?: string; limit?: number; offset?: number } = {}, // 对象字段 query：记录一项配置或数据
 ): Promise<UserListPage> { // 执行当前业务步骤
   // 组装查询串，空值不写入避免后端把空串当条件
   const params = new URLSearchParams();
   // 关键字
   if (query.q) params.set('q', query.q);
+  // 角色码精确筛选
+  if (query.role) params.set('role', query.role);
   // 每页条数
   if (query.limit !== undefined) params.set('limit', String(query.limit));
   // 偏移量
@@ -667,13 +763,72 @@ export function sendGrowthDm(
   });
 } // sendGrowthDm 结束
 
-/** 最近群发批次台账 */
-export async function listGrowthDmCampaigns(credential: Credential, limit = 20): Promise<GrowthDmCampaignRow[]> {
-  const data = await request<{ campaigns: GrowthDmCampaignRow[] }>(`/admin/growth-dm/campaigns?limit=${limit}`, {
-    credential, // 携带凭证
-  });
-  return data.campaigns; // 解包数组
+/** 群发批次分页结果 */
+export interface GrowthDmCampaignPage {
+  // 当前页批次
+  campaigns: GrowthDmCampaignRow[];
+  // 匹配总数
+  total: number;
+  // 每页条数
+  limit: number;
+  // 偏移量
+  offset: number;
+} // GrowthDmCampaignPage 结束
+
+/** 批次受众明细行：只读，不回私信正文 */
+export interface GrowthDmDeliveryRow {
+  // 归属用户
+  user_id: string;
+  // 会话 ID
+  conversation_id: string | null;
+  // 消息 ID
+  message_id: string | null;
+  // 投递时间
+  created_at: string;
+  // 用户昵称，可能为 null
+  user_name: string | null;
+} // GrowthDmDeliveryRow 结束
+
+/** 批次受众明细分页结果 */
+export interface GrowthDmDeliveryPage {
+  // 当前页明细
+  items: GrowthDmDeliveryRow[];
+  // 同批次明细总数
+  total: number;
+  // 每页条数
+  limit: number;
+  // 偏移量
+  offset: number;
+} // GrowthDmDeliveryPage 结束
+
+/** 群发批次台账：status 可选过滤，limit/offset 分页，回读真实 total */
+export async function listGrowthDmCampaigns(
+  credential: Credential,
+  query: { status?: 'sending' | 'sent' | 'failed'; limit?: number; offset?: number } = {},
+): Promise<GrowthDmCampaignPage> {
+  const params = new URLSearchParams();
+  if (query.status) params.set('status', query.status);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
+  return request<GrowthDmCampaignPage>(`/admin/growth-dm/campaigns${suffix}`, { credential });
 } // listGrowthDmCampaigns 结束
+
+/** 批次受众明细：按 campaign_id 分页只读；批次不存在后端 404 */
+export async function listCampaignDeliveries(
+  credential: Credential,
+  campaignId: string,
+  query: { limit?: number; offset?: number } = {},
+): Promise<GrowthDmDeliveryPage> {
+  const params = new URLSearchParams();
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
+  return request<GrowthDmDeliveryPage>(
+    `/admin/growth-dm/campaigns/${encodeURIComponent(campaignId)}/deliveries${suffix}`,
+    { credential },
+  );
+} // listCampaignDeliveries 结束
 
 // ── 审计流水 ──────────────────────────────────────────────────────────────
 
@@ -727,6 +882,10 @@ export interface AuditLogQuery {
   actor_id?: string;
   // 结果筛选
   result?: 'success' | 'failure';
+  // 时间下界（ISO-8601，闭区间）
+  from?: string;
+  // 时间上界（ISO-8601，闭区间）
+  to?: string;
   // 每页条数
   limit?: number;
   // 偏移量
@@ -747,6 +906,10 @@ export function listAuditLogs(credential: Credential, query: AuditLogQuery = {})
   if (query.actor_id) params.set('actor_id', query.actor_id);
   // 结果
   if (query.result) params.set('result', query.result);
+  // 时间下界（ISO-8601）
+  if (query.from) params.set('from', query.from);
+  // 时间上界（ISO-8601）
+  if (query.to) params.set('to', query.to);
   // 分页
   if (query.limit !== undefined) params.set('limit', String(query.limit));
   // 偏移量
@@ -756,6 +919,32 @@ export function listAuditLogs(credential: Credential, query: AuditLogQuery = {})
   // 发起请求
   return request<AuditLogPage>(`/admin/audit-logs${suffix}`, { credential });
 } // listAuditLogs 结束
+
+/** 审计导出格式：JSON 默认；CSV 为带表头文本表 */
+export type AuditExportFormat = 'json' | 'csv';
+
+/**
+ * 导出审计流水：与列表同一套 WHERE 条件，不套分页（后端封顶 5000 条）。
+ * 返回 Blob，由视图触发浏览器保存；文件名按格式与本地日期生成。
+ */
+export async function exportAuditLogs(
+  credential: Credential,
+  query: AuditLogQuery = {},
+  format: AuditExportFormat = 'json',
+): Promise<Blob> {
+  const params = new URLSearchParams();
+  // 与列表端点同一套筛选条件，逐项写入空值跳过
+  if (query.action) params.set('action', query.action);
+  if (query.target_type) params.set('target_type', query.target_type);
+  if (query.target_id) params.set('target_id', query.target_id);
+  if (query.actor_id) params.set('actor_id', query.actor_id);
+  if (query.result) params.set('result', query.result);
+  if (query.from) params.set('from', query.from);
+  if (query.to) params.set('to', query.to);
+  params.set('format', format);
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
+  return requestBlob(`/admin/audit-logs/export${suffix}`, credential);
+} // exportAuditLogs 结束
 
 export { request }; // 执行当前业务步骤
 export * from './api-ops'; // 执行当前业务步骤

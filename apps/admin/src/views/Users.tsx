@@ -72,6 +72,10 @@ export function Users({ credential, permissions }: UsersProps) {
   const [keyword, setKeyword] = useState('');
   // 已提交的关键词：只有它变化才触发用户列表重新请求
   const [applied, setApplied] = useState('');
+  // 角色下拉的草稿值：点「搜索」才写入生效条件
+  const [roleDraft, setRoleDraft] = useState('');
+  // 已生效的角色筛选：与关键词 AND 叠加，走服务端精确匹配
+  const [appliedRole, setAppliedRole] = useState('');
   // 当前分页偏移量：0 表示第一页
   const [offset, setOffset] = useState(0);
   // 选中的用户 ID：右侧面板的主体
@@ -110,10 +114,10 @@ export function Users({ credential, permissions }: UsersProps) {
   // 写权限：授予与撤销角色都需要 rbac:write
   const canWrite = permissions.includes('rbac:write');
 
-  // 用户列表：依赖凭证、已提交关键词与分页偏移，三者任一变化都会重新请求
+  // 用户列表：依赖凭证、已提交关键词、已生效角色与分页偏移，任一变化都会重新请求
   const usersState = useAsync(
-    () => listUsers(credential, { q: applied || undefined, limit: PAGE_SIZE, offset }), // GET /admin/users（user:read）；空关键词传 undefined 交给后端忽略
-    [credential, applied, offset], // 依赖：凭证 / 已提交关键词 / 偏移，任一变化重新请求
+    () => listUsers(credential, { q: applied || undefined, role: appliedRole || undefined, limit: PAGE_SIZE, offset }), // GET /admin/users（user:read）；空关键词 / 角色传 undefined 交给后端忽略
+    [credential, applied, appliedRole, offset], // 依赖：凭证 / 已提交关键词 / 已生效角色 / 偏移，任一变化重新请求
   ); // 用户列表异步任务注册结束
   // 角色列表：用于右侧下拉，只随凭证变化加载一次
   const rolesState = useAsync(() => listRoles(credential), [credential]);
@@ -137,12 +141,14 @@ export function Users({ credential, permissions }: UsersProps) {
     label: `${pickLocale(role.name, role.code)}${role.builtin ? '（内置）' : ''}`,
   })); // 角色选项映射结束：code/label 供下拉渲染
 
-  // 提交搜索：应用关键词并把分页重置到第一页
+  // 提交搜索：应用关键词与角色筛选并把分页重置到第一页
   const submitSearch = (event: FormEvent<HTMLFormElement>): void => {
     // 阻止表单默认提交导致整页刷新
     event.preventDefault();
     // 写入已提交关键词（去掉首尾空白）
     setApplied(keyword.trim());
+    // 写入已生效角色筛选
+    setAppliedRole(roleDraft);
     // 结果集改变，分页回到第一页
     setOffset(0);
     // 原有选中用户可能已不在结果集中，清空选择
@@ -157,6 +163,9 @@ export function Users({ credential, permissions }: UsersProps) {
     setKeyword('');
     // 清空已提交关键词
     setApplied('');
+    // 清空角色草稿与生效条件
+    setRoleDraft('');
+    setAppliedRole('');
     // 回到第一页
     setOffset(0);
     // 取消选中用户
@@ -367,6 +376,18 @@ export function Users({ credential, permissions }: UsersProps) {
               onChange={(event) => setKeyword(event.target.value)} // 仅更新即时值，不发请求
             /> {/* 输入框结束（自闭合） */}
           </label> {/* 字段容器结束 */}
+          <label className="field"> {/* 角色筛选：服务端精确匹配，与关键词 AND 叠加 */}
+            <span>按角色筛选</span> {/* 下拉标签 */}
+            <select
+              value={roleDraft}
+              onChange={(event) => setRoleDraft(event.target.value)}
+            >
+              <option value="">全部角色</option> {/* 空值表示不按角色过滤 */}
+              {roleOptions.map((option) => ( // 渲染全部可选角色
+                <option key={option.code} value={option.code}>{option.label}</option> // 单个角色选项
+              ))}
+            </select>
+          </label> {/* 角色筛选字段结束 */}
           <div className="row"> {/* 按钮组：搜索 + 重置 */}
             <button className="btn primary" type="submit">搜索</button> {/* 提交搜索：应用关键词并回到第一页 */}
             <button className="btn ghost" type="button" onClick={resetSearch}>重置</button> {/* 重置：清空关键词并取消选中 */}

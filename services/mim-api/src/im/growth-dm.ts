@@ -137,13 +137,73 @@ export function findCampaignByDedupeKey(db: Db, dedupeKey: string): GrowthDmCamp
     | undefined;
 }
 
-/** 后台批次列表：最近 N 条 */
-export function listGrowthDmCampaigns(db: Db, limit = 20): GrowthDmCampaign[] {
-  const size = Math.min(Math.max(limit, 1), 100); // 限制单次返回条数
+/** 批次列表分页 / 筛选选项 */
+export interface CampaignListOptions { // 只读查询选项
+  status?: string; // 批次状态：sending / sent / failed；缺省全部
+  limit?: number; // 每页条数
+  offset?: number; // 偏移量
+} // CampaignListOptions 结束
+
+/** 后台批次列表：按创建时间倒序，支持状态筛选与分页 */
+export function listGrowthDmCampaigns(db: Db, opts: CampaignListOptions = {}): GrowthDmCampaign[] {
+  const where: string[] = []; // 动态条件
+  const params: unknown[] = []; // 绑定值
+  if (opts.status) { where.push('status = ?'); params.push(opts.status); } // 状态精确匹配
+  const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+  const size = Math.min(Math.max(opts.limit ?? 20, 1), 100); // 每页条数 1-100
+  const offset = Math.max(opts.offset ?? 0, 0); // 偏移量不为负
   return db
-    .prepare(`SELECT * FROM growth_dm_campaigns ORDER BY created_at DESC LIMIT ?`)
-    .all(size) as GrowthDmCampaign[];
-}
+    .prepare(`SELECT * FROM growth_dm_campaigns${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+    .all(...params, size, offset) as GrowthDmCampaign[];
+} // listGrowthDmCampaigns 结束
+
+/** 统计批次总数；可按状态收敛，与列表同 WHERE 口径 */
+export function countGrowthDmCampaigns(db: Db, status?: string): number {
+  const where: string[] = []; // 动态条件
+  const params: unknown[] = []; // 绑定值
+  if (status) { where.push('status = ?'); params.push(status); } // 状态精确匹配
+  const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+  return (db.prepare(`SELECT COUNT(*) AS n FROM growth_dm_campaigns${whereSql}`).get(...params) as { n: number }).n; // 总数
+} // countGrowthDmCampaigns 结束
+
+/** 批次是否存在（明细端点 404 判定用） */
+export function campaignExists(db: Db, id: string): boolean {
+  return Boolean(db.prepare('SELECT 1 AS ok FROM growth_dm_campaigns WHERE id = ?').get(id)); // 命中即存在
+} // campaignExists 结束
+
+/** 单条投递台账行（后台受众明细视图） */
+export interface CampaignDeliveryRow {
+  user_id: string; // 目标用户
+  conversation_id: string; // 系统会话
+  message_id: string; // 落库消息 ID
+  created_at: string; // 投递时间
+  user_name: string | null; // 目标用户展示名（脱敏口径复用 users.display_name）
+} // CampaignDeliveryRow 结束
+
+/** 批次受众明细：按 campaign_id 关联分页只读；不新增明细状态过滤 */
+export function listCampaignDeliveries(
+  db: Db, // 数据库句柄
+  campaignId: string, // 批次主键
+  opts: { limit?: number; offset?: number } = {}, // 分页选项
+): CampaignDeliveryRow[] {
+  const limit = Math.min(Math.max(opts.limit ?? 100, 1), 200); // 每页条数 1-200
+  const offset = Math.max(opts.offset ?? 0, 0); // 偏移量不为负
+  return db
+    .prepare(
+      `SELECT d.user_id, d.conversation_id, d.message_id, d.created_at, u.display_name AS user_name
+         FROM growth_dm_deliveries d
+         LEFT JOIN users u ON u.id = d.user_id
+        WHERE d.campaign_id = ?
+        ORDER BY d.created_at ASC
+        LIMIT ? OFFSET ?`,
+    )
+    .all(campaignId, limit, offset) as CampaignDeliveryRow[]; // 当页明细
+} // listCampaignDeliveries 结束
+
+/** 统计某批次投递明细总数，与 listCampaignDeliveries 同口径 */
+export function countCampaignDeliveries(db: Db, campaignId: string): number {
+  return (db.prepare('SELECT COUNT(*) AS n FROM growth_dm_deliveries WHERE campaign_id = ?').get(campaignId) as { n: number }).n; // 总数
+} // countCampaignDeliveries 结束
 
 /** 发送系统私信（幂等）：
  *   - dedupe_key 已存在 → 直接返回既有批次，duplicate=true，不再发信；

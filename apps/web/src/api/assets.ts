@@ -8,6 +8,7 @@
  */
 
 import { request, resolvePublicUrl } from './request.js'; // 统一请求出口 + 相对地址补全
+import type { Page } from './types.js'; // 通用分页包装 { items, total, offset, limit }
 
 /** 资产类型：与后端 kind 枚举一致。 */
 export type AssetKind = 'article' | 'download' | 'gallery' | 'video'; // 付费阅读 / 下载资源 / 图集 / 视频
@@ -57,7 +58,14 @@ export interface MyAssetItem {
 export interface AssetQuery {
   kind?: AssetKind | ''; // 类型筛选
   q?: string; // 关键词
+  limit?: number; // 页长（后端默认 60 / 上限 100）
+  offset?: number; // 偏移（0 起算）
 } // AssetQuery 结束
+
+/** 资产列表响应：在分页包装之外附带当前 VIP 等级（既有字段保留）。 */
+export interface AssetPage extends Page<AssetListItem> {
+  vip_level: number; // 当前会员等级；0 表示非会员
+} // AssetPage 结束
 
 /** 购买结果：via 标识免费 / 会员 / 已购 / 余额扣款。 */
 export interface AssetPurchaseResult {
@@ -67,19 +75,19 @@ export interface AssetPurchaseResult {
 } // AssetPurchaseResult 结束
 
 /** 把查询对象拼成 query string：空值不参与。 */
-function toQuery(params: Record<string, string | undefined>): string {
+function toQuery(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams(); // 浏览器原生编码
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === '') continue; // 空值跳过
-    search.set(key, value); // 写入
+    search.set(key, String(value)); // 写入
   }
   const text = search.toString(); // 序列化
   return text ? `?${text}` : ''; // 无参数时不留问号
 } // toQuery 结束
 
-/** 资产列表：匿名可读，登录后 unlocked 反映个人解锁状态。 */
-export function fetchAssets(query: AssetQuery = {}): Promise<{ items: AssetListItem[]; vip_level: number }> {
-  return request<{ items: AssetListItem[]; vip_level: number }>(`/assets${toQuery({ kind: query.kind, q: query.q })}`, { idempotency: false }); // GET 无副作用，不带幂等键
+/** 资产列表：匿名可读，登录后 unlocked 反映个人解锁状态；total 为 published 口径真实 COUNT。 */
+export function fetchAssets(query: AssetQuery = {}): Promise<AssetPage> {
+  return request<AssetPage>(`/assets${toQuery({ kind: query.kind, q: query.q, limit: query.limit, offset: query.offset })}`, { idempotency: false }); // GET 无副作用，不带幂等键
 } // fetchAssets 结束
 
 /** 资产详情：匿名可读，未解锁只返回试读。 */
@@ -87,9 +95,9 @@ export function fetchAsset(code: string): Promise<{ asset: AssetDetail }> {
   return request<{ asset: AssetDetail }>(`/assets/${encodeURIComponent(code)}`, { idempotency: false }); // 编码 code，避免特殊字符破坏路径
 } // fetchAsset 结束
 
-/** 我的资产：需登录。 */
-export function fetchMyAssets(): Promise<{ items: MyAssetItem[] }> {
-  return request<{ items: MyAssetItem[] }>('/assets/mine/list', { idempotency: false }); // 401 由统一出口触发续期 / 登出
+/** 我的资产：需登录；total 只数本人购买记录。 */
+export function fetchMyAssets(opts: { limit?: number; offset?: number } = {}): Promise<Page<MyAssetItem>> {
+  return request<Page<MyAssetItem>>(`/assets/mine/list${toQuery({ limit: opts.limit, offset: opts.offset })}`, { idempotency: false }); // 401 由统一出口触发续期 / 登出
 } // fetchMyAssets 结束
 
 /** 余额购买：需登录；免费 / 会员 / 已购由服务端直接返回对应 via。 */

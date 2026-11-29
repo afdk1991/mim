@@ -8,7 +8,11 @@ import { idempotency, optionalAuth, requireAuth } from '../middleware.js'; // �
 import { parse } from '../validate.js'; // 校验错误翻译
 import { recordEarning } from '../payments.js'; // 作者分成记账
 import { assertSafeOutboundUrl, auditText, auditImage } from '../security.js'; // 出站 SSRF 校验 + 内容审核钩子
+import { parseLimit, parseOffset } from '../content/shared.js'; // 公开列表分页参数解析
 import type { ApiDeps } from '../types.js'; // 依赖容器
+
+/** 资产类型合法枚举：与建表 CHECK 及发布入参一致；未在枚举内的筛选参数按 400 拒绝。 */
+const ASSET_KINDS = ['article', 'download', 'gallery', 'video'] as const;
 
 const now = () => new Date().toISOString(); // UTC 时间
 
@@ -96,11 +100,17 @@ export function createAssetsRouter(deps: ApiDeps): Router { // 导出函数 crea
   // 购买、「我的资产」与作者发布仍要求登录；写路由按「先 requireAuth 再 idempotency」挂载，
   // 因为 idempotency 需要 req.user 作为作用域，而 MIM_FORCE_LOGIN 关闭时门禁不会预先注入用户。
 
-  /** 资产列表：按类型 / 关键词过滤；匿名可读，登录后附带「是否已购」。 */
+  /** 资产列表：按类型 / 关键词过滤；匿名可读，登录后附带「是否已购」；total 为同口径真实 COUNT(*)。 */
   router.get('/assets', optionalAuth, (req, res) => { // 资产路由：解析与鉴权
     const userId = req.user?.id ?? ''; // 匿名请求无用户：付费墙按未购买处理
-    const kind = typeof req.query.kind === 'string' && req.query.kind !== 'all' ? req.query.kind : ''; // 资产路由：解析与鉴权
+    const rawKind = typeof req.query.kind === 'string' && req.query.kind !== 'all' ? req.query.kind : ''; // 类型过滤原始值
+    if (rawKind && !ASSET_KINDS.includes(rawKind as (typeof ASSET_KINDS)[number])) {
+      throw new AppError('VALIDATION_FAILED', '资产类型非法', { param: 'kind', allowed: [...ASSET_KINDS] }); // 非法枚举 400，不落到 SQL 模糊匹配
+    } // 条件分支：枚举校验收尾
+    const kind = rawKind; // 合法类型或空串（不过滤）
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''; // 资产路由：解析与鉴权
+    const limit = parseLimit(req.query.limit, 60, 100); // 分页条数：沿用既有默认 60，上限 100
+    const offset = parseOffset(req.query.offset); // 分页偏移：0 起算
     const where = ["status = 'published'"]; // 资产路由：解析与鉴权
     const args: unknown[] = []; // 资产路由：解析与鉴权
     if (kind) { // 条件分支：按判断结果选择后续处理路径
@@ -111,23 +121,28 @@ export function createAssetsRouter(deps: ApiDeps): Router { // 导出函数 crea
       where.push('(title LIKE ? OR summary LIKE ?)'); // 执行当前业务步骤
       args.push(`%${q}%`, `%${q}%`); // 执行当前业务步骤
     } // 代码块结束
+    const whereSql = where.join(' AND '); // 列表与计数共用同一 WHERE，保证 total 口径一致
+    const total = (deps.db.prepare(`SELECT COUNT(*) AS total FROM paid_assets WHERE ${whereSql}`).get(...args) as { total: number }).total; // 同过滤条件真实总数
     const rows = deps.db // 资产路由：解析与鉴权
-      .prepare(`SELECT id, code, kind, title, summary, cover_url, price_cents, vip_free, author_id, views, sales, updated_at FROM paid_assets WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT 60`) // 执行当前业务步骤
-      .all(...args) as Array<Record<string, unknown> & { id: string; price_cents: number; vip_free: number; author_id: string | null }>; // 注册 ALL 路由 / 中间件处理器
-    res.json({ items: rows.map((row) => listItem(deps, userId, row)), vip_level: vipLevel(deps, userId) }); // 执行当前业务步骤
+      .prepare(`SELECT id, code, kind, title, summary, cover_url, price_cents, vip_free, author_id, views, sales, updated_at FROM paid_assets WHERE ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`) // 执行当前业务步骤
+      .all(...args, limit, offset) as Array<Record<string, unknown> & { id: string; price_cents: number; vip_free: number; author_id: string | null }>; // 注册 ALL 路由 / 中间件处理器
+    res.json({ items: rows.map((row) => listItem(deps, userId, row)), total, offset, limit, vip_level: vipLevel(deps, userId) }); // 执行当前业务步骤：vip_level 既有字段保留
   }); // 代码块结束
 
-  /** 我的资产：已购买的资产清单。 */
+  /** 我的资产：已购买的资产清单；total 为当前用户真实购买条数。 */
   router.get('/assets/mine/list', requireAuth, (req, res) => { // 资产路由：解析与鉴权
     const userId = req.user!.id; // 资产路由：解析与鉴权
+    const limit = parseLimit(req.query.limit, 50, 100); // 分页条数：默认 50、上限 100
+    const offset = parseOffset(req.query.offset); // 分页偏移：0 起算
+    const total = (deps.db.prepare('SELECT COUNT(*) AS total FROM asset_purchases WHERE user_id = ?').get(userId) as { total: number }).total; // 当前用户购买总数
     const rows = deps.db // 资产路由：解析与鉴权
       .prepare( // 执行当前业务步骤
         `SELECT a.code, a.kind, a.title, a.summary, a.cover_url, a.file_url, p.amount_cents, p.created_at
          FROM asset_purchases p JOIN paid_assets a ON a.id = p.asset_id
-         WHERE p.user_id = ? ORDER BY p.created_at DESC`,
+         WHERE p.user_id = ? ORDER BY p.created_at DESC LIMIT ? OFFSET ?`,
       ) // 执行当前业务步骤
-      .all(userId); // 注册 ALL 路由 / 中间件处理器
-    res.json({ items: rows }); // 执行当前业务步骤
+      .all(userId, limit, offset); // 注册 ALL 路由 / 中间件处理器
+    res.json({ items: rows, total, offset, limit }); // 执行当前业务步骤
   }); // 代码块结束
 
   /** 资产详情：未解锁时只给摘要，正文与文件地址隐藏；匿名可读。 */

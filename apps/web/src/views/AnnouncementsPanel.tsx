@@ -137,6 +137,11 @@ interface PromoForm {
 
 const EMPTY_PROMO: PromoForm = { name: '', summary: '', target_url: '', code: '', starts_at: '', ends_at: '', status: 'draft', budget_cents: '0' }; // 常量 EMPTY_PROMO：保存固定配置或一次性派生值
 
+/** 三个可翻页公开栏目的首页页长（与后端默认 / 上限口径对齐，旧页长保留）。 */
+const ANN_LIMIT = 20; // 公告首页条数
+const CL_LIMIT = 30; // 更新日志首页条数
+const FEED_LIMIT = 60; // 社区动态首页条数
+
 /** 时间字符串：空串回落 null，便于后端 nullable 字段处理。 */
 function isoOrNull(raw: string): string | null {
   return raw.trim() ? raw.trim() : null; // 返回当前函数的处理结果
@@ -148,6 +153,11 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
   const [changelog, setChangelog] = useState<ChangelogItem[]>([]); // 更新日志
   const [promotions, setPromotions] = useState<PromotionItem[]>([]); // 推广计划
   const [feed, setFeed] = useState<ContentFeedItem[]>([]); // 全站内容流（原 /news）
+  const [annTotal, setAnnTotal] = useState(0); // 公告命中总数（同过滤条件真实 COUNT）
+  const [clTotal, setClTotal] = useState(0); // 更新日志命中总数
+  const [feedTotal, setFeedTotal] = useState(0); // 社区动态命中总数
+  const [moreBusy, setMoreBusy] = useState(false); // 加载更多忙碌态：防重复点击
+  const [moreError, setMoreError] = useState<string | null>(null); // 翻页独立错误：不影响已渲染清单
   const [loaded, setLoaded] = useState(false); // 首屏是否完成拉取（用于空态区分加载中）
   // 四个公开栏目各自的失败标记：allSettled 下互不阻塞，单栏失败给栏目级错误态 + 重试
   const [colErrors, setColErrors] = useState<Record<ContentTab, boolean>>({ announcements: false, changelog: false, promotions: false, feed: false });
@@ -173,17 +183,20 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
   useEffect(() => {
     let cancelled = false; // 可变变量 cancelled：运行过程中会被重新赋值
     void Promise.allSettled([ // 执行当前业务步骤
-      api.content.announcements(20),
-      api.content.changelog(30),
+      api.content.announcements({ limit: ANN_LIMIT }),
+      api.content.changelog({ limit: CL_LIMIT }),
       api.content.promotions(),
-      api.content.feed(60),
+      api.content.feed({ limit: FEED_LIMIT }),
     ]).then(([ann, cl, promo, feedRes]) => {
       if (cancelled) return; // 条件分支：按判断结果选择后续处理路径
       setAnnouncements(ann.status === 'fulfilled' ? ann.value.items : []);
+      setAnnTotal(ann.status === 'fulfilled' ? ann.value.total : 0);
       setChangelog(cl.status === 'fulfilled' ? cl.value.items : []);
+      setClTotal(cl.status === 'fulfilled' ? cl.value.total : 0);
       setPromotions(promo.status === 'fulfilled' ? promo.value.items : []);
       // 内容流按发布时间倒序，与原 /news 页面一致
       setFeed(feedRes.status === 'fulfilled' ? [...feedRes.value.items].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')) : []);
+      setFeedTotal(feedRes.status === 'fulfilled' ? feedRes.value.total : 0);
       setColErrors({ // 逐栏目记录失败态，供栏目级错误条 + 局部重试渲染
         announcements: ann.status === 'rejected',
         changelog: cl.status === 'rejected',
@@ -195,27 +208,57 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
     return () => { cancelled = true; }; // 返回当前函数的处理结果
   }, []);
 
-  /** 单栏目局部重试：只重拉当前栏目，不影响其他已渲染清单。 */
+  /** 单栏目局部重试：只重拉当前栏目第一页，不影响其他已渲染清单。 */
   async function reloadColumn(col: ContentTab): Promise<void> {
     try {
       if (col === 'announcements') { // 公告栏目
-        const d = await api.content.announcements(20);
+        const d = await api.content.announcements({ limit: ANN_LIMIT });
         setAnnouncements(d.items);
+        setAnnTotal(d.total);
       } else if (col === 'changelog') { // 更新日志栏目
-        const d = await api.content.changelog(30);
+        const d = await api.content.changelog({ limit: CL_LIMIT });
         setChangelog(d.items);
+        setClTotal(d.total);
       } else if (col === 'promotions') { // 推广计划栏目
         const d = await api.content.promotions();
         setPromotions(d.items);
       } else { // 社区动态栏目
-        const d = await api.content.feed(60);
+        const d = await api.content.feed({ limit: FEED_LIMIT });
         setFeed([...d.items].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')));
+        setFeedTotal(d.total);
       }
       setColErrors((prev) => ({ ...prev, [col]: false })); // 重试成功：清掉该栏目错误标记
+      setMoreError(null); // 重试成功：清掉翻页错误条
     } catch {
       setColErrors((prev) => ({ ...prev, [col]: true })); // 重试仍失败：保留错误态
     }
   } // reloadColumn 结束
+
+  /** 加载更多：按已加载条数取下一页，去重追加并回写最新 total；失败只记独立错误条，已渲染清单保留。 */
+  async function loadMore(col: ContentTab): Promise<void> {
+    if (moreBusy) return; // 防重复点击
+    setMoreBusy(true); // 进入忙碌态
+    setMoreError(null); // 清掉上一轮翻页错误
+    try {
+      if (col === 'announcements') { // 公告栏目下一页
+        const d = await api.content.announcements({ limit: ANN_LIMIT, offset: announcements.length });
+        setAnnouncements((prev) => { const seen = new Set(prev.map((item) => item.id)); return [...prev, ...d.items.filter((item) => !seen.has(item.id))]; }); // 主键去重追加
+        setAnnTotal(d.total); // 回写最新总数
+      } else if (col === 'changelog') { // 更新日志栏目下一页
+        const d = await api.content.changelog({ limit: CL_LIMIT, offset: changelog.length });
+        setChangelog((prev) => { const seen = new Set(prev.map((item) => item.id)); return [...prev, ...d.items.filter((item) => !seen.has(item.id))]; });
+        setClTotal(d.total);
+      } else if (col === 'feed') { // 社区动态下一页
+        const d = await api.content.feed({ limit: FEED_LIMIT, offset: feed.length });
+        setFeed((prev) => { const seen = new Set(prev.map((item) => item.id)); return [...prev, ...d.items.filter((item) => !seen.has(item.id))].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')); }); // 合并后整体按时间倒序
+        setFeedTotal(d.total);
+      }
+    } catch (err) { // 翻页失败：统一文案，已渲染清单不动
+      setMoreError(errorText(locale, err));
+    } finally {
+      setMoreBusy(false); // 退出忙碌态
+    }
+  } // loadMore 结束
 
   /** 拉取三栏目管理清单（含草稿 / 归档）；未登录或无权限时静默隐藏管理面板。 */
   async function loadManage() {
@@ -417,13 +460,13 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
   const sortedPromotions = sortByVersionDesc(promotions, (item) => `${item.name} ${item.summary ?? ''} ${item.target_url ?? ''}`, (item) => item.starts_at ?? ''); // 推广计划：名称 / 简介中的版本号倒序，无版本号按起始时间倒序
 
   const adminTabs: Array<{ key: ContentTab; label: string; count: number }> = [ // 可管理的三个栏目（内容流由论坛 / 圈子自身维护，不在此编辑）
-    { key: 'announcements', label: tr(locale, '公告', 'Announcements'), count: sortedAnnouncements.length },
-    { key: 'changelog', label: tr(locale, '更新日志', 'Changelog'), count: sortedChangelog.length },
+    { key: 'announcements', label: tr(locale, '公告', 'Announcements'), count: annTotal },
+    { key: 'changelog', label: tr(locale, '更新日志', 'Changelog'), count: clTotal },
     { key: 'promotions', label: tr(locale, '推广计划', 'Promotions'), count: sortedPromotions.length },
   ]; // 管理页签集合
   const tabs: Array<{ key: ContentTab; label: string; count: number }> = [ // 公开页签：末尾追加原 /news 的社区动态
     ...adminTabs,
-    { key: 'feed', label: tr(locale, '社区动态', 'Community feed'), count: feed.length },
+    { key: 'feed', label: tr(locale, '社区动态', 'Community feed'), count: feedTotal },
   ]; // 公开页签集合
 
   /** 打开资讯条目独立详情页：地址栏变为 /community/news/<kind>/<id>，可分享、可刷新。 */
@@ -457,6 +500,16 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
           <div className="asset-error error-row">
             <span>{tr(locale, '本栏目内容加载失败。', 'Failed to load this section.')}</span>
             <button type="button" className="btn ghost small" onClick={() => void reloadColumn(tab)}>{tr(locale, '重试', 'Retry')}</button>
+          </div>
+        </section>
+      )}
+
+      {/* 翻页错误态：加载更多失败时独立提示，已渲染清单保留；重试重跑当前栏目下一页 */}
+      {loaded && moreError && !colErrors[tab] && (
+        <section className="panel" role="status">
+          <div className="asset-error error-row">
+            <span>{moreError}</span>
+            <button type="button" className="btn ghost small" onClick={() => void loadMore(tab)}>{tr(locale, '重试', 'Retry')}</button>
           </div>
         </section>
       )}
@@ -495,6 +548,14 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
         </ul>
       )}
 
+      {tab === 'announcements' && announcements.length > 0 && announcements.length < annTotal && (
+        <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
+          <button type="button" className="btn ghost" disabled={moreBusy} onClick={() => void loadMore('announcements')}>
+            {moreBusy ? tr(locale, '加载中…', 'Loading…') : tr(locale, '加载更多', 'Load more')}
+          </button>
+        </div>
+      )}
+
       {tab === 'changelog' && sortedChangelog.length > 0 && (
         <ol className="changelog-timeline">{/* 执行当前业务步骤 */}
           {sortedChangelog.map((item) => {
@@ -519,6 +580,14 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
         </ol>
       )}
 
+      {tab === 'changelog' && changelog.length > 0 && changelog.length < clTotal && (
+        <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
+          <button type="button" className="btn ghost" disabled={moreBusy} onClick={() => void loadMore('changelog')}>
+            {moreBusy ? tr(locale, '加载中…', 'Loading…') : tr(locale, '加载更多', 'Load more')}
+          </button>
+        </div>
+      )}
+
       {tab === 'feed' && feed.length > 0 && (
         <ul className="plain-list announcement-list">{/* 原 /news 的全站内容流：论坛主题 / 圈子动态 / 圈内公告 */}
           {feed.map((item) => (
@@ -539,6 +608,14 @@ export function AnnouncementsPanel({ locale, hasSession = false, initialTab }: P
             </li>
           ))}
         </ul>
+      )}
+
+      {tab === 'feed' && feed.length > 0 && feed.length < feedTotal && (
+        <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
+          <button type="button" className="btn ghost" disabled={moreBusy} onClick={() => void loadMore('feed')}>
+            {moreBusy ? tr(locale, '加载中…', 'Loading…') : tr(locale, '加载更多', 'Load more')}
+          </button>
+        </div>
       )}
 
       {tab === 'promotions' && sortedPromotions.length > 0 && (

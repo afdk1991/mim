@@ -179,20 +179,65 @@ export async function createInvites(
   return data.invites; // 业务步骤
 } // createInvites 结束
 
-/** 邀请码列表 + 统计 */
-export function listInvites(credential: Credential): Promise<{ invites: InviteRow[]; stats: InviteStats }> {
+/** 邀请码列表查询条件：status 可选过滤，limit/offset 分页 */
+export interface InviteListQuery {
+  // 状态 active / disabled / exhausted，缺省全部
+  status?: string;
+  // 每页条数
+  limit?: number;
+  // 偏移量
+  offset?: number;
+} // InviteListQuery 结束
+
+/** 邀请码分页结果：stats 为全量口径汇总，total 为同条件总数 */
+export interface InviteListPage {
+  // 当前页邀请码
+  invites: InviteRow[];
+  // 全量汇总统计
+  stats: InviteStats;
+  // 同条件总数
+  total: number;
+  // 每页条数
+  limit: number;
+  // 偏移量
+  offset: number;
+} // InviteListPage 结束
+
+/** 邀请码列表 + 统计：status/limit/offset 走服务端，回读真实 total */
+export function listInvites(credential: Credential, query: InviteListQuery = {}): Promise<InviteListPage> {
+  const params = new URLSearchParams();
+  if (query.status) params.set('status', query.status);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   // GET 管理端列表
-  return request<{ invites: InviteRow[]; stats: InviteStats }>('/admin/invites', { credential });
+  return request<InviteListPage>(`/admin/invites${suffix}`, { credential });
 } // listInvites 结束
 
-/** 核销记录：可按码过滤 */
-export async function listInviteRedemptions(credential: Credential, code?: string): Promise<InviteRedemption[]> {
-  // 码过滤走查询串
-  const suffix = code ? `?code=${encodeURIComponent(code)}` : ''; // 业务步骤
-  // 响应包裹 { redemptions }
-  const data = await request<{ redemptions: InviteRedemption[] }>(`/admin/invites/redemptions${suffix}`, { credential });
-  // 返回数组
-  return data.redemptions; // 业务步骤
+/** 核销记录分页结果 */
+export interface InviteRedemptionPage {
+  // 当前页记录
+  redemptions: InviteRedemption[];
+  // 同条件总数
+  total: number;
+  // 每页条数
+  limit: number;
+  // 偏移量
+  offset: number;
+} // InviteRedemptionPage 结束
+
+/** 核销记录：可按码过滤 + 分页，回读真实 total */
+export async function listInviteRedemptions(
+  credential: Credential,
+  query: { code?: string; limit?: number; offset?: number } = {},
+): Promise<InviteRedemptionPage> {
+  const params = new URLSearchParams();
+  if (query.code) params.set('code', query.code);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
+  // 响应包裹 { redemptions, total, limit, offset }
+  return request<InviteRedemptionPage>(`/admin/invites/redemptions${suffix}`, { credential });
 } // listInviteRedemptions 结束
 
 /** 禁用邀请码：幂等 */
@@ -235,12 +280,37 @@ export interface RealnameQueueItem extends RealnameView { // 业务步骤
   user_id: string;
 } // 业务步骤
 
-/** 拉取待审实名队列（最多 50 条） */
-export async function listRealnameQueue(credential: Credential): Promise<RealnameQueueItem[]> {
-  // 响应包裹 { queue }
-  const data = await request<{ queue: RealnameQueueItem[] }>('/admin/realname/queue', { credential });
-  // 返回队列
-  return data.queue; // 业务步骤
+/** 实名队列入参：status 可选过滤，limit/offset 分页 */
+export interface RealnameQueueQuery {
+  // 审核状态 pending / approved / rejected，缺省全部
+  status?: string;
+  // 每页条数
+  limit?: number;
+  // 偏移量
+  offset?: number;
+} // RealnameQueueQuery 结束
+
+/** 实名队列分页结果：脱敏口径不变 */
+export interface RealnameQueuePage {
+  // 当前页队列条目
+  queue: RealnameQueueItem[];
+  // 同条件总数
+  total: number;
+  // 偏移量
+  offset: number;
+  // 每页条数
+  limit: number;
+} // RealnameQueuePage 结束
+
+/** 拉取实名审核队列：status/limit/offset 走服务端，回读真实 total */
+export async function listRealnameQueue(credential: Credential, query: RealnameQueueQuery = {}): Promise<RealnameQueuePage> {
+  const params = new URLSearchParams();
+  if (query.status) params.set('status', query.status);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
+  // 响应包裹 { queue, total, offset, limit }
+  return request<RealnameQueuePage>(`/admin/realname/queue${suffix}`, { credential });
 } // listRealnameQueue 结束
 
 /** 审核实名：通过 / 驳回，驳回原因必填 */
@@ -648,3 +718,108 @@ export async function saveAppearanceSetting(
   // PUT 幂等写入，成功返回 { ok, key }
   await request(`/appearance/settings`, { method: 'PUT', body: { key, value }, credential });
 } // saveAppearanceSetting 结束
+
+// ── 举报队列 / 申诉队列（只读后台队列） ──────────────────────────────────────
+
+/** 举报单视图：与后端 /reports/admin 行字段逐一对齐 */
+export interface AdminReportRow {
+  // 举报主键
+  id: string;
+  // 举报人
+  reporter_id: string;
+  // 被举报对象类型
+  target_type: string;
+  // 被举报对象主键
+  target_id: string;
+  // 举报理由
+  reason: string;
+  // 补充说明
+  detail: string;
+  // 状态 pending / approved / rejected / dismissed
+  status: string;
+  // 后台处理备注
+  admin_note: string | null;
+  // 提交时间
+  created_at: string;
+} // AdminReportRow 结束
+
+/** 举报队列分页结果 */
+export interface AdminReportPage {
+  // 当前页举报单
+  items: AdminReportRow[];
+  // 同条件总数
+  total: number;
+  // 偏移量
+  offset: number;
+  // 每页条数
+  limit: number;
+} // AdminReportPage 结束
+
+/** 举报队列：status 缺省 pending，all 为全部；limit/offset 分页，回读真实 total */
+export async function listAdminReports(
+  credential: Credential,
+  query: { status?: string; limit?: number; offset?: number } = {},
+): Promise<AdminReportPage> {
+  const params = new URLSearchParams();
+  // 缺省由后端按 pending 处理；显式 all 表示全量
+  if (query.status) params.set('status', query.status);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
+  return request<AdminReportPage>(`/reports/admin${suffix}`, { credential });
+} // listAdminReports 结束
+
+/** 申诉单视图：与后端 /admin/appeals 行字段逐一对齐；不回私信正文 */
+export interface AdminAppealRow {
+  // 申诉主键
+  id: string;
+  // 申诉人
+  user_id: string;
+  // 申诉人昵称，可能为 null
+  user_name: string | null;
+  // 对象类型 thread / reply
+  target_type: 'thread' | 'reply';
+  // 对象主键
+  target_id: string;
+  // 申诉理由
+  reason: string;
+  // 状态 pending / accepted / rejected
+  status: 'pending' | 'accepted' | 'rejected';
+  // 处理人
+  handled_by: string | null;
+  // 处理说明
+  handled_note: string | null;
+  // 提交时间
+  created_at: string;
+  // 处理时间
+  handled_at: string | null;
+  // 归属帖子标题，reply 申诉可能为 null
+  thread_title: string | null;
+  // 被处置内容摘要，thread 申诉可能为 null
+  post_excerpt: string | null;
+} // AdminAppealRow 结束
+
+/** 申诉队列分页结果 */
+export interface AdminAppealPage {
+  // 当前页申诉单
+  items: AdminAppealRow[];
+  // 同条件总数
+  total: number;
+  // 偏移量
+  offset: number;
+  // 每页条数
+  limit: number;
+} // AdminAppealPage 结束
+
+/** 申诉队列：status 不传即全量（注意后端无 all 转义）；limit/offset 分页，回读真实 total */
+export async function listAdminAppeals(
+  credential: Credential,
+  query: { status?: 'pending' | 'accepted' | 'rejected'; limit?: number; offset?: number } = {},
+): Promise<AdminAppealPage> {
+  const params = new URLSearchParams();
+  if (query.status) params.set('status', query.status);
+  if (query.limit !== undefined) params.set('limit', String(query.limit));
+  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
+  return request<AdminAppealPage>(`/admin/appeals${suffix}`, { credential });
+} // listAdminAppeals 结束

@@ -147,8 +147,18 @@ export function createAppealsRouter(deps: ApiDeps): Router { // 依赖显式注�
     res.json({ items, total: items.length }); // 列表 + 总数，与收藏 / 举报我的列表同形态
   }); // 结束 GET /community/appeals/mine
 
-  /** 管理端申诉队列：content:write 权限，待处理优先、先申诉先受理；已结案单附在后面便于复核 */
-  router.get('/admin/appeals', requirePermission('content:write'), (_req, res) => { // 后台读：RBAC 门禁先于业务查询
+  /** 管理端申诉队列：content:write 权限，待处理优先、先申诉先受理；支持 status 筛选、offset 分页与真实 total */
+  router.get('/admin/appeals', requirePermission('content:write'), (req, res) => { // 后台读：RBAC 门禁先于业务查询
+    const status = typeof req.query.status === 'string' ? req.query.status : ''; // 状态筛选，缺省全部；pending 优先排序不变
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 100) || 100)); // 每页条数 1-200，沿用 100 缺省
+    const offset = Math.max(0, Number(req.query.offset ?? 0) || 0); // 偏移量不为负
+    const where: string[] = []; // 动态条件
+    const params: unknown[] = []; // 绑定值
+    if (status) { where.push('a.status = ?'); params.push(status); } // 状态精确匹配
+    const whereSql = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''; // 无条件全量
+    const total = (deps.db.prepare(
+      `SELECT COUNT(*) AS n FROM community_appeals a${whereSql}`,
+    ).get(...params) as { n: number }).n; // 同条件真实总数
     const rows = deps.db // 预编译查询：申诉人昵称 + 归属帖子标题 + 回复摘要
       .prepare(
         `SELECT a.id, a.user_id, u.display_name AS user_name,
@@ -158,16 +168,17 @@ export function createAppealsRouter(deps: ApiDeps): Router { // 依赖显式注�
            LEFT JOIN users u ON u.id = a.user_id
            LEFT JOIN community_threads t ON a.target_type = 'thread' AND t.id = a.target_id
            LEFT JOIN community_posts p ON a.target_type = 'reply' AND p.id = a.target_id
+          ${whereSql}
           ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at ASC
-          LIMIT 100`,
+          LIMIT ? OFFSET ?`,
       )
-      .all() as Array<{ // 查询多行：队列条目结构
+      .all(...params, limit, offset) as Array<{ // 查询多行：队列条目结构
       id: string; user_id: string; user_name: string | null; // 申诉人
       target_type: 'thread' | 'reply'; target_id: string; reason: string; // 对象与理由
       status: 'pending' | 'accepted' | 'rejected'; handled_by: string | null; handled_note: string; // 处理状态
       created_at: string; handled_at: string | null; thread_title: string | null; post_excerpt: string | null; // 时间与定位
     }>;
-    res.json({ items: rows, total: rows.length }); // 队列条目 + 总数
+    res.json({ items: rows, total, offset, limit }); // 队列条目 + 真实总数 + 分页回显
   }); // 结束 GET /admin/appeals
 
   /** 受理 / 驳回申诉：写审计留痕，并向申诉人发站内通知回执；不自动恢复被处置内容 */

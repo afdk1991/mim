@@ -118,4 +118,33 @@ describe('实名认证（人工审核）', () => { // 实名维度
     const res = await request(app).get('/api/v1/admin/realname/queue').set('Authorization', `Bearer ${token}`); // 尝试取队列
     expect(res.status).toBe(403); // 权限拒绝
   }); // 结束权限用例
+
+  it('#25 队列支持 status/limit/offset 筛选与真实 total；脱敏字段口径不变；匿名 401', async () => {
+    const { app, deps, token } = setup(); // 装配
+    await request(app).post('/api/v1/auth/realname/submit').set('Authorization', `Bearer ${token}`) // 首条待审
+      .send({ id_type: 'id_card', name: '王五', id_number: '440101199202023456' });
+    const other = createUser(deps.db, { region: 'cn', now: '2026-11-13T08:00:00.000Z' }); // 第二个用户
+    deps.db.prepare( // 第二条已通过记录，直造满足外键与唯一约束
+      `INSERT INTO realname_records (id, user_id, id_type, name_hash, name_masked, id_hash, id_last4, provider, status, created_at, updated_at)
+       VALUES ('rn-approved-1', ?, 'id_card', 'hash-x', '李*', 'hash-y', '6789', 'manual', 'approved', ?, ?)`,
+    ).run(other.id, '2026-11-13T08:00:00.000Z', '2026-11-13T08:00:00.000Z');
+
+    const anon = await request(app).get('/api/v1/admin/realname/queue'); // 匿名
+    expect(anon.status).toBe(401); // 未登录 401
+
+    const pending = await request(app).get('/api/v1/admin/realname/queue').set('x-admin-token', ADMIN_TOKEN).query({ status: 'pending' });
+    expect(pending.status).toBe(200); // 授权可读
+    expect(pending.body.total).toBe(1); // 仅待审 1 条
+    expect(pending.body.queue).toHaveLength(1); // 当页一条
+    expect(pending.body.queue[0].name_masked).toBe('王*'); // 脱敏名回读不变
+    expect(pending.body.queue[0].id_last4).toBe('3456'); // 证件后四位回读不变
+    expect(pending.body.queue[0]).not.toHaveProperty('id_hash'); // 摘要列不外泄
+
+    const approved = await request(app).get('/api/v1/admin/realname/queue').set('x-admin-token', ADMIN_TOKEN).query({ status: 'approved' });
+    expect(approved.body.total).toBe(1); // 已通过 1 条
+    const all = await request(app).get('/api/v1/admin/realname/queue').set('x-admin-token', ADMIN_TOKEN); // 不传 status 全量
+    expect(all.body.total).toBe(2); // 两条记录
+    const page = await request(app).get('/api/v1/admin/realname/queue').set('x-admin-token', ADMIN_TOKEN).query({ limit: 1, offset: 0 });
+    expect(page.body.queue).toHaveLength(1); // 分页当页一条，total 与当页解耦
+  }); // 结束队列筛选用例
 }); // 结束 describe

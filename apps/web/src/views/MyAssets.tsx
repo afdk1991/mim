@@ -26,22 +26,44 @@ function amountLabel(cents: number, isZh: boolean): string { // 金额格式化
   return formatCurrency(cents, 'CNY', isZh ? 'zh-CN' : 'en-US'); // 金额格式化不再手工拼「¥」
 } // amountLabel 结束
 
+/** 我拥有的资产：首页页长（与后端默认 50 / 上限 100 对齐）。 */
+const MY_ASSET_LIMIT = 50;
+
 export function MyAssets({ locale }: { locale: Locale }) { // 个人中心「我的资产」页签
   const isZh = locale !== 'en-US'; // 是否中文
   const [items, setItems] = useState<MyAssetItem[]>([]); // 已购资产
+  const [total, setTotal] = useState(0); // 本人购买总数（真实 COUNT）
   const [loading, setLoading] = useState(true); // 加载态
-  const [error, setError] = useState(''); // 错误文案
+  const [error, setError] = useState(''); // 首读错误文案
+  const [moreBusy, setMoreBusy] = useState(false); // 加载更多忙碌态：防重复点击
+  const [moreError, setMoreError] = useState(''); // 翻页独立错误：不影响已渲染清单
   const [reloadTick, setReloadTick] = useState(0); // 重试计数：递增后重新拉取
 
-  useEffect(() => { // 挂载时拉取；locale / 重试计数变化重新请求一次
+  useEffect(() => { // 挂载时拉取第一页；locale / 重试计数变化重新请求
     let alive = true; // 卸载后不再写状态
     setLoading(true); // 进入加载态
-    fetchMyAssets() // 需登录：401 由统一出口触发续期 / 登出
-      .then((res) => { if (alive) { setItems(res.items); setError(''); } }) // 成功：写入清单并清空错误
+    fetchMyAssets({ limit: MY_ASSET_LIMIT }) // 需登录：401 由统一出口触发续期 / 登出
+      .then((res) => { if (alive) { setItems(res.items); setTotal(res.total); setError(''); setMoreError(''); } }) // 成功：写入清单、回读总数并清空错误
       .catch((err) => { if (alive) setError(errorText(locale, err)); }) // 失败：统一错误文案
       .finally(() => { if (alive) setLoading(false); }); // 无论成败都退出加载
     return () => { alive = false; }; // 卸载时置灰，防止竞态
-  }, [locale, reloadTick]);
+  }, [locale, reloadTick]); // effect 依赖：语言切换 / 重试计数变化重拉第一页
+
+  /** 加载更多：按已加载条数取下一页，主键去重追加并回写最新 total；失败只记独立错误条。 */
+  async function loadMore() {
+    if (moreBusy) return; // 防重复点击
+    setMoreBusy(true); // 进入忙碌态
+    setMoreError(''); // 清掉上一轮翻页错误
+    try { // 下一页请求开始
+      const res = await fetchMyAssets({ limit: MY_ASSET_LIMIT, offset: items.length }); // 下一页
+      setItems((prev) => { const seen = new Set(prev.map((item) => `${item.code}-${item.created_at}`)); return [...prev, ...res.items.filter((item) => !seen.has(`${item.code}-${item.created_at}`))]; }); // 去重追加（同码可重复购买，含时间戳）
+      setTotal(res.total); // 回写最新总数
+    } catch (err) { // 翻页失败分支：已渲染清单不动
+      setMoreError(errorText(locale, err)); // 翻页失败：统一文案，已渲染清单不动
+    } finally { // 忙碌态复位分支
+      setMoreBusy(false); // 退出忙碌态
+    } // finally 结束
+  } // loadMore 结束
 
   return ( // 渲染页签
     <section className="asset-mine"> {/* 页签根容器 */}
@@ -61,6 +83,13 @@ export function MyAssets({ locale }: { locale: Locale }) { // 个人中心「我
         <div className="asset-error error-row" role="status">
           <span>{error}</span>
           <button type="button" className="asset-btn ghost small" onClick={() => setReloadTick((tick) => tick + 1)}>{isZh ? '重试' : 'Retry'}</button>
+        </div>
+      ) : null}
+      {/* 翻页错误态：加载更多失败时独立提示，已渲染清单保留；重试重跑下一页 */}
+      {moreError && !error ? (
+        <div className="asset-error error-row" role="status"> {/* 翻页错误条容器 */}
+          <span>{moreError}</span>
+          <button type="button" className="asset-btn ghost small" onClick={() => void loadMore()}>{isZh ? '重试' : 'Retry'}</button>
         </div>
       ) : null}
       {!loading && !error && items.length === 0 ? ( // 空态：给出可执行的下一步
@@ -107,6 +136,15 @@ export function MyAssets({ locale }: { locale: Locale }) { // 个人中心「我
           </li> // 单条记录结束
         ))}
       </ul> {/* 清单容器结束 */}
+
+      {/* 加载更多：已取完总数时不再渲染入口；翻页失败由上方独立错误条兜底 */}
+      {!loading && !error && items.length > 0 && items.length < total && (
+        <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}> {/* 按钮居中行容器 */}
+          <button type="button" className="asset-btn ghost" disabled={moreBusy} onClick={() => void loadMore()}>
+            {moreBusy ? (isZh ? '加载中…' : 'Loading…') : (isZh ? '加载更多' : 'Load more')}
+          </button>
+        </div>
+      )}
     </section> // 页签根容器结束
   ); // return 结束
 } // MyAssets 结束

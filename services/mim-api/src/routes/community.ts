@@ -21,8 +21,14 @@ import { optionFlag } from './site-options.js'; // 后台「商城与付费」�
 import { assertSafeObjectKey, mimeForObjectKey } from '../storage.js'; // 附件对象键安全校验（禁止路径穿越）+ 后缀推导 MIME
 import { baseUrlOf } from './media.js'; // 附件签名下载复用媒体域的公网基址推导，避免两套口径并存
 import { performCheckin } from '../growth/service.js'; // 签到统一走激励链（签到+发分+等级+徽章同事务）
+import { parseLimit, parseOffset } from '../content/shared.js'; // 个人列表分页参数解析
 
 const now = () => new Date().toISOString(); // 统一 UTC 时间
+
+/** 商城订单状态合法枚举：与 shop_orders 表 CHECK 一致；非法筛选参数按 400 拒绝。 */
+const SHOP_ORDER_STATUSES = ['pending', 'paid', 'delivered', 'refunded', 'cancelled'] as const;
+/** 售后申请状态合法枚举：与 after_sales_requests 表 CHECK 一致；非法筛选参数按 400 拒绝。 */
+const AFTER_SALES_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'] as const;
 
 /** 图库 / 视频媒体入参：既支持站内路径与 http(s) 地址，也支持预签名直传后的对象键。 */
 const mediaInputSchema = z // 入参声明：与发帖 / 编辑共用同一套媒体口径
@@ -2139,18 +2145,30 @@ export function createCommunityRouter(deps: ApiDeps): Router { // 定义函数 c
     res.status(201).json({ order_id: orderId, payable_cents: payable, discount_cents: coupon.discount, delivery_kind: product.kind, points_spent: deduction.points_spent, points_deduct_cents: deduction.deduct_cents }); // 输出响应：既有字段不变，仅追加积分抵扣明细
   }); // 结束函数体：本层作用域收尾
 
-  /** 我的订单。 */
+  /** 我的订单：状态可筛，分页返回；total 为当前用户同状态口径真实 COUNT(*)。 */
   router.get('/shop/orders', (req, res) => { // 路由 GET /shop/orders：注册入口并绑定鉴权与处理逻辑
     const userId = req.user!.id; // 保存 userId：承载本步骤的计算结果供后续使用
+    const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : ''; // 状态过滤原始值
+    if (rawStatus && !SHOP_ORDER_STATUSES.includes(rawStatus as (typeof SHOP_ORDER_STATUSES)[number])) {
+      throw new AppError('VALIDATION_FAILED', '订单状态非法', { param: 'status', allowed: [...SHOP_ORDER_STATUSES] }); // 非法枚举 400，不落到 SQL 模糊匹配
+    } // 条件分支：枚举校验收尾
+    const status = rawStatus || undefined; // 合法状态或 undefined（不过滤）
+    const limit = parseLimit(req.query.limit, 50, 100); // 分页条数：沿用既有默认 50，上限 100
+    const offset = parseOffset(req.query.offset); // 分页偏移：0 起算
+    const where = ['o.user_id = ?']; // 保存 where：承载本步骤的计算结果供后续使用
+    const args: unknown[] = [userId]; // 保存 args：承载本步骤的计算结果供后续使用
+    if (status) { where.push('o.status = ?'); args.push(status); } // 条件分支：按判断结果选择后续处理路径
+    const whereSql = where.join(' AND '); // 列表与计数共用同一 WHERE，保证 total 口径一致
+    const total = (deps.db.prepare(`SELECT COUNT(*) AS total FROM shop_orders o WHERE ${whereSql}`).get(...args) as { total: number }).total; // 当前用户真实订单数
     const items = deps.db // 保存 items：承载本步骤的计算结果供后续使用
       .prepare( // 预编译 SQL：固定语句结构后绑定参数执行
         `SELECT o.id, o.quantity, o.amount_cents, o.discount_cents, o.payable_cents, o.coupon_code, o.points_spent, o.points_deduct_cents, o.status, o.delivery_kind,
                 o.delivered_content, o.created_at, o.delivered_at, p.code AS product_code, p.name AS product_name, p.cover_url
          FROM shop_orders o JOIN shop_products p ON p.id = o.product_id
-         WHERE o.user_id = ? ORDER BY o.created_at DESC LIMIT 50`,
+         WHERE ${whereSql} ORDER BY o.created_at DESC LIMIT ? OFFSET ?`,
       ) // 调用结束：参数列表与链式调用收尾
-      .all(userId); // 查询多行：读取列表供批量处理
-    res.json({ items }); // 输出响应：把处理结果写回 HTTP 客户端
+      .all(...args, limit, offset); // 查询多行：读取列表供批量处理
+    res.json({ items, total, offset, limit }); // 输出响应：把处理结果写回 HTTP 客户端
   }); // 结束函数体：本层作用域收尾
 
   /** 确认收货 / 完成人工发货。 */
@@ -2213,9 +2231,21 @@ export function createCommunityRouter(deps: ApiDeps): Router { // 定义函数 c
     res.status(201).json({ id, status: 'pending' }); // 输出响应：把处理结果写回 HTTP 客户端
   }); // 结束函数体：本层作用域收尾
 
-  /** 我的售后：按用户返回最近 50 条，联表带出商品名与订单实付，供前端展示状态与处理结果。 */
+  /** 我的售后：按用户分页返回，状态可筛；联表带出商品名与订单实付；total 为当前用户同状态口径真实 COUNT(*)。 */
   router.get('/after-sales', (req, res) => { // 路由 GET /after-sales：注册入口并绑定鉴权与处理逻辑
     const userId = req.user!.id; // 只读当前登录用户自己的申请
+    const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : ''; // 状态过滤原始值
+    if (rawStatus && !AFTER_SALES_STATUSES.includes(rawStatus as (typeof AFTER_SALES_STATUSES)[number])) {
+      throw new AppError('VALIDATION_FAILED', '售后状态非法', { param: 'status', allowed: [...AFTER_SALES_STATUSES] }); // 非法枚举 400，不落到 SQL 模糊匹配
+    } // 条件分支：枚举校验收尾
+    const status = rawStatus || undefined; // 合法状态或 undefined（不过滤）
+    const limit = parseLimit(req.query.limit, 50, 100); // 分页条数：沿用既有默认 50，上限 100
+    const offset = parseOffset(req.query.offset); // 分页偏移：0 起算
+    const where = ['a.user_id = ?']; // 保存 where：承载本步骤的计算结果供后续使用
+    const args: unknown[] = [userId]; // 保存 args：承载本步骤的计算结果供后续使用
+    if (status) { where.push('a.status = ?'); args.push(status); } // 条件分支：按判断结果选择后续处理路径
+    const whereSql = where.join(' AND '); // 列表与计数共用同一 WHERE，保证 total 口径一致
+    const total = (deps.db.prepare(`SELECT COUNT(*) AS total FROM after_sales_requests a WHERE ${whereSql}`).get(...args) as { total: number }).total; // 当前用户真实售后条数
     const items = deps.db // 保存 items：承载本步骤的计算结果供后续使用
       .prepare( // 预编译 SQL：固定语句结构后绑定参数执行
         `SELECT a.id, a.order_id, a.kind, a.reason, a.status, a.admin_note, a.handled_at, a.created_at,
@@ -2223,10 +2253,10 @@ export function createCommunityRouter(deps: ApiDeps): Router { // 定义函数 c
            FROM after_sales_requests a
            JOIN shop_orders o ON o.id = a.order_id
            LEFT JOIN shop_products p ON p.id = o.product_id
-          WHERE a.user_id = ? ORDER BY a.created_at DESC LIMIT 50`,
+          WHERE ${whereSql} ORDER BY a.created_at DESC LIMIT ? OFFSET ?`,
       ) // 调用结束：参数列表与链式调用收尾
-      .all(userId); // 查询多行：读取列表供批量处理
-    res.json({ items }); // 输出响应：把处理结果写回 HTTP 客户端
+      .all(...args, limit, offset); // 查询多行：读取列表供批量处理
+    res.json({ items, total, offset, limit }); // 输出响应：把处理结果写回 HTTP 客户端
   }); // 结束函数体：本层作用域收尾
 
   /** 优惠码预校验（不消耗次数）。 */

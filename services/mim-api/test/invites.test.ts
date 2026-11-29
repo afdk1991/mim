@@ -79,6 +79,38 @@ describe('邀请码管理端点', () => { // 管理维度
     const denied = await request(app).get('/api/v1/admin/invites'); // 不带令牌
     expect(denied.status).toBe(401); // 未登录 / 未授权拒绝
   }); // 结束记录与门禁用例
+
+  it('列表 / 核销分页 total 与 status 筛选；max_uses/used_count/expires_at 只读透出；匿名 401', async () => { // #20 收口
+    createInvite(deps.db, { createdBy: null, maxUses: 2, expiresAt: null, boundIdentifier: null, note: null, code: 'SEED-A' }, NOW); // 启用码
+    const second = createInvite(deps.db, { createdBy: null, maxUses: 1, expiresAt: null, boundIdentifier: null, note: null, code: 'SEED-B' }, NOW); // 待禁用码
+    await request(app).patch(`/api/v1/admin/invites/${second.code}/disable`).set('x-admin-token', ADMIN_TOKEN); // 禁用第二枚
+
+    const list = await request(app).get('/api/v1/admin/invites').set('x-admin-token', ADMIN_TOKEN); // 全量列表
+    expect(list.status).toBe(200); // 可读
+    expect(list.body.total).toBe(2); // 两枚在册
+    const active = await request(app).get('/api/v1/admin/invites').set('x-admin-token', ADMIN_TOKEN).query({ status: 'active' }); // 状态筛选
+    expect(active.body.total).toBe(1); // 仅启用一枚
+    const rowA = active.body.invites[0]; // 启用码视图
+    expect(rowA.max_uses).toBe(2); // 可用次数只读透出
+    expect(rowA.used_count).toBe(0); // 已用次数只读透出
+    expect(rowA.expires_at).toBeNull(); // 过期时间只读透出（长期有效为 null）
+
+    // 直造一个最小用户行 + 一条核销记录，供核销分页 / 按码过滤断言
+    deps.db.prepare("INSERT INTO users (id, region, created_at, updated_at) VALUES ('u-seed-1', 'cn', ?, ?)").run(NOW, NOW);
+    deps.db.prepare(
+      "INSERT INTO invitation_redemptions (id, invitation_id, user_id, identifier, created_at) VALUES ('rd-1', ?, 'u-seed-1', '13900000999', ?)",
+    ).run(second.id, NOW);
+
+    const allRed = await request(app).get('/api/v1/admin/invites/redemptions').set('x-admin-token', ADMIN_TOKEN); // 全量核销
+    expect(allRed.body.total).toBe(1); // 一条核销
+    const byCode = await request(app).get('/api/v1/admin/invites/redemptions').set('x-admin-token', ADMIN_TOKEN).query({ code: 'SEED-B' }); // 按码过滤
+    expect(byCode.body.total).toBe(1); // 命中被禁用码的核销
+    const miss = await request(app).get('/api/v1/admin/invites/redemptions').set('x-admin-token', ADMIN_TOKEN).query({ code: 'SEED-A' }); // 另一枚码
+    expect(miss.body.total).toBe(0); // 无核销记录
+
+    const denied = await request(app).get('/api/v1/admin/invites/redemptions'); // 不带令牌
+    expect(denied.status).toBe(401); // 核销记录同样要求后台鉴权
+  }); // 结束分页 / 筛选用例
 }); // 结束管理端点 describe
 
 describe('注册门槛：开关关闭（默认行为不变）', () => { // 默认放行

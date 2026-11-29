@@ -81,6 +81,39 @@ describe('用户侧售后申请', () => {
     expect(badKind.body.code).toBe('VALIDATION_FAILED'); // 统一校验错误信封
   });
 
+  it('售后列表 total 为真实条数，状态筛选收敛；非法状态回 400', async () => {
+    const { token, userId } = await newUser(); // 订单本人
+    const o1 = seedOrder('so-page-1', userId, 'paid'); // 已支付订单 1
+    const o2 = seedOrder('so-page-2', userId, 'paid'); // 已支付订单 2
+    await request(app).post(`/api/v1/shop/orders/${o1}/after-sales`).set(authHeaders(token)).send({ kind: 'refund_only', reason: '退款申请' }); // 提交售后 1
+    await request(app).post(`/api/v1/shop/orders/${o2}/after-sales`).set(authHeaders(token)).send({ kind: 'repair', reason: '维修申请' }); // 提交售后 2
+    const list = await request(app).get('/api/v1/after-sales').set('Authorization', `Bearer ${token}`); // 我的售后全量
+    expect(list.status).toBe(200); // 登录后可读
+    expect(list.body.total).toBe(2); // 真实总条数
+    expect(list.body.items).toHaveLength(2); // 两条都在
+    const pending = await request(app).get('/api/v1/after-sales?status=pending').set('Authorization', `Bearer ${token}`); // 待处理筛选
+    expect(pending.body.total).toBe(2); // 两条均为 pending
+    const bad = await request(app).get('/api/v1/after-sales?status=bogus').set('Authorization', `Bearer ${token}`); // 非法状态枚举
+    expect(bad.status).toBe(400); // 校验拦截
+    expect(bad.body.code).toBe('VALIDATION_FAILED'); // 统一校验错误信封
+  });
+
+  it('我的商城订单列表 total 为真实条数，状态筛选收敛；非法状态回 400', async () => {
+    const { token, userId } = await newUser(); // 订单本人
+    seedOrder('so-orders-1', userId, 'paid'); // 已支付订单
+    seedOrder('so-orders-2', userId, 'delivered'); // 已发货订单
+    const list = await request(app).get('/api/v1/shop/orders').set('Authorization', `Bearer ${token}`); // 我的订单全量
+    expect(list.status).toBe(200); // 登录后可读
+    expect(list.body.total).toBe(2); // 真实总条数
+    expect(list.body.items).toHaveLength(2); // 两条都在
+    const paid = await request(app).get('/api/v1/shop/orders?status=paid').set('Authorization', `Bearer ${token}`); // 已支付筛选
+    expect(paid.body.total).toBe(1); // 只回 paid 一笔
+    expect(paid.body.items[0].status).toBe('paid'); // 状态一致
+    const bad = await request(app).get('/api/v1/shop/orders?status=bogus').set('Authorization', `Bearer ${token}`); // 非法状态枚举
+    expect(bad.status).toBe(400); // 校验拦截
+    expect(bad.body.code).toBe('VALIDATION_FAILED'); // 统一校验错误信封
+  });
+
   it('后台审批通过后，用户在「我的售后」看到 approved 与处理结果', async () => {
     const { token, userId } = await newUser(); // 订单本人
     const orderId = seedOrder('so-as-4', userId, 'paid'); // 已支付订单

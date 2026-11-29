@@ -23,8 +23,17 @@ import { // 引入依赖、类型或本地模块绑定
   disableInvite, // 禁用
   invitationStats, // 汇总统计
   listInvitations, // 列表
+  countInvitations, // 列表总数
   listRedemptions, // 核销记录
+  countRedemptions, // 核销记录总数
 } from '../invitations.js'; // 邀请码数据层
+
+/** 分页参数收敛：limit 1-200，offset ≥ 0；非法数字回落缺省值 */
+function parseInvitePagination(query: Record<string, unknown>): { limit: number; offset: number } { // 只读分页辅助
+  const limit = Math.min(200, Math.max(1, Number(query.limit ?? 200) || 200)); // 每页条数封顶 200
+  const offset = Math.max(0, Number(query.offset ?? 0) || 0); // 偏移量不为负
+  return { limit, offset }; // 交出收敛后的分页参数
+} // parseInvitePagination 结束
 import type { ApiDeps } from '../types.js'; // 依赖容器
 
 /** 生成请求体：数量与配额可选，缺省单枚、单次有效、长期有效 */
@@ -69,16 +78,21 @@ export function createInviteAdminRouter(deps: ApiDeps): Router { // 依赖显式
     res.status(201).json({ count: codes.length, invites: codes }); // 回显生成结果
   }); // 结束 POST /admin/invites
 
-  router.get('/admin/invites', requirePermission('user:read'), (_req, res) => { // 列表 + 统计
-    const invites = listInvitations(deps.db); // 全量列表
-    const stats = invitationStats(deps.db); // 汇总
-    res.json({ invites, stats }); // 一并回传
+  router.get('/admin/invites', requirePermission('user:read'), (req, res) => { // 列表 + 统计 + 分页
+    const status = typeof req.query.status === 'string' ? req.query.status : ''; // 状态筛选，缺省全部
+    const { limit, offset } = parseInvitePagination(req.query); // 分页收敛
+    const invites = listInvitations(deps.db, { status: status || undefined, limit, offset }); // 当页列表
+    const stats = invitationStats(deps.db); // 汇总（全量口径不变）
+    const total = countInvitations(deps.db, status || undefined); // 同条件真实总数
+    res.json({ invites, stats, total, limit, offset }); // 一并回传
   }); // 结束 GET /admin/invites
 
   router.get('/admin/invites/redemptions', requirePermission('user:read'), (req, res) => { // 核销记录
     const code = typeof req.query.code === 'string' ? req.query.code : undefined; // 可选过滤码
-    const redemptions = listRedemptions(deps.db, code); // 查询记录
-    res.json({ redemptions }); // 回显
+    const { limit, offset } = parseInvitePagination(req.query); // 分页收敛
+    const redemptions = listRedemptions(deps.db, code, { limit, offset }); // 当页记录
+    const total = countRedemptions(deps.db, code); // 同条件真实总数
+    res.json({ redemptions, total, limit, offset }); // 回显
   }); // 结束 GET /admin/invites/redemptions
 
   router.patch('/admin/invites/:code/disable', requirePermission('rbac:write'), (req, res) => { // 禁用

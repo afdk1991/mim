@@ -28,7 +28,8 @@
 import { Router } from 'express'; // 路由容器，按前缀挂到 /api/v1
 import { AppError } from '@mim/core-domain'; // 统一业务异常，找不到订单回 404 信封
 import { requireAuth } from '../middleware.js'; // 登录态校验：订单属于个人数据，不对外开放
-import { getUnifiedOrder, listUnifiedOrders, summarizeUnifiedOrders } from '../commerce/unified.js'; // 统一交易域查询
+import { countUnifiedOrders, getUnifiedOrder, listUnifiedOrders, summarizeUnifiedOrders } from '../commerce/unified.js'; // 统一交易域查询
+import { parseOffset } from '../content/shared.js'; // 分页偏移解析
 import {
   buildStatusTimeline, // 状态时间线组装纯函数
   evaluateCoupon, // 优惠码核验纯函数
@@ -201,9 +202,11 @@ export function createOrdersRouter(deps: ApiDeps): Router {
   router.get('/commerce/orders', (req, res) => {
     const user = req.user!; // requireAuth 已注入登录态
     const limit = parseLimit(req.query.limit); // 分页大小
+    const offset = parseOffset(req.query.offset); // 分页偏移：0 起算
     const source = parseSource(req.query.source); // 可选产线过滤：迁移期各页面保留原产线口径
-    const items = listUnifiedOrders(deps.db, user.id, { source, limit }).map((order) => enrichOrder(deps.db, order)); // 统一视图逐条补透明化字段
-    res.json({ items, total: items.length, limit }); // 返回列表与条数，前端不必再合并三源
+    const items = listUnifiedOrders(deps.db, user.id, { source, limit, offset }).map((order) => enrichOrder(deps.db, order)); // 统一视图逐条补透明化字段
+    const total = countUnifiedOrders(deps.db, user.id, { source }); // 同归属 / 产线过滤下的真实 COUNT(*)，不再用 items.length 假计数
+    res.json({ items, total, offset, limit }); // 返回列表与条数，前端不必再合并三源
   });
 
   router.get('/commerce/orders/summary', (req, res) => {

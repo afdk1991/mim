@@ -29,6 +29,23 @@ export interface PublicChangelogEntry {
   published_at: string | null; // 对象字段 published_at：记录一项配置或数据
 } // 代码块结束
 
+/** 公开详情条目：在列表字段之上补变更清单数组。 */
+export interface PublicChangelogDetail extends PublicChangelogEntry {
+  changes: string[]; // 对象字段 changes：变更条目清单
+} // 代码块结束
+
+/** 解析 changes JSON 文本：脏数据 / 空串降级为空数组，避免详情 500。 */
+function parseChanges(raw: string): string[] {
+  if (!raw || !raw.trim()) return []; // 空串视为无变更清单
+  try { // 异常捕获起点：包裹可能抛出错误的操作
+    const parsed: unknown = JSON.parse(raw); // 日志条目：解析与鉴权
+    if (!Array.isArray(parsed)) return []; // 条件分支：按判断结果选择后续处理路径
+    return parsed.filter((item): item is string => typeof item === 'string' && item.length > 0); // 只保留非空字符串条目
+  } catch { // 代码块结束
+    return []; // 脏数据降级为空数组
+  } // 代码块结束
+} // 代码块结束
+
 /** 按版本聚合视图条目 */
 export interface ChangelogVersionGroup {
   version: string; // 对象字段 version：记录一项配置或数据
@@ -65,8 +82,8 @@ function toPublic(row: ChangelogRow): PublicChangelogEntry {
   return { id: row.id, version: row.version, title: row.title, body: row.body, published_at: row.published_at }; // 返回当前函数的处理结果
 } // 代码块结束
 
-/** 公开更新日志：只回已发布；先按语义版本倒序，同版本内按发布时间倒序。 */
-export function listPublicChangelog(db: Db, limit: number): PublicChangelogEntry[] {
+/** 公开更新日志：只回已发布；先按语义版本倒序，同版本内按发布时间倒序；offset 用于翻页。 */
+export function listPublicChangelog(db: Db, limit: number, offset = 0): PublicChangelogEntry[] {
   const rows = db // 常量 rows：保存固定配置或一次性派生值
     .prepare("SELECT * FROM changelog_entries WHERE status = 'published' ORDER BY published_at DESC, id DESC") // 执行当前业务步骤
     .all() as ChangelogRow[]; // 注册 ALL 路由 / 中间件处理器
@@ -75,7 +92,30 @@ export function listPublicChangelog(db: Db, limit: number): PublicChangelogEntry
     if (byVersion !== 0) return byVersion; // 条件分支：按判断结果选择后续处理路径
     return (b.published_at ?? '').localeCompare(a.published_at ?? ''); // 同版本时间倒序
   }); // 代码块结束
-  return rows.slice(0, limit).map(toPublic); // 返回当前函数的处理结果
+  return rows.slice(Math.max(offset, 0), Math.max(offset, 0) + limit).map(toPublic); // 排序后切片，保证跨页顺序稳定
+} // 代码块结束
+
+/** 公开更新日志总数：published 口径，与列表同一 WHERE。 */
+export function countPublicChangelog(db: Db): number {
+  const row = db.prepare("SELECT COUNT(*) AS total FROM changelog_entries WHERE status = 'published'").get() as { total: number }; // 注册 GET 路由 / 中间件处理器
+  return row.total; // 返回当前函数的处理结果
+} // 代码块结束
+
+/**
+ * 公开更新日志详情：不存在 / 草稿 / 归档一律回 404。
+ * changes 由 JSON 文本还原为字符串数组，空串 / 脏数据降级 []。
+ */
+export function getPublicChangelogEntry(db: Db, id: string): PublicChangelogDetail {
+  const row = getChangelogEntry(db, id); // 复用内部 getter：主键缺失已抛 NOT_FOUND
+  if (row.status !== 'published') throw new AppError('NOT_FOUND', '更新日志不存在'); // 草稿 / 归档与不存在同响应
+  return { // 返回当前函数的处理结果
+    id: row.id, // 对象字段 id：记录一项配置或数据
+    version: row.version, // 对象字段 version：记录一项配置或数据
+    title: row.title, // 对象字段 title：记录一项配置或数据
+    body: row.body, // 对象字段 body：记录一项配置或数据
+    published_at: row.published_at, // 对象字段 published_at：记录一项配置或数据
+    changes: parseChanges(row.changes), // 对象字段 changes：变更清单数组
+  }; // 代码块结束
 } // 代码块结束
 
 /** 按版本聚合视图：每个版本取最新一条作为代表，附条目数；版本倒序。 */

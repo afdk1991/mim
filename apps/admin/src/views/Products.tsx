@@ -59,10 +59,27 @@ const EMPTY_DRAFT: Draft = {
   status: 'active', // 默认在售
 };
 
+/** 每页条数：商品台账分页口径 */
+const PAGE_SIZE = 20;
+
 /** 商品管理主视图 */
 export function Products({ credential, permissions }: Props) {
   const canWrite = permissions.includes('commerce:write'); // 与后端 requireCommerceWrite 对齐
-  const state = useAsync(() => listAdminProducts(credential), [credential]); // 商品全量列表
+  // 筛选草稿：关键词 / 状态 / 发货方式，点查询才写入生效条件
+  const [qDraft, setQDraft] = useState('');
+  const [kindDraft, setKindDraft] = useState<'' | ProductKind>('');
+  const [statusDraft, setStatusDraft] = useState<'' | ProductStatus>('');
+  // 已生效筛选条件
+  const [appliedQ, setAppliedQ] = useState('');
+  const [appliedKind, setAppliedKind] = useState<'' | ProductKind>('');
+  const [appliedStatus, setAppliedStatus] = useState<'' | ProductStatus>('');
+  // 分页偏移
+  const [offset, setOffset] = useState(0);
+  // 商品列表：筛选 / 分页变化时重新请求，回读真实 total
+  const state = useAsync(
+    () => listAdminProducts(credential, { q: appliedQ || undefined, kind: appliedKind || undefined, status: appliedStatus || undefined, limit: PAGE_SIZE, offset }),
+    [credential, appliedQ, appliedKind, appliedStatus, offset],
+  );
   const [tab, setTab] = useState<Tab>('products'); // 当前页签
   const [busyCode, setBusyCode] = useState<string | null>(null); // 行内操作中的商品编码
   // 待删除商品：非空时弹出共享确认弹窗，确认后才走删除接口
@@ -175,7 +192,27 @@ export function Products({ credential, permissions }: Props) {
     } // finally 结束
   } // doRemove 结束
 
-  const rows = state.data ?? []; // 列表数据
+  const rows = state.data?.products ?? []; // 当前页商品列表
+  const total = state.data?.total ?? 0; // 同条件匹配总数
+
+  /** 提交商品筛选：草稿写入生效条件并回到第一页 */
+  function applyProductFilter() {
+    setAppliedQ(qDraft.trim());
+    setAppliedKind(kindDraft);
+    setAppliedStatus(statusDraft);
+    setOffset(0);
+  } // applyProductFilter 结束
+
+  /** 重置商品筛选：清空草稿与生效条件，回到第一页 */
+  function resetProductFilter() {
+    setQDraft('');
+    setKindDraft('');
+    setStatusDraft('');
+    setAppliedQ('');
+    setAppliedKind('');
+    setAppliedStatus('');
+    setOffset(0);
+  } // resetProductFilter 结束
 
   return (
     <div className="page">
@@ -302,7 +339,35 @@ export function Products({ credential, permissions }: Props) {
           <div className="panel">
             <div className="panel-head">
               <h3>全部商品</h3>
-              <span className="muted">共 {rows.length} 个</span>
+              <span className="muted">共 {total} 个</span>
+            </div>
+
+            {/* 服务端筛选：关键词 / 状态 / 发货方式，点查询后生效 */}
+            <div className="form inline">
+              <label>商品 / 编码
+                <input
+                  value={qDraft}
+                  onChange={(event) => setQDraft(event.target.value)}
+                  placeholder="名称或编码"
+                />
+              </label>
+              <label>状态
+                <select value={statusDraft} onChange={(event) => setStatusDraft(event.target.value as '' | ProductStatus)}>
+                  <option value="">全部</option>
+                  <option value="active">在售</option>
+                  <option value="off">下架</option>
+                </select>
+              </label>
+              <label>类型
+                <select value={kindDraft} onChange={(event) => setKindDraft(event.target.value as '' | ProductKind)}>
+                  <option value="">全部</option>
+                  <option value="physical">实物</option>
+                  <option value="virtual_auto">虚拟自动</option>
+                  <option value="virtual_manual">虚拟人工</option>
+                </select>
+              </label>
+              <button type="button" className="btn primary" onClick={applyProductFilter}>查询</button>
+              <button type="button" className="btn ghost" onClick={resetProductFilter}>重置</button>
             </div>
 
             {/* 列表三态反馈 */}
@@ -396,6 +461,13 @@ export function Products({ credential, permissions }: Props) {
                 </tbody>
               </table>
             ) : null}
+
+            {/* 商品分页条：上一页 / 当前区间 / 下一页 */}
+            <div className="pager">
+              <button className="btn ghost" type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</button>
+              <span className="muted">{total === 0 ? '0 / 0' : `${offset + 1}-${Math.min(offset + PAGE_SIZE, total)} / ${total}`}</span>
+              <button className="btn ghost" type="button" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>下一页</button>
+            </div>
           </div>
         </>
       ) : null}

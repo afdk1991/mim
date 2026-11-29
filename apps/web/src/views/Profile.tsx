@@ -9,7 +9,7 @@ import { api, errorText, getSession } from '../api';
 // 引入金额拆解纯函数：与后端 policy.ts 同口径，个人中心订单卡复用
 import { summarizeOrderAmount } from '../api/endpoints.js';
 // 引入用户信息类型与个人聚合视图类型
-import type { CircleSummary, FavoriteThreadItem, MyCouponItem, MyGrowthBadge, MyReportItem, OAuthProviderInfo, UnifiedOrder, UserInfo } from '../api';
+import type { CircleSummary, FavoriteThreadItem, MyCouponItem, MyGrowthBadge, MyReportItem, OAuthProviderInfo, Page, UnifiedOrder, UserInfo } from '../api';
 // 引入通用异步加载钩子
 import { useAsync } from '../hooks';
 // 引入站内深链接导航
@@ -168,10 +168,13 @@ export function Profile({ locale, onUserUpdated }: Props) {
   }, [hasSession]);
 
   // ===== 交易透明化：我的订单与我的优惠（私密读，匿名不请求、不渲染骨架） =====
-  const orders = useAsync(async () => { // 统一订单列表：匿名回落空数组
-    if (!hasSession) return { items: [] as UnifiedOrder[] }; // 匿名短路
+  const orders = useAsync<Page<UnifiedOrder>>(async () => { // 统一订单列表：匿名回落空分页结构
+    if (!hasSession) return { items: [] as UnifiedOrder[], total: 0, offset: 0, limit: 0 }; // 匿名短路：不请求、不渲染占位骨架
     return api.commerce.orders(); // 已登录回读本人订单（含金额拆解 / 时间线 / 券 / 退款）
   }, [hasSession]);
+  const [appendedOrders, setAppendedOrders] = useState<UnifiedOrder[]>([]); // 加载更多追加的订单（首页由 orders.data 提供）
+  const [orderMoreBusy, setOrderMoreBusy] = useState(false); // 订单翻页忙碌态：防重复点击
+  const [orderMoreError, setOrderMoreError] = useState(''); // 订单翻页独立错误：不影响已渲染清单
   const myCoupons = useAsync(async () => { // 我的优惠码清单：匿名回落空数组
     if (!hasSession) return { coupons: [] as MyCouponItem[] }; // 匿名短路
     return api.shop.myCoupons(); // 已登录回读本人券与核验字段
@@ -336,6 +339,7 @@ export function Profile({ locale, onUserUpdated }: Props) {
     try { // 异常捕获起点：包裹退款请求与状态刷新
       await api.shop.refund(order.source_id); // 退款入余额，服务端按订单状态拦截重复退款
       orders.reload(); // 刷新订单状态与退款记录
+      setAppendedOrders([]); // 首页重拉后清空追加段，避免新旧分页数据重叠
       setMessage(isZh ? '退款申请已提交，款项将退回余额' : 'Refund requested; the balance will be credited'); // 结果提示
     } catch (err) {
       setError(errorText(locale, err)); // 失败翻译为可读文案
@@ -343,6 +347,25 @@ export function Profile({ locale, onUserUpdated }: Props) {
       setRefundBusy(null); // 恢复按钮可点
     } // try 结束
   } // requestRefund 结束
+
+  /** 订单加载更多：按已加载条数取下一页，主键去重追加；失败只记独立错误条，已渲染清单保留。 */
+  async function loadMoreOrders() {
+    if (orderMoreBusy) return; // 防重复点击
+    setOrderMoreBusy(true); // 进入忙碌态
+    setOrderMoreError(''); // 清掉上一轮翻页错误
+    try {
+      const first = orders.data?.items ?? []; // 首页已加载条数
+      const res = await api.commerce.orders({ offset: first.length + appendedOrders.length }); // 下一页
+      setAppendedOrders((prev) => { const seen = new Set([...first, ...prev].map((o) => o.id)); return [...prev, ...res.items.filter((o) => !seen.has(o.id))]; }); // 主键去重追加
+    } catch (err) {
+      setOrderMoreError(errorText(locale, err)); // 翻页失败：统一文案，已渲染清单不动
+    } finally {
+      setOrderMoreBusy(false); // 退出忙碌态
+    }
+  } // loadMoreOrders 结束
+
+  const orderItems = [...(orders.data?.items ?? []), ...appendedOrders]; // 首页 + 翻页追加合并后的订单清单
+  const orderTotal = orders.data?.total ?? orderItems.length; // 真实总数；匿名 / 缺 total 时回落已加载条数
 
   /** 提交注销申请：二次确认通过后调用，成功后收起确认面板并重置确认态 */
   async function submitDeletion() {
@@ -585,7 +608,7 @@ export function Profile({ locale, onUserUpdated }: Props) {
             <div className="panel-head"><h2>{isZh ? '我的订单' : 'My orders'}</h2></div>
             {orders.loading ? (
               <ListSkeleton count={3} /> // 订单区首屏骨架
-            ) : (orders.data?.items ?? []).length === 0 ? (
+            ) : orderItems.length === 0 ? (
               <EmptyState
                 kind="cap"
                 title={isZh ? '还没有订单' : 'No orders yet'}
@@ -594,7 +617,7 @@ export function Profile({ locale, onUserUpdated }: Props) {
               />
             ) : (
               <ul className="plain-list">{/* 订单卡片列表 */}
-                {(orders.data?.items ?? []).map((order) => {
+                {orderItems.map((order) => {
                   const title = order.items[0]?.title ?? order.product_code ?? order.id; // 首件商品名快照，回落编码 / 主键
                   const canRefund = order.source === 'shop' && (order.status === 'paid' || order.status === 'delivered'); // 仅商城已支付 / 已交付订单可申请退款
                   const summary = summarizeOrderAmount(order); // 金额拆解：原价 / 优惠 / 应付 / 服务费 0
@@ -647,6 +670,20 @@ export function Profile({ locale, onUserUpdated }: Props) {
                 })}
               </ul>
             )}
+            {/* 订单翻页：已取完总数时不再渲染入口；翻页失败由独立错误条兜底 */}
+            {!orders.loading && orderItems.length > 0 && orderItems.length < orderTotal && (
+              <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
+                <button type="button" className="btn ghost" disabled={orderMoreBusy} onClick={() => void loadMoreOrders()}>
+                  {orderMoreBusy ? (isZh ? '加载中…' : 'Loading…') : (isZh ? '加载更多' : 'Load more')}
+                </button>
+              </div>
+            )}
+            {orderMoreError && !orders.error ? ( // 订单翻页失败：独立错误条，重试重跑下一页
+              <div className="chat-error">
+                <span>{orderMoreError}</span>
+                <button type="button" className="btn ghost small" onClick={() => void loadMoreOrders()}>{isZh ? '重试' : 'Retry'}</button>
+              </div>
+            ) : null}
             {orders.error ? ( // 订单接口失败：局部重试回读订单列表
               <div className="chat-error">
                 <span>{errorText(locale, orders.error)}</span>
