@@ -2,7 +2,7 @@
 
 > 本文件对在 Mim 仓库内工作的所有 AI 协作者（含本机 WorkBuddy 会话、CI、自动化）具有强制约束力。
 >
-> **项目名称：Mim**（用户 2026-11-09 18:50 统一定名，全仓名称口径一致）。仓库目录 `Mim`、npm scope `@mim/*`、仓库名 `afdk1991/mim` / `mallwm_admin/mim` 均为 Mim 系标识；现役生产入口为 `https://zy.laal.top`（API `https://api.laal.top`，后台 `https://zy.laal.top/admin/`），旧域名 `mim.mixm.top` 已无 Mim 部署、仅 301 → `zy.laal.top`；`laal.top` 自 2026-11-19 起是同机 WordPress 站点，**不是 Mim**，详见 [§12.1](#121-项目标识与适用边界) 与 [§12.3](#123-生产唯一权威终点线上腾讯云自建服务器)。
+> **项目名称：Mim**（用户 2026-11-09 18:50 统一定名，全仓名称口径一致）。仓库目录 `Mim`、npm scope `@mim/*`、仓库名 `afdk1991/mim` / `mallwm_admin/mim-mirror` 均为 Mim 系标识；现役生产入口为 `https://zy.laal.top`（API `https://api.laal.top`，后台 `https://zy.laal.top/admin/`），旧域名 `mim.mixm.top` 已无 Mim 部署、仅 301 → `zy.laal.top`；`laal.top` 自 2026-11-19 起是同机 WordPress 站点，**不是 Mim**，详见 [§12.1](#121-项目标识与适用边界) 与 [§12.3](#123-生产唯一权威终点线上腾讯云自建服务器)。
 
 ## 0. 当前状态基线（2026-11-10 01:10 +08:00 复核）
 
@@ -11,7 +11,7 @@
 | 项 | 本轮实测 | 取证方式 |
 |---|---|---|
 | 项目标识 | 项目名称 **Mim**；仓库目录 / 域名 / npm scope / 仓库名均为 Mim 系标识，名称口径全仓统一（2026-11-09 18:50） | 用户 2026-11-09 18:50 指令；`git remote -v`、`package.json` |
-| 远程仓库 | **2 个**：`origin` = `https://github.com/afdk1991/mim.git`、`gitee` = `https://gitee.com/mallwm_admin/mim.git`；**无非清单远端** | `git remote -v`（2026-11-09 18:08） |
+| 远程仓库 | **2 个**：`origin` = `https://github.com/afdk1991/mim.git`、`gitee` = `https://gitee.com/mallwm_admin/mim-mirror.git`（2026-11-30 起独立仓；旧 `mallwm_admin/mim` 为 MixmAPP 无关历史线，未强推覆盖）；**无非清单远端** | `git remote -v`（2026-11-30 17:35 复核） |
 | 部署矩阵 | **11 个免费平台**（2026-11-10 按用户指令新增 **Gitee（码云）** 为第 10 行；2026-11-13 00:12 Netlify 真部署取证后接替停服的 Sealos 成为第 11 行）：腾讯云自建 / EdgeOne Pages / GitHub Pages / Cloudflare Pages（含独立 Worker `mim-store`）/ ghcr / IGA Pages / Vercel / GitHub 仓库 / Gitee 镜像仓 / **Netlify**；Sealos 已于 2026-11-12 移出矩阵（付费停服，见 `excluded.excluded.sealos`）；`deploymentRegistry.json` 的 `coverage.matrix_platforms` 与 `platform_catalog.in_matrix` 同步为 11 | [铁律九](#铁律九多平台部署矩阵只走免费方案且必须逐平台取证)、`packages/core-domain/src/deploymentRegistry.json`、`node scripts/verify-deployments.mjs` D03 / D20 |
 | 生产权威终点 | 线上**腾讯云自建服务器** `https://zy.laal.top`（nginx + systemd `mim-api` + SQLite WAL）；其余平台仅分发 / 镜像 | [铁律十二](#铁律十二全量远程仓库同步与生产统一部署到线上腾讯云自建服务器)、[README.md](./README.md)「站点与部署」 |
 | 版本 / 通道 | **V0.0.1-preview**（2026-11-12 新增「Mim ID 自动分配 + 9 家第三方登录」功能模块，按铁律四 semver 由 `0.0.0` 递增为 `0.0.1`；6 个 `package.json` 同步） | `package.json`、`README.md` §版本、`scripts/version-check.mjs` |
@@ -597,7 +597,7 @@ AI 以项目全部角色（产品、架构、前端、后端、测试、运维�
 | 项 | 口径 |
 |---|---|
 | 项目名称 | **Mim**（用户 2026-11-09 18:50 统一定名；全仓名称口径一致） |
-| 技术标识 | 仓库目录 `Mim`、npm scope `@mim/*`、仓库名 `afdk1991/mim` 与 `mallwm_admin/mim` 均为 Mim 系标识；生产入口 `https://zy.laal.top`（API `https://api.laal.top`；旧 `mim.mixm.top` 仅 301 → `zy.laal.top`），无需改名 |
+| 技术标识 | 仓库目录 `Mim`、npm scope `@mim/*`、仓库名 `afdk1991/mim` 与 `mallwm_admin/mim-mirror` 均为 Mim 系标识；生产入口 `https://zy.laal.top`（API `https://api.laal.top`；旧 `mim.mixm.top` 仅 301 → `zy.laal.top`），无需改名 |
 | 适用 | 本仓库所有 AI 协作者、CI、自动化；涉及代码托管、push、部署、上线、域名 / DNS、生产取证的**每一轮交付** |
 | 不适用 | 本地开发预览、单元测试、离线文档阅读（但仍不得作为交付终点，铁律八） |
 | 排除 | **已移除的候选托管平台及任何非清单代码托管 / CI 平台**，按用户 2026-11-09 指令全量删除（见 §10.1 删除留痕），不得重新进入候选池 |
@@ -607,7 +607,7 @@ AI 以项目全部角色（产品、架构、前端、后端、测试、运维�
 | 远端名 | 地址 | 角色 | 每轮同步要求 |
 |---|---|---|---|
 | `origin` | `https://github.com/afdk1991/mim.git` | 源码主仓 + CI 触发源 | `git push origin main` 后 `git ls-remote origin refs/heads/main` 取证 |
-| `gitee` | `https://gitee.com/mallwm_admin/mim.git` | 国内镜像仓（2026-11-10 起同时为铁律九矩阵第 10 行） | `git push gitee main` 后 `git ls-remote gitee refs/heads/main` 取证（2026-11-10 已按用户提供的私人令牌建仓并完成首次同步，见 [§9.11](#911-gitee-镜像仓补齐2026-11-10-2150-0800)；入矩阵取证见 [§9.12](#912-部署矩阵新增-gitee码云2026-11-10-2220-0800)） |
+| `gitee` | `https://gitee.com/mallwm_admin/mim-mirror.git` | 国内镜像仓（2026-11-10 起同时为铁律九矩阵第 10 行；2026-11-30 起独立仓 `mim-mirror`，旧仓 `mallwm_admin/mim` 为 MixmAPP 历史线，未强推） | `git push gitee main` 后 `git ls-remote gitee refs/heads/main` 取证（2026-11-30 新仓首推 `79446d9` 平齐；2026-11-10 旧仓建仓 / 入矩阵取证见 [§9.11](#911-gitee-镜像仓补齐2026-11-10-2150-0800) / [§9.12](#912-部署矩阵新增-gitee码云2026-11-10-2220-0800)，历史留痕不抹除） |
 
 - **全量**：两个远端必须**同轮全部推送**，禁止只推 `origin`；逐个比对 hash 与本地 HEAD 一致（0 ahead / 0 behind）才算同步完成。
 - **不可达处理**：某远端本轮网络 / 凭证不可达时，按铁律一如实报告「该远端未同步」并附命令输出与时间戳，**不得**以另一远端成功冒充全量同步，不得声明「已同步全部远程仓库」。
@@ -1535,3 +1535,12 @@ _本文件由用户于 2026-11-01 立规，2026-11-03 增补铁律六、七，20
 3. **本地门禁（2026-11-30 当前树复测真实输出）**：`pnpm -r typecheck` **5/5** 0 错；`@mim/api` **67 文件 / 614 例全过**；`@mim/web` **16 文件 / 103 例全过**；三套构建 0；`verify-auth-gate` **172/172**；`verify-deployments` **55/55**；`verify-custom-domains` **20/20**；`verify-env-wiring` 三处 **78** 变量一致；`env-check` / `version-check` 0；`comment-check --strict` 通过；`gap-scan` PASS；`verify-indexes` PASS；`contrast-check` **270/270**；Playwright 双端 E2E **28 passed / 8 skipped / 0 failed**，console 零报错。
 4. **口径暂定与挂起**：**B-25** GMV 暂按统一 `orders` 表 paid/delivered `SUM(payable_cents)`，取数表与退款是否计入待产品 / 财务确认，确认后仅微调聚合 SQL；写操作、缺 schema、协议方案类 B 级与 C 级法务 / 资损 / 安全口径全部挂起，未设计端点。零新增第三方依赖、零新增表 / 列 / 索引、零新增环境变量、零备份。
 5. **CI / 线上复测（2026-11-30 部署后）**：功能提交 `129070476ce113449656ec223837a8f7a07236ca`，取证回填文档提交 `8980263063d066a05f63a4e911c21a93f5ecefe7`，`origin/main` 平齐 `8980263`；功能轮 Deploy run **`46295759939`**、文档跟进轮 **`46296488998`** 结论一致：质量门禁 / Playwright E2E / 发布到生产服务器 / GitHub Pages / ghcr 五作业 success，托管平台同步作业唯一失败点为 **Gitee 分叉守卫**（远端 `1753198` 系另一会话分叉历史、不含基线 `70e0b49`，两轮均未强推覆盖，待人工核对合并）。SSH 回读：服务器 HEAD=`8980263…`、`services/mim-api/package.json` `0.0.24`、`mim-api` `active` / `enabled`；线上公开读 14 端点 200（`/announcements` total=15、`/changelog` total=11、`/content/items` total=18），三条详情直取 200，个人 / 后台 11 路径匿名 401；前端 SPA 壳与退役旧地址 200；CF Pages / Netlify 镜像 200 / 6906B（GH Pages 作业 success，本机到 github.io 链路瞬态超时 / 503 属网络抖动）。逐项证据见 [docs/三轮全量收口-20261130.md](./docs/三轮全量收口-20261130.md) §4。
+
+## §9.44 Gitee 镜像仓迁移至独立仓 `mim-mirror`（2026-11-30）
+
+> 本段解决 §9.43 第 5 条遗留的「Gitee 分叉待人工确认」。旧仓 `mallwm_admin/mim` 经只读核对为 **MixmAPP（uni-app + Fastify）无共同祖先历史线**（316 独有提交，含 `apps/app` / `apps/mobile` / `services/api`，README 标题 MixmAPP、V0.0.2），与 Mim 线（web / admin / api）连 merge-base 都不存在；该 MixmAPP 完整历史另存 GitHub `afdk1991/MixmAPP.git`（main `c51fe41` + tag `v0.0.1` / `v0.0.2`，0 ahead / 0 behind）。经用户确认采用「新建独立 Gitee 仓给 Mim」方案，**旧仓未强推、未合并污染**。
+
+1. **新仓**：`mallwm_admin/mim-mirror`（Gitee API 建仓；空仓不支持设公开，先推 main 后 `PATCH private=0` 转公开）。`git ls-remote gitee refs/heads/main` = `79446d9209c4b4d8010ef9be52e5002d038b71b6`，与本地 / `origin/main` 平齐；API 回读 `private=False` / `public=True` / `default_branch=main`。
+2. **配置切换**：本地 `gitee` remote URL 改为 `https://gitee.com/mallwm_admin/mim-mirror.git`；`deploy.yml` 托管同步步骤推送 URL 与可达性探测 URL 同步改新仓；`deploymentRegistry.json` 的 `repo.gitee` id / url / entry_url / aliases / evidence / sources 与 `customDomains.json` 备注路径更新；`deployment-summary.{json,md}` 由 `node scripts/deployment-summary.mjs` 重生成（12 部署项 / 有取证 12 / 空数据 0 / 阻断异常 0 / 留痕 32）。README / AGENTS §0 与 §12.2 现行口径改为新仓；§9.11 / §9.12 等旧仓历史取证段落按铁律三保留留痕。
+3. **生产回读（2026-11-30 补闭环）**：SSH 只读回读服务器 HEAD=`79446d9…`、API 包 `0.0.24`、`mim-api` active / enabled；线上公开读 10 项 200、匿名 6 项 401、SPA 壳 8 项 200（含退役路由）；CF Pages / Netlify / GH Pages 三镜像 200。
+4. **边界**：未改动旧仓 `mallwm_admin/mim` 任何引用；未碰 `laal.top` WordPress；未访问 hznzcn.com；未建数据库备份；零新增第三方依赖；管理员口令明文未入库。

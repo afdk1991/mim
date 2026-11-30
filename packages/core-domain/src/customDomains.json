@@ -596,7 +596,7 @@
       ],
       "xls_remark": "资源存储 / 下载站点｜软件源码下载分发站",
       "status": "pending_dns",
-      "status_note": "DNSPod 无 store 解析；Gitee 仓库当前只用平台域 gitee.com/mallwm_admin/mim",
+      "status_note": "DNSPod 无 store 解析；Gitee 仓库当前只用平台域 gitee.com/mallwm_admin/mim-mirror",
       "evidence": "2026-11-11 nslookup store.mixm.top -> 无 A 记录",
       "next_steps": [
         "在 DNSPod 为 store 添加记录指向承载源码分发下载的站点（当前无对应服务）"

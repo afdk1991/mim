@@ -1,7 +1,7 @@
 # Mim 部署汇总（结构化核对表）
 
-- 生成时间：2026-11-24T16:30:42.963Z
-- 本地 HEAD：`c109595`
+- 生成时间：2026-11-30T09:36:14.685Z
+- 本地 HEAD：`79446d9`
 - 采集模式：baseline（沿用契约取证快照）
 - 单一事实源：`packages/core-domain/src/deploymentRegistry.json`（schema mim.deployment-registry.v1）
 
@@ -15,7 +15,7 @@
 | CI 作业 | 6 | 其中部署作业 4 个 |
 | 有取证 | 12 | 本轮存在可信取证 |
 | 空数据 | 0 | result 为 null，明确标识而非填 0 |
-| 阻断异常 | 0 | 🔴 0 / 🟡 0（另 🟢 31 条为历史取证留痕，不是待处置异常） |
+| 阻断异常 | 0 | 🔴 0 / 🟡 0（另 🟢 32 条为历史取证留痕，不是待处置异常） |
 | 缺失信息 | 3 | 字段名或工件路径 |
 | 工作树漂移 | 0 | 工件在远端 HEAD 存在、本地工作树缺失 |
 
@@ -24,7 +24,7 @@
 | 规范 ID | 仓库标识 | 平台 / 层级 | 交付链路 | 访问域名 | 部署状态 | 部署结果 | 异常说明 |
 |---|---|---|---|---|---|---|---|
 | `repo.github` | github:afdk1991/mim | GitHub 仓库 / source | push — | https://github.com/afdk1991/mim | ✅ OK | ✅ PASS — / —B | HTTPS_BLOCKED 等 1 项 |
-| `repo.gitee` | gitee:mallwm_admin/mim | Gitee（码云）镜像仓 / source | push — | https://gitee.com/mallwm_admin/mim | ✅ OK | ✅ PASS 200 / 52034B | REMOTE_TIMEOUT_RECOVERED 等 3 项 |
+| `repo.gitee` | gitee:mallwm_admin/mim-mirror | Gitee（码云）镜像仓 / source | push — | https://gitee.com/mallwm_admin/mim-mirror | ✅ OK | ✅ PASS 200 / —B | REMOTE_TIMEOUT_RECOVERED 等 4 项 |
 | `server.tcloud` | github:afdk1991/mim | 腾讯云自建服务器 / production | ci deploy | https://zy.laal.top | ✅ OK | ✅ PASS 200 / 15B | PRODUCTION_UNREACHABLE 等 5 项 |
 | `pages.github` | github:afdk1991/mim | GitHub Pages / distribution | ci pages | https://afdk1991.github.io/mim/ | ✅ OK | ✅ PASS 200 / 5182B | SPA_FALLBACK_WORKTREE_RESTORED 等 2 项 |
 | `packages.ghcr` | ghcr:afdk1991/mim-api | GitHub Packages (ghcr) / distribution | ci packages | https://ghcr.io/v2/ | ✅ OK | ✅ PASS 401 / 73B | AUTH_401_BY_DESIGN 等 2 项 |
@@ -44,6 +44,7 @@
 | `repo.gitee` | 🟢 info | `REMOTE_TIMEOUT_RECOVERED` | 2026-11-09 23:03 曾 REMOTE_TIMEOUT（ls-remote exit 124）；实际根因为镜像仓从未创建，2026-11-10 建仓后首次推送成功，超时态已解除，历史不静默删除 |
 | `repo.gitee` | 🟢 info | `MATRIX_ROW_ADDED` | 2026-11-10 按用户指令把本行由「补充项」提升为铁律九矩阵第 10 行：AGENTS.md 铁律九表格、README「多平台部署矩阵」、Wiki 与 PRD 同步新增 Gitee（码云）行，platform_catalog.in_matrix 改为 true |
 | `repo.gitee` | 🟢 info | `NO_CI_MIRROR_JOB` | Gitee 镜像由每轮手工 git push gitee main 驱动（铁律十二 V1），deploy.yml 无 Gitee 推送作业；push origin 不会自动同步镜像，须每轮显式同推并 git ls-remote 取证 |
+| `repo.gitee` | 🟢 info | `MIRROR_REPO_MIGRATED` | 2026-11-30：原仓 mallwm_admin/mim 被 MixmAPP 无关历史线占用（其完整历史另存 GitHub afdk1991/MixmAPP），经用户确认改用独立仓 mallwm_admin/mim-mirror 承载 Mim 镜像；旧仓未强推、未合并污染 |
 | `server.tcloud` | 🟢 info | `PRODUCTION_UNREACHABLE` | 历史留痕：2026-11-09 生产 /health 为 000（主机从未部署过生产栈），已于 2026-11-10 23:40 解除；现 /health 200、/api/v1/modules 200、HTTPS 200 |
 | `server.tcloud` | 🟢 info | `WORKTREE_ARTIFACT_MISSING` | deploy/ 全目录曾于 2026-11-08 从工作树移除（未提交，远端正品无损），2026-11-10 已由 git 恢复至 HEAD 状态；历史风险留痕，当前无悬空 |
 | `server.tcloud` | 🟢 info | `MISSING_HOST_CREDENTIALS` | 历史留痕：SSH 直连始终 Permission denied（实例被重装、host key 变更），已改用腾讯云自动化助手（云助手 root shell）作为主执行通道，本轮所有主机操作均经该通道完成 |
@@ -76,8 +77,8 @@
 
 | 远端 | 地址 | 本轮 main hash | 判定 |
 |---|---|---|---|
-| `gitee` | https://gitee.com/mallwm_admin/mim.git | c109595a9a0bb2161785425cb31cb41a1c00fce4 | ✅ 已取证 |
-| `origin` | https://github.com/afdk1991/mim.git | c109595a9a0bb2161785425cb31cb41a1c00fce4 | ✅ 已取证 |
+| `gitee` | https://gitee.com/mallwm_admin/mim-mirror.git | 79446d9209c4b4d8010ef9be52e5002d038b71b6 | ✅ 已取证 |
+| `origin` | https://github.com/afdk1991/mim.git | 79446d9209c4b4d8010ef9be52e5002d038b71b6 | ✅ 已取证 |
 
 | 工件 | 远端 HEAD | 本地工作树 | 判定 |
 |---|---|---|---|

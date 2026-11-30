@@ -667,7 +667,7 @@ jobs:
             https://afdk1991.github.io/mim/ \
             https://mim-api-edge.15726833367.workers.dev/health \
             https://ghcr.io/v2/ \
-            https://gitee.com/mallwm_admin/mim \
+            https://gitee.com/mallwm_admin/mim-mirror \
             https://github.com/afdk1991/mim \
             https://mim-store.15726833367.workers.dev/ \
             https://mim-45yeiirr.edgeone.cool/ \
@@ -734,9 +734,9 @@ jobs:
           fi
           BRANCH="${GITHUB_REF_NAME}"
           SHA="$(git rev-parse --short HEAD)"
-          URL="https://${GITEE_USER}:${GITEE_TOKEN}@gitee.com/mallwm_admin/mim.git"
+          URL="https://${GITEE_USER}:${GITEE_TOKEN}@gitee.com/mallwm_admin/mim-mirror.git"
           if timeout 90 git push "$URL" "HEAD:refs/heads/${BRANCH}"; then
-            echo "Gitee 镜像已同步：${GITEE_USER}/mim @ ${BRANCH} ${SHA}"
+            echo "Gitee 镜像已同步：${GITEE_USER}/mim-mirror @ ${BRANCH} ${SHA}"
             exit 0
           fi
           echo "推送被拒或超时，检查远端是否已包含本次提交（并发推送 / 网络阻塞场景）"
