@@ -1,7 +1,7 @@
 {
   "schema": "mim.deployment-registry.v1",
-  "generated_at": "2026-11-30T09:36:14.685Z",
-  "head": "79446d9",
+  "generated_at": "2026-11-30T09:48:29.760Z",
+  "head": "c8917dd",
   "mode": "baseline",
   "sources": [
     "git remote -v / git ls-remote origin / git ls-remote gitee（2026-11-11 实测：origin = 1fd7b5e、gitee = 1fd7b5e，与本地 HEAD 一致）",
@@ -102,14 +102,14 @@
     {
       "name": "gitee",
       "ok": true,
-      "hash": "79446d9209c4b4d8010ef9be52e5002d038b71b6",
+      "hash": "c8917dd0e7dfeab937d99b1a48e2688f9ec26cdd",
       "exit": 0,
       "error": null
     },
     {
       "name": "origin",
       "ok": true,
-      "hash": "79446d9209c4b4d8010ef9be52e5002d038b71b6",
+      "hash": "c8917dd0e7dfeab937d99b1a48e2688f9ec26cdd",
       "exit": 0,
       "error": null
     }
@@ -457,8 +457,8 @@
         "http_code": "200",
         "latency_ms": null,
         "bytes": null,
-        "evidence": "2026-11-30 复核：原仓 mallwm_admin/mim 被另一会话的 MixmAPP（uni-app）无共同祖先历史线占用，与 Mim 线无 merge-base；经用户确认后新建独立镜像仓 mallwm_admin/mim-mirror 并推送 main。git ls-remote gitee refs/heads/main → 79446d9209c4b4d8010ef9be52e5002d038b71b6，与本地 / origin/main 平齐；Gitee API 回读 private=False / public=True / default_branch=main。旧仓 mallwm_admin/mim 保持 MixmAPP 镜像不动，未强推覆盖。",
-        "captured_at": "2026-11-30 17:35 +08:00"
+        "evidence": "2026-11-30 复核：原仓 mallwm_admin/mim 被另一会话的 MixmAPP（uni-app）无共同祖先历史线占用，与 Mim 线无 merge-base；经用户确认后新建独立镜像仓 mallwm_admin/mim-mirror。部署后 git ls-remote gitee refs/heads/main → c8917dd0e7dfeab937d99b1a48e2688f9ec26cdd，与本地 / origin/main / 服务器 HEAD 平齐；Gitee API 回读 private=False / public=True / default_branch=main。旧仓 mallwm_admin/mim 保持 MixmAPP 镜像不动，未强推覆盖。",
+        "captured_at": "2026-11-30 17:42 +08:00"
       },
       "anomalies": [
         {
