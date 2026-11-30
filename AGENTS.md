@@ -1556,3 +1556,14 @@ _本文件由用户于 2026-11-01 立规，2026-11-03 增补铁律六、七，20
 3. **单一真源与测试**：新增 `apps/web/src/lib/seo.ts`（`INDEXABLE_VIEWS` / `LEGAL_SEGMENTS` / `canonicalUrl` / `sitemapUrls`）作为运行时 canonical 与静态 sitemap 的共同口径；`apps/web/src/lib/seo.test.ts` 6 例覆盖首页根 URL、视图段映射、子路径部署无双斜杠、公开视图全覆盖、四类合规子页、私域排除与去重。
 4. **验证**：`@mim/web` typecheck 0 错、`seo.test.ts` 6/6 通过；全量门禁（typecheck / api+web 测试 / check / check:full / 三套构建）结果随本轮 CI 与合入门禁记录。
 5. **同步清单（铁律七）**：新增 `apps/web/src/lib/seo.ts`、`apps/web/src/lib/seo.test.ts`、`apps/web/public/robots.txt`、`apps/web/public/sitemap.xml`；修改 `App.tsx`（import + 标题 effect）、`README.md`（前端视图段 SEO 说明）、本段 §9.45。**不涉及**：版本号（未改 semver，属合规资产补齐非功能版本）、`packages/core-domain`（无共享契约变更）、数据库 schema、后端路由、CI 配置（robots/sitemap 走 dist 静态服务，无需改 workflow）。
+
+---
+
+## §9.46 静态分发层安全头 + SEO 校验门禁（2026-11-30）
+
+> 本段补齐 §9.45 之后的「安全 + 基础质量检查」闭环；不改生产 nginx 已完整的安全头策略（其 HSTS `max-age=86400` 无 `includeSubDomains` 为便于回退的有意设计，按铁律三保留），只在静态托管镜像加保守安全头，并新增零依赖校验脚本固化口径。
+
+1. **静态分发层安全头**：生产 nginx（`deploy/nginx-mim.conf`）已具备 X-Content-Type-Options / X-Frame-Options / Referrer-Policy / HSTS / CSP（构建期 hash include），本轮确认完整不动。三处镜像补齐保守四项（X-Content-Type-Options / X-Frame-Options / Referrer-Policy / Permissions-Policy）：`netlify.toml` 加 `[[headers]]`、`vercel.json` 加 `headers` 数组、新增 `apps/web/public/_headers`（Cloudflare Pages / EdgeOne 静态层，随构建进 dist）。**均不含 CSP**：CSP 依赖构建期内联 hash，静态镜像无同源后端与动态 nonce，硬编码会破坏首屏内联脚本；CSP 仅生产 nginx 套用。GitHub Pages 不解析 `_headers`，其安全头由平台默认提供，属已知边界。
+2. **SEO 校验门禁**：新增 `scripts/verify-seo.mjs`（14 项零依赖断言，只读不联网）——robots/sitemap 结构与收录口径、`lib/seo.ts` 单一真源被 App 消费、404 noindex、三平台安全头四项齐全且无硬编码 CSP；注册 `verify:seo` 并接入 `check:full`。
+3. **验证**：`verify-seo` 14/14 PASS；`check:full` 全绿（含新增项）；web 构建确认 `_headers` 进 dist。
+4. **同步清单（铁律七）**：新增 `scripts/verify-seo.mjs`、`apps/web/public/_headers`；修改 `netlify.toml`、`vercel.json`、`package.json`（scripts + check:full）、`README.md`（校验命令段）、本段 §9.46。**不涉及**：版本号（未改 semver）、生产 nginx 配置（已完整，不动）、CSP hash（未重新生成，静态头不含 CSP）、数据库 schema、后端路由。

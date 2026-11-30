@@ -90,6 +90,7 @@ node scripts/comment-check.mjs
 - `verify:chat-plus`：聊天增强点击级 E2E（23 项断言，`scripts/verify-chat-plus.mjs`）——引用回复（引用条 → 气泡内引用块 → 发送后自动清除）、文件消息下载（真访问直链得 200）、群管理（设管理员后角色标签变「管理员」、邀请入群后成员数 2 → 3）、会话内搜索结果定位与目标消息高亮；取证落 `.tmp/chat-plus-e2e.json` / `.png`
 - `summary:deployments`：部署汇总生成器——采集 `git remote` / `git ls-tree HEAD` / 工作树工件 / CI 作业 / 两份矩阵表行数，输出 `docs/deployment-summary.json`（结构化）与 `docs/deployment-summary.md`（核对表）；追加 `--live` 可对各入口真实 `curl` 探测并刷新 `result`
 - `verify:deployments`：部署汇总零依赖校验（55 项断言）——规范 ID 唯一、枚举合法、9 平台无遗漏、别名不撞名、空数据标识、工件双口径与真实仓库一致、共享包→后端→前端→文档全链路消费
+- `verify:seo`：SEO 静态层一致性校验（14 项断言）——robots/sitemap 收录口径与 `lib/seo.ts` 单一真源一致、canonical 由 App 写入且 404 写 noindex、Netlify/Vercel/Cloudflare Pages 三平台安全头四项齐全且不含硬编码 CSP；已并入 `check:full`
 
 ## 视觉精修（2026-11-20）
 

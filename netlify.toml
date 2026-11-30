@@ -28,3 +28,14 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# 安全响应头（静态分发层，2026-11-30）：保守四项，不含 CSP。
+# CSP 依赖构建期内联 hash，仅生产 nginx 通过 include mim-csp.conf 套用；
+# 静态镜像无同源后端与动态 nonce，硬编码 CSP 会破坏首屏内联脚本，故不在此声明。
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

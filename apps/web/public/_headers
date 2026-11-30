@@ -1,0 +1,8 @@
+# 静态分发层安全响应头（Cloudflare Pages / Netlify 静态站原生支持）。
+# GitHub Pages 不解析本文件，其安全头由平台默认策略提供，属已知边界。
+# 保守四项，不含 CSP：CSP 依赖构建期内联 hash，仅生产 nginx 通过 include mim-csp.conf 套用。
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
