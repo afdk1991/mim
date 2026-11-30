@@ -330,6 +330,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
   content-visibility: auto; /* 屏外卡片跳过绘制，商品很多时仍流畅 */
   contain-intrinsic-size: auto 340px; /* 给跳过绘制的卡片预留占位高度，避免滚动条跳动 */
   transition: var(--transition);
+  cursor: pointer; /* 整卡可点：与悬停抬升一致，避免只抬升却点不动 */
 }
 
 .product-shelf-card:hover { /* 悬停：轻微抬升 */
@@ -337,6 +338,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
   box-shadow: var(--shadow-hover);
   transform: translateY(-2px);
 }
+
+.product-shelf-card:focus-visible { /* 键盘聚焦：与悬停同一反馈，明确当前卡片 */
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.product-shelf-skeleton .product-shelf-card { cursor: default; } /* 骨架不可点：去掉手型，避免误以为在等加载 */
 
 .product-shelf-cover { /* 封面按钮：只负责跳转 */
   position: relative;

@@ -251,8 +251,23 @@ export function ProductShelf({ locale, title, description, onOpenShop }: Product
       {loaded && items.length > 0 && ( // 有商品时渲染真实卡片
         <div className="product-shelf-grid">
           {shown.map((item, index) => (
-            <article className="product-shelf-card" key={item.key}>{/* 单件商品 */}
-              <button type="button" className="product-shelf-cover" onClick={onOpenShop} aria-label={isEn ? `Open ${item.name} in mall` : `在商城中查看 ${item.name}`}>{/* 封面按钮只跳转，不提交 */}
+            <article
+              className="product-shelf-card"
+              key={item.key}
+              role="link"
+              tabIndex={0}
+              aria-label={isEn ? `Open ${item.name} in mall` : `在商城中查看 ${item.name}`}
+              onClick={onOpenShop}
+              onKeyDown={(event) => {
+                // 键盘可达：回车 / 空格与整卡点击同一目标；嵌套按钮自行处理时不重复触发
+                if (event.target !== event.currentTarget) return;
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onOpenShop();
+                }
+              }}
+            >{/* 整卡可点：标题 / 价格 / 封面任意位置都跳到商城页签，绝不提交订单 */}
+              <button type="button" className="product-shelf-cover" onClick={(event) => { event.stopPropagation(); onOpenShop(); }} aria-label={isEn ? `Open ${item.name} in mall` : `在商城中查看 ${item.name}`}>{/* 封面按钮只跳转，不提交 */}
                 {item.coverUrl ? ( // 有封面走高清图
                   <img
                     src={item.isCatalog ? resolvePublicUrl(item.coverUrl) : resolveStaticUrl(item.coverUrl)} // 目录图走 API 源，旧商城静态封面走 Web 源
@@ -276,7 +291,7 @@ export function ProductShelf({ locale, title, description, onOpenShop }: Product
                   <span>{isEn ? `${item.available} left` : `可售 ${item.available}`}</span>
                 </div>
                 <small>{item.note}</small>{/* 发货 / 品牌说明 */}
-                <button type="button" className="product-shelf-link" onClick={onOpenShop}>{isEn ? 'View in mall →' : '去商城查看 →'}</button>{/* 只跳转 */}
+                <button type="button" className="product-shelf-link" onClick={(event) => { event.stopPropagation(); onOpenShop(); }}>{isEn ? 'View in mall →' : '去商城查看 →'}</button>{/* 只跳转 */}
               </div>
             </article>
           ))}

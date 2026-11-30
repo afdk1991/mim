@@ -1,0 +1,14 @@
+# Mim  robots.txt
+# 生产权威站点：https://zy.laal.top
+# 公开内容（首页 / 社区 / 圈子 / 合规页）允许收录；私域与交互页禁止收录。
+User-agent: *
+Allow: /
+Disallow: /account
+Disallow: /checkout
+Disallow: /pay-return
+Disallow: /signin
+Disallow: /not-found
+Disallow: /api/
+
+# 站点地图：禁止项与 sitemap.xml 的公开 URL 清单口径一致
+Sitemap: https://zy.laal.top/sitemap.xml

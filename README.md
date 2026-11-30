@@ -165,6 +165,8 @@ docs/wiki/           # 结构化文档（01~10 + 首页 README）
 | 设置 | `Profile.tsx` | 资料、区域、语言与注销冷静期；**2026-11-12 归位**：设置不再是顶层导航入口，只作为登录后「个人中心」内的「账号与设置」页签；独立 `Settings.tsx` 已删除，匿名访客的个人中心只保留「资料」与账号安全。 |
 | 聊天 | `Chat.tsx` | 即时通讯与视频通话：会话列表、用户搜索、消息收发、WebRTC 视频通话（`VideoCall.tsx`），WS 端点 `/api/v1/im/ws`；**2026-11-11 增强**——引用回复（`reply_to_id` + 发送时固化 `reply_excerpt` 摘要快照，气泡内渲染引用块）、文件消息气泡（presign 下载直链 + 体积 + 下载按钮）、群管理（群主「设/撤管理员」「转让群主」、群主/管理员「移除」「邀请入群」、成员数实时刷新）、会话内搜索结果定位（`?around=` 按目标消息取上下文窗口 + 命中高亮）、未读分割线（`unread_count` 换算锚点，渲染「以下是新消息」）、表情选择器（20 个 Unicode 表情） |
 
+**SEO 静态化资产（2026-11-30 补齐）**：动静结合中的「静」层有三处——① 构建期 `apps/web/vite.config.ts` 的 `seoPlugin()` 注入 description / keywords / og / twitter 等首字节 meta；② 运行时 `App.tsx` 标题 effect 按真实路由写入 `<link rel="canonical">`（首页指向根、其余用 `VIEW_SEGMENTS` 真实段；404 写 `noindex,nofollow`），兑现插件注释里"由 App 写入 canonical"的承诺，避免 SPA 多路由都被静态 meta 指向首页；③ `apps/web/public/robots.txt` 与 `sitemap.xml` 随构建进 dist 根，被生产 nginx 与各静态托管平台直接服务——只收录匿名可读的公开视图（首页 / 社区 / 圈子 / 合规页 + 四类合规子页），私域（account / checkout / pay-return）、登录（signin）、404 与 API 明确 Disallow。URL 清单由 `apps/web/src/lib/seo.ts`（`canonicalUrl` / `sitemapUrls` / `INDEXABLE_VIEWS`）单一真源生成，6 例单测覆盖；与 `site/` 目录 PRD 静态站的同名文件是**不同层**（后者随 domains 模块于 2026-11-29 下线删除），勿混淆。
+
 ### 后端接口（`services/mim-api`，前缀 `/api/v1`）
 
 | 分组 | 端点 | 鉴权 |

@@ -1,0 +1,1534 @@
+<!DOCTYPE html><!-- 声明 HTML5 文档类型，让浏览器以标准模式渲染本页 -->
+<!--
+  文件：demos/behavior-insight/index.html
+  用途：Mim 电商后台「用户行为数据采集与分析」实时监控中心 Demo（静态骨架 + 动态数据流）
+  设计：深色科技风（霓虹蓝 / 紫 / 绿），首屏骨架静态化，数据通过前端模拟流实时刷新
+  依赖：vendor/echarts.min.js（本地化，缺失时自动回退 CDN）
+-->
+<html lang="zh-CN">
+<head>
+<!-- 字符编码声明放在最前，避免中文乱码 -->
+<meta charset="UTF-8" />
+<!-- 视口设置：宽度跟随设备并提供初始缩放比，保证移动端正确适配 -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<!-- 页面标题：浏览器标签与搜索结果主标题 -->
+<title>Mim 行为洞察中心 · 用户行为数据采集与分析实时监控</title>
+<!-- SEO 描述：一句话概括页面定位与覆盖能力，供搜索引擎摘要展示 -->
+<meta name="description" content="Mim 行为洞察中心：模拟电商后台用户行为数据采集与分析的实时监控中心，覆盖实时流量漏斗、详情页点击热力分布、关键事件日志流、渠道来源桑基图与异常行为预警，支持漏斗环节下钻用户画像分析。" />
+<!-- SEO 关键词：覆盖主要检索意图 -->
+<meta name="keywords" content="用户行为分析,实时监控,数据采集,转化漏斗,点击热力图,桑基图,异常检测,电商后台,Mim" />
+<!-- 告诉搜索引擎正常收录本页 -->
+<meta name="robots" content="index,follow" />
+<!-- 移动端主题色，与深色科技风一致 -->
+<meta name="theme-color" content="#070a10" />
+<!-- Open Graph：社交分享与部分搜索结果的卡片信息 -->
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Mim 行为洞察中心 · 用户行为实时监控" />
+<meta property="og:description" content="实时流量漏斗、点击热力、事件日志流、渠道桑基与异常预警，一屏洞察海量交互中的关键业务信号。" />
+<meta property="og:locale" content="zh_CN" />
+<!-- 内容安全策略：禁止对象/表单提交与基址篡改，脚本与样式限定在本文件与 jsDelivr -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<!-- 内联样式表：设计令牌 + 布局 + 组件，集中定义避免额外请求 -->
+<style>
+  /* ===== 设计令牌：颜色 / 圆角 / 尺寸集中定义，便于统一换肤 ===== */
+  :root{
+    /* 三档背景色：页面底、卡片面、卡片内嵌层，构成深色层次 */
+    --bg:#070a10; --panel:#0d121b; --panel-2:#121a26; --panel-3:#16202e; --line:#1e2937;
+    /* 三级文字色：主文本、次要说明、弱化标签 */
+    --fg:#e9eff9; --fg-dim:#94a3b8; --fg-mute:#61708a;
+    /* 霓虹三主色：蓝（数据流）、紫（分析）、绿（健康/成交），另加告警红与琥珀 */
+    --blue:#38bdf8; --blue-deep:#2563eb; --purple:#a855f7; --green:#34d399; --red:#fb7185; --amber:#fbbf24;
+    /* 圆角与内容宽度 */
+    --radius:14px; --radius-sm:9px; --maxw:1560px;
+  }
+  /* ===== 全局重置 ===== */
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    /* 深色底 + 主文字色，全站基调 */
+    background:var(--bg); color:var(--fg);
+    /* 字体栈：优先 Inter，中文回落苹方 / 微软雅黑 */
+    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    /* 1.6 行高便于密集数据面板阅读 */
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+    /* 顶部与底部渐隐光晕，营造数据流的空间感 */
+    background-image:
+      radial-gradient(900px 420px at 12% -8%,rgba(56,189,248,.10),transparent 70%),
+      radial-gradient(760px 380px at 88% -12%,rgba(168,85,247,.10),transparent 70%);
+    background-attachment:fixed;
+  }
+  a{color:inherit;text-decoration:none}
+  /* 无障碍：键盘聚焦时给出明显轮廓 */
+  :focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+  /* ===== 通用面板 ===== */
+  .panel{
+    /* 卡片底色 + 细边框 + 圆角 */
+    background:linear-gradient(180deg,rgba(18,26,38,.92),rgba(13,18,27,.92));
+    border:1px solid var(--line); border-radius:var(--radius);
+    /* 内阴影让卡片在深底上有轻微立体感 */
+    box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 12px 32px rgba(0,0,0,.35);
+    /* 面板内边距 */
+    padding:16px 18px 18px; position:relative; overflow:hidden;
+  }
+  /* 面板头部：标题在左，说明在右 */
+  .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+  /* 面板标题：加粗 + 字母微调 */
+  .panel-title{font-size:15px;font-weight:700;letter-spacing:.01em;display:flex;align-items:center;gap:8px}
+  /* 标题前的霓虹竖条 */
+  .panel-title::before{content:"";width:3px;height:14px;border-radius:2px;background:linear-gradient(180deg,var(--blue),var(--purple))}
+  /* 面板副标题：弱化色小字 */
+  .panel-sub{font-size:12px;color:var(--fg-mute);margin-top:2px}
+  /* 图表容器固定高度，保证布局稳定不跳动 */
+  .chart{width:100%;height:320px}
+  .chart-sm{height:210px}
+  /* ===== 顶部导航 ===== */
+  header{
+    /* 粘性顶部 + 毛玻璃，保证滚动时操作可达 */
+    position:sticky;top:0;z-index:30;backdrop-filter:blur(16px);
+    background:rgba(7,10,16,.82);border-bottom:1px solid var(--line);
+  }
+  .nav{display:flex;align-items:center;gap:18px;height:60px;max-width:var(--maxw);margin:0 auto;padding:0 22px}
+  /* 品牌区：方块 Logo + 名称 + 版本徽标 */
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.02em;white-space:nowrap}
+  /* Logo 方块：蓝紫渐变底 */
+  .logo{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:14px;color:#fff;
+    background:linear-gradient(140deg,var(--blue-deep),var(--purple));box-shadow:0 0 16px rgba(56,189,248,.35)}
+  .brand small{display:block;font-size:10px;font-weight:500;color:var(--fg-mute);letter-spacing:.14em;text-transform:uppercase}
+  /* 导航右侧：场景切换 + 状态 */
+  .nav-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+  /* 场景切换分段控件 */
+  .seg{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .seg button{
+    /* 分段按钮：透明底 + 弱化文字 */
+    background:none;border:0;color:var(--fg-dim);font:inherit;font-size:12.5px;padding:5px 13px;border-radius:999px;cursor:pointer;
+    transition:background .18s,color .18s;white-space:nowrap;
+  }
+  .seg button:hover{color:var(--fg)}
+  /* 选中态：蓝紫渐变 + 发光 */
+  .seg button.on{background:linear-gradient(135deg,rgba(56,189,248,.22),rgba(168,85,247,.22));color:var(--fg);box-shadow:0 0 0 1px rgba(56,189,248,.35)}
+  /* 实时状态灯：绿色圆点带呼吸动画 */
+  .live{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--fg-dim);white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pulse 1.9s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}70%{box-shadow:0 0 0 9px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+  /* ===== 内容容器 ===== */
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:20px 22px 40px}
+  /* ===== 采集链路条 ===== */
+  .pipeline{
+    /* 横向流程条：节点 + 连线 + 流动光点 */
+    display:flex;align-items:center;gap:0;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:10px 14px;margin-bottom:16px;overflow-x:auto;
+  }
+  .pipe-node{display:flex;flex-direction:column;white-space:nowrap;padding:0 12px;border-right:1px dashed rgba(148,163,184,.16)}
+  .pipe-node:last-child{border-right:0}
+  .pipe-node b{font-size:12.5px;font-weight:600}
+  .pipe-node span{font-size:10.5px;color:var(--fg-mute)}
+  /* 连线：其中的光点沿连线移动，象征数据流 */
+  .pipe-link{flex:1;min-width:34px;height:2px;background:linear-gradient(90deg,rgba(56,189,248,.35),rgba(168,85,247,.35));position:relative;overflow:hidden}
+  .packet{position:absolute;top:-3px;left:0;width:8px;height:8px;border-radius:50%;background:var(--blue);box-shadow:0 0 10px var(--blue);animation:flow 2.4s linear infinite}
+  @keyframes flow{0%{left:-8%;opacity:0}12%{opacity:1}88%{opacity:1}100%{left:100%;opacity:0}}
+  /* ===== KPI 指标卡 ===== */
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+  .kpi{
+    /* 指标卡：顶部霓虹描边暗示指标类别 */
+    background:linear-gradient(180deg,rgba(18,26,38,.94),rgba(12,17,25,.94));
+    border:1px solid var(--line);border-radius:var(--radius);padding:13px 14px 11px;position:relative;overflow:hidden;
+  }
+  .kpi::after{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,var(--blue),var(--purple));opacity:.75}
+  .kpi.k-green::after{background:linear-gradient(90deg,var(--green),var(--blue))}
+  .kpi.k-red::after{background:linear-gradient(90deg,var(--red),var(--amber))}
+  .kpi.k-amber::after{background:linear-gradient(90deg,var(--amber),var(--purple))}
+  /* 指标名 */
+  .kpi-label{font-size:11.5px;color:var(--fg-mute);display:flex;align-items:center;gap:5px}
+  /* 指标值行 */
+  .kpi-value{display:flex;align-items:baseline;gap:4px;margin:4px 0 2px}
+  .kpi-value b{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .kpi-value i{font-style:normal;font-size:11.5px;color:var(--fg-mute)}
+  /* 变化量：涨绿跌红 */
+  .kpi-delta{font-size:11px;font-variant-numeric:tabular-nums}
+  .up{color:var(--green)} .down{color:var(--red)} .flat{color:var(--fg-mute)}
+  /* 迷你走势线容器 */
+  .spark{height:30px;margin-top:4px}
+  .spark svg{display:block;width:100%;height:30px}
+  /* ===== 主栅格 ===== */
+  .grid{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:16px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  /* ===== 漏斗面板：左右结构 ===== */
+  .funnel-wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px}
+  /* 漏斗下钻提示条 */
+  .hint{font-size:11.5px;color:var(--fg-mute);display:flex;align-items:center;gap:6px;margin-top:8px}
+  .hint b{color:var(--blue);font-weight:600}
+  /* 漏斗侧栏：各环节的转化率明细表 */
+  .stage-list{display:flex;flex-direction:column;gap:7px}
+  .stage-item{
+    /* 环节行：可点击（游标指针），hover 高亮表示可下钻 */
+    display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius-sm);
+    background:var(--panel-2);border:1px solid transparent;cursor:pointer;transition:.18s;
+  }
+  .stage-item:hover{background:var(--panel-3);border-color:rgba(56,189,248,.45);transform:translateX(2px)}
+  .stage-swatch{width:8px;height:26px;border-radius:3px;flex:none}
+  .stage-name{font-size:12.5px;width:38px;flex:none;color:var(--fg-dim)}
+  .stage-num{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;flex:none;min-width:74px}
+  .stage-bar{flex:1;height:6px;border-radius:999px;background:rgba(148,163,184,.12);overflow:hidden}
+  .stage-bar i{display:block;height:100%;border-radius:999px}
+  .stage-rate{font-size:11.5px;color:var(--fg-mute);flex:none;width:78px;text-align:right;font-variant-numeric:tabular-nums}
+  /* ===== 热力图：模拟商品详情页 ===== */
+  .product-mock{
+    /* 模拟的商品详情页骨架，作为热力图的画布 */
+    position:relative;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius-sm);
+    padding:12px;display:grid;grid-template-columns:1.25fr .95fr;gap:12px;
+  }
+  /* 骨架块通用样式：横向渐变占位 */
+  .mock-block{border-radius:7px;position:relative;overflow:hidden}
+  .mock-main{grid-row:span 3;min-height:236px;background:linear-gradient(140deg,#1b2740,#232a45 60%,#2a2350)}
+  .mock-title{height:15px;background:linear-gradient(90deg,#243148,#1a2435)}
+  .mock-price{height:26px;background:linear-gradient(90deg,#3a2450,#242e48)}
+  .mock-btn{height:26px;background:linear-gradient(90deg,#1d3f52,#173040)}
+  .mock-spec{height:34px;background:linear-gradient(90deg,#1b2534,#151d2a)}
+  .mock-comment{height:13px;background:linear-gradient(90deg,#212c3d,#192231);margin-top:7px}
+  .mock-tabs{height:20px;background:linear-gradient(90deg,#233048,#1a2333)}
+  /* 骨架块上的文字标签 */
+  .mock-label{position:absolute;left:8px;bottom:6px;font-size:10px;color:rgba(233,239,249,.42);letter-spacing:.06em}
+  /* 热力层：覆盖在骨架之上，混合模式增强发光 */
+  .heat-layer{position:absolute;inset:0;pointer-events:none}
+  /* 热区光斑：径向渐变模拟热力强度 */
+  .blob{
+    position:absolute;border-radius:50%;pointer-events:auto;cursor:pointer;
+    /* 背景为径向渐变，中心亮、边缘透明 */
+    background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.42),rgba(56,189,248,.42) 38%,rgba(168,85,247,.22) 62%,transparent 74%);
+    mix-blend-mode:screen;transition:opacity .5s,transform .5s;transform:translate(-50%,-50%);
+  }
+  .blob:hover{transform:translate(-50%,-50%) scale(1.14);filter:brightness(1.25)}
+  /* 热区名：光斑上的短标签 */
+  .blob span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:10px;color:#fff;
+    text-shadow:0 1px 4px rgba(0,0,0,.85);white-space:nowrap;pointer-events:none}
+  /* 热力图例 */
+  .heat-legend{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11px;color:var(--fg-mute)}
+  .heat-legend .grad{flex:1;height:6px;border-radius:999px;background:linear-gradient(90deg,rgba(56,189,248,.25),rgba(168,85,247,.75),rgba(52,211,153,.95))}
+  /* ===== 事件日志流 ===== */
+  .log-head-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  /* 过滤胶囊 */
+  .chip{
+    font-size:11.5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel-2);
+    color:var(--fg-dim);cursor:pointer;transition:.16s;white-space:nowrap;
+  }
+  .chip:hover{color:var(--fg)}
+  .chip.on{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.5);color:var(--blue)}
+  /* 日志滚动区：固定高度 + 纵向滚动 */
+  .log-list{list-style:none;height:352px;overflow-y:auto;overflow-x:hidden;margin-top:4px}
+  /* 滚动条样式：细窄的霓虹色条 */
+  .log-list::-webkit-scrollbar{width:6px}
+  .log-list::-webkit-scrollbar-thumb{background:rgba(56,189,248,.3);border-radius:999px}
+  .log-list::-webkit-scrollbar-track{background:transparent}
+  /* 单条日志 */
+  .log-row{display:flex;gap:9px;padding:7px 8px;border-radius:8px;transition:background .2s}
+  .log-row:hover{background:rgba(56,189,248,.06)}
+  /* 新入场动画：右侧滑入 + 淡入 */
+  .log-row.fresh{animation:slideIn .42s cubic-bezier(.22,.9,.3,1)}
+  @keyframes slideIn{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+  .log-row time{font-size:11px;color:var(--fg-mute);font-variant-numeric:tabular-nums;padding-top:1px;flex:none}
+  /* 事件色点 */
+  .log-dot{width:7px;height:7px;border-radius:50%;margin-top:6px;flex:none;background:var(--blue)}
+  .log-main{min-width:0;flex:1}
+  .log-text{font-size:12.5px;color:#d7e2f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .log-meta{display:flex;gap:6px;align-items:center;margin-top:2px}
+  /* 事件标签 */
+  .tag{font-size:10px;padding:1px 6px;border-radius:4px;border:1px solid transparent;white-space:nowrap}
+  .t-交易{color:var(--green);background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.28)}
+  .t-互动{color:var(--blue);background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.28)}
+  .t-异常{color:var(--red);background:rgba(251,113,133,.12);border-color:rgba(251,113,133,.32)}
+  .t-支付{color:var(--purple);background:rgba(168,85,247,.12);border-color:rgba(168,85,247,.3)}
+  .dev{font-size:10px;color:var(--fg-mute)}
+  /* ===== 异常预警 ===== */
+  .alert-list{display:flex;flex-direction:column;gap:9px;max-height:330px;overflow-y:auto;padding-right:2px}
+  .alert-list::-webkit-scrollbar{width:6px}
+  .alert-list::-webkit-scrollbar-thumb{background:rgba(251,113,133,.3);border-radius:999px}
+  /* 预警卡片：左侧色条区分等级 */
+  .alert{
+    background:var(--panel-2);border:1px solid var(--line);border-left:3px solid var(--amber);
+    border-radius:var(--radius-sm);padding:9px 11px;transition:.2s;
+  }
+  .alert.sev-高{border-left-color:var(--red)}
+  .alert.sev-中{border-left-color:var(--amber)}
+  .alert.sev-低{border-left-color:var(--blue)}
+  .alert.fresh{animation:flash 1.6s ease-out}
+  @keyframes flash{0%{background:rgba(251,113,133,.18);transform:translateY(-4px)}100%{background:var(--panel-2);transform:none}}
+  .alert-top{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600}
+  .alert-kind{padding:1px 7px;border-radius:5px;font-size:10.5px;background:rgba(251,113,133,.14);color:var(--red);border:1px solid rgba(251,113,133,.3)}
+  .alert.sev-中 .alert-kind{background:rgba(251,191,36,.12);color:var(--amber);border-color:rgba(251,191,36,.3)}
+  .alert.sev-低 .alert-kind{background:rgba(56,189,248,.12);color:var(--blue);border-color:rgba(56,189,248,.3)}
+  .alert time{margin-left:auto;font-size:10.5px;color:var(--fg-mute);font-weight:400}
+  .alert-desc{font-size:11.5px;color:var(--fg-dim);margin:4px 0 5px}
+  /* 证据行：等宽字体展示技术细节 */
+  .alert-ev{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;font-size:10.5px;color:var(--fg-mute);
+    background:rgba(0,0,0,.28);border-radius:6px;padding:5px 8px;margin-bottom:6px;word-break:break-all}
+  .alert-actions{display:flex;gap:6px}
+  .btn{font:inherit;font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel-3);
+    color:var(--fg-dim);cursor:pointer;transition:.16s}
+  .btn:hover{color:var(--fg);border-color:rgba(56,189,248,.45)}
+  .btn.primary{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.42);color:var(--blue)}
+  .empty{font-size:12px;color:var(--fg-mute);text-align:center;padding:24px 0}
+  /* ===== 下钻抽屉 ===== */
+  .scrim{position:fixed;inset:0;background:rgba(3,6,12,.62);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .drawer{
+    /* 右侧滑出面板：宽 440px，移动端全宽 */
+    position:fixed;top:0;right:0;height:100%;width:440px;max-width:100%;z-index:41;
+    background:linear-gradient(180deg,#0d131d,#0a0f17);border-left:1px solid var(--line);
+    box-shadow:-24px 0 60px rgba(0,0,0,.55);transform:translateX(102%);transition:transform .3s cubic-bezier(.22,.9,.3,1);
+    display:flex;flex-direction:column;
+  }
+  .drawer.on{transform:none}
+  .drawer-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px}
+  .drawer-head h3{font-size:15px;font-weight:700}
+  .drawer-head p{font-size:11.5px;color:var(--fg-mute);margin-top:2px}
+  .drawer-close{margin-left:auto;background:none;border:1px solid var(--line);color:var(--fg-dim);width:28px;height:28px;
+    border-radius:8px;cursor:pointer;font-size:15px;line-height:1;flex:none}
+  .drawer-close:hover{color:var(--fg);border-color:rgba(56,189,248,.45)}
+  .drawer-body{padding:16px 18px 28px;overflow-y:auto;flex:1}
+  .drawer-body::-webkit-scrollbar{width:6px}
+  .drawer-body::-webkit-scrollbar-thumb{background:rgba(56,189,248,.28);border-radius:999px}
+  /* 抽屉内的小节标题 */
+  .d-sec{margin:0 0 8px;font-size:12px;color:var(--fg-dim);font-weight:600;letter-spacing:.04em}
+  /* 画像指标三列 */
+  .d-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+  .d-metric{background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px}
+  .d-metric b{display:block;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+  .d-metric span{font-size:10.5px;color:var(--fg-mute)}
+  .d-chart{width:100%;height:190px}
+  /* 流失原因排行 */
+  .reason{display:flex;align-items:center;gap:9px;font-size:12px;padding:5px 0}
+  .reason b{width:96px;flex:none;color:var(--fg-dim);font-weight:500}
+  .reason .rb{flex:1;height:6px;border-radius:999px;background:rgba(148,163,184,.12);overflow:hidden}
+  .reason .rb i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--purple))}
+  .reason em{font-style:normal;width:42px;text-align:right;color:var(--fg-mute);font-variant-numeric:tabular-nums}
+  /* 建议动作块 */
+  .advice{background:rgba(56,189,248,.07);border:1px solid rgba(56,189,248,.24);border-radius:var(--radius-sm);
+    padding:10px 12px;font-size:12px;color:#cfe0f5;margin-top:14px}
+  .advice b{color:var(--blue)}
+  /* ===== 页脚 ===== */
+  footer{border-top:1px solid var(--line);margin-top:22px;padding:22px 0 8px}
+  .foot-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;font-size:11.5px;color:var(--fg-mute)}
+  .foot-grid h4{font-size:12px;color:var(--fg-dim);margin-bottom:6px;font-weight:600}
+  .foot-grid p{margin-bottom:4px}
+  .foot-note{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--fg-mute);text-align:center}
+  /* ===== 响应式：窄屏折叠为单列 ===== */
+  @media (max-width:1240px){ .kpis{grid-template-columns:repeat(3,1fr)} }
+  @media (max-width:1080px){
+    .grid{grid-template-columns:1fr}
+    .funnel-wrap{grid-template-columns:1fr}
+    .foot-grid{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:640px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .product-mock{grid-template-columns:1fr}
+    .mock-main{grid-row:auto;min-height:170px}
+    .nav{height:auto;padding:10px 14px;flex-wrap:wrap}
+    .foot-grid{grid-template-columns:1fr}
+  }
+  /* 尊重系统的「减少动态效果」设置 */
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 顶部导航 ===== -->
+<header>
+  <div class="nav">
+    <!-- 品牌标识 -->
+    <div class="brand">
+      <div class="logo">M</div>
+      <div>行为洞察中心<small>Behavior Insight Center</small></div>
+    </div>
+    <nav class="nav-right">
+      <!-- 场景切换：日常流量 / 大促高峰 -->
+      <div class="seg" id="scenarioSeg" role="tablist" aria-label="流量场景切换">
+        <button type="button" data-scenario="normal" class="on" role="tab" aria-selected="true">日常流量</button>
+        <button type="button" data-scenario="promo" role="tab" aria-selected="false">大促高峰</button>
+      </div>
+      <!-- 实时状态指示 -->
+      <div class="live"><span class="dot" aria-hidden="true"></span><span id="liveText">实时接入中</span></div>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ===== 采集链路拓扑：表达高吞吐、低延迟的数据管道 ===== -->
+  <section class="pipeline" aria-label="用户行为数据采集链路">
+    <div class="pipe-node"><b>客户端埋点</b><span>SDK v2.4 · 事件批量上报</span></div>
+    <div class="pipe-link"><i class="packet"></i></div>
+    <div class="pipe-node"><b>采集网关</b><span>鉴权 · 去重 · 批处理</span></div>
+    <div class="pipe-link"><i class="packet" style="animation-delay:.4s"></i></div>
+    <div class="pipe-node"><b>消息队列</b><span>Kafka · 12 分区</span></div>
+    <div class="pipe-link"><i class="packet" style="animation-delay:.8s"></i></div>
+    <div class="pipe-node"><b>实时计算</b><span>Flink · 窗口聚合 5s</span></div>
+    <div class="pipe-link"><i class="packet" style="animation-delay:1.2s"></i></div>
+    <div class="pipe-node"><b>洞察 API</b><span>指标 / 画像 / 预警</span></div>
+    <div class="pipe-link"><i class="packet" style="animation-delay:1.6s"></i></div>
+    <div class="pipe-node"><b>监控大屏</b><span>本页面 · 2s 推送</span></div>
+  </section>
+
+  <!-- ===== KPI 指标卡：静态骨架 + 动态数值 ===== -->
+  <section class="kpis" id="kpiRow" aria-label="核心实时指标">
+    <div class="kpi k-blue">
+      <div class="kpi-label">实时在线用户</div>
+      <div class="kpi-value"><b id="kOnline">0</b><i>人</i></div>
+      <div class="kpi-delta" id="kOnlineDelta">—</div>
+      <div class="spark" id="sOnline"></div>
+    </div>
+    <div class="kpi k-purple">
+      <div class="kpi-label">事件吞吐量</div>
+      <div class="kpi-value"><b id="kEps">0</b><i>EPS</i></div>
+      <div class="kpi-delta" id="kEpsDelta">—</div>
+      <div class="spark" id="sEps"></div>
+    </div>
+    <div class="kpi k-amber">
+      <div class="kpi-label">采集延迟 P95</div>
+      <div class="kpi-value"><b id="kP95">0</b><i>ms</i></div>
+      <div class="kpi-delta" id="kP95Delta">—</div>
+      <div class="spark" id="sP95"></div>
+    </div>
+    <div class="kpi k-green">
+      <div class="kpi-label">曝光→支付转化率</div>
+      <div class="kpi-value"><b id="kConv">0</b><i>%</i></div>
+      <div class="kpi-delta" id="kConvDelta">—</div>
+      <div class="spark" id="sConv"></div>
+    </div>
+    <div class="kpi k-red">
+      <div class="kpi-label">异常事件（近 15 分钟）</div>
+      <div class="kpi-value"><b id="kAnomaly">0</b><i>条</i></div>
+      <div class="kpi-delta" id="kAnomalyDelta">—</div>
+      <div class="spark" id="sAnomaly"></div>
+    </div>
+    <div class="kpi k-green">
+      <div class="kpi-label">采集水位 / 容量</div>
+      <div class="kpi-value"><b id="kLoad">0</b><i>%</i></div>
+      <div class="kpi-delta" id="kLoadDelta">—</div>
+      <div class="spark" id="sLoad"></div>
+    </div>
+  </section>
+
+  <!-- ===== 主栅格：左列分析区 + 右列实时区 ===== -->
+  <div class="grid">
+    <!-- 左列 -->
+    <div class="col">
+      <!-- 实时流量漏斗 -->
+      <section class="panel" aria-labelledby="t-funnel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title" id="t-funnel">实时流量漏斗</div>
+            <div class="panel-sub">曝光 → 点击 → 加购 → 下单 → 支付，各环节实时转化人数与环节转化率</div>
+          </div>
+          <div class="panel-sub" id="funnelWindow">统计窗口：近 60 分钟</div>
+        </div>
+        <div class="funnel-wrap">
+          <div id="chartFunnel" class="chart" role="img" aria-label="实时流量漏斗图"></div>
+          <div>
+            <div class="stage-list" id="stageList"></div>
+            <div class="hint">点击漏斗环节或右侧明细行，<b>下钻查看该环节流失用户画像</b> →</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 实时事件吞吐趋势 -->
+      <section class="panel" aria-labelledby="t-trend">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title" id="t-trend">事件吞吐实时曲线</div>
+            <div class="panel-sub">PC 端与移动端混合行为，每 2 秒推入一个采样窗口</div>
+          </div>
+          <div class="panel-sub" id="trendPeak">峰值 —</div>
+        </div>
+        <div id="chartTrend" class="chart" role="img" aria-label="事件吞吐实时折线图"></div>
+      </section>
+
+      <!-- 渠道来源桑基图 -->
+      <section class="panel" aria-labelledby="t-sankey">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title" id="t-sankey">渠道来源桑基图</div>
+            <div class="panel-sub">流量渠道 → 成交品类 → 最终成交 / 流失的流向关系</div>
+          </div>
+          <div class="panel-sub">维度随实时数据流刷新</div>
+        </div>
+        <div id="chartSankey" class="chart" role="img" aria-label="渠道来源桑基图"></div>
+      </section>
+    </div>
+
+    <!-- 右列 -->
+    <div class="col">
+      <!-- 商品详情页点击热力分布 -->
+      <section class="panel" aria-labelledby="t-heat">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title" id="t-heat">详情页点击热力分布</div>
+            <div class="panel-sub">商品「降噪蓝牙耳机 Pro」详情页 · PC / 移动端混合点击</div>
+          </div>
+          <div class="panel-sub" id="heatTotal">累计点击 —</div>
+        </div>
+        <div class="product-mock" id="productMock">
+          <!-- 模拟的商品详情页骨架，作为热力画布 -->
+          <div class="mock-block mock-main"><span class="mock-label">商品主图</span></div>
+          <div class="mock-block mock-title"><span class="mock-label">标题 / 卖点</span></div>
+          <div class="mock-block mock-price"><span class="mock-label">价格区 ¥249.00</span></div>
+          <div class="mock-block mock-tabs"><span class="mock-label">详情 / 评价 Tab</span></div>
+          <div class="mock-block mock-spec"><span class="mock-label">参数规格</span></div>
+          <div>
+            <div class="mock-block mock-comment"></div>
+            <div class="mock-block mock-comment" style="width:88%"></div>
+            <div class="mock-block mock-comment" style="width:72%"></div>
+            <span class="mock-label" style="position:static;display:block;margin-top:4px">评论区</span>
+          </div>
+          <!-- 热力图层：光斑由脚本按模拟点击量渲染 -->
+          <div class="heat-layer" id="heatLayer"></div>
+        </div>
+        <div class="heat-legend"><span>低</span><span class="grad"></span><span>高</span><span style="margin-left:auto">点击热区可查看元素级洞察</span></div>
+      </section>
+
+      <!-- 关键事件日志流 -->
+      <section class="panel" aria-labelledby="t-log">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title" id="t-log">关键事件日志流</div>
+            <div class="panel-sub" id="logCount">已接入 0 条事件</div>
+          </div>
+          <div class="log-head-actions">
+            <!-- 事件类型过滤 -->
+            <button type="button" class="chip on" data-filter="all">全部</button>
+            <button type="button" class="chip" data-filter="trade">交易</button>
+            <button type="button" class="chip" data-filter="inter">互动</button>
+            <button type="button" class="chip" data-filter="anom">异常</button>
+            <!-- 暂停/继续 -->
+            <button type="button" class="chip" id="logPause">暂停</button>
+          </div>
+        </div>
+        <!-- role=log：语义化日志区域 -->
+        <ul class="log-list" id="logList" role="log" aria-label="关键事件日志流"></ul>
+      </section>
+
+      <!-- 异常行为预警 -->
+      <section class="panel" aria-labelledby="t-alert">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title" id="t-alert">异常行为预警</div>
+            <div class="panel-sub">刷单 / 恶意爬取 / 系统故障 / 数据异常 自动识别</div>
+          </div>
+          <div class="panel-sub" id="alertCount">0 条待处理</div>
+        </div>
+        <div class="alert-list" id="alertList"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ===== 页脚：技术说明（静态内容利于 SEO 与首屏渲染） ===== -->
+  <footer>
+    <div class="foot-grid">
+      <div>
+        <h4>动静结合策略</h4>
+        <p>核心指标骨架、图例与文案静态化，随首屏一次渲染到位，利于 SEO 与访问速度。</p>
+        <p>事件流、画像与预警走异步通道按需增量刷新，不阻塞首屏。</p>
+      </div>
+      <div>
+        <h4>采集与分析链路</h4>
+        <p>埋点 SDK → 采集网关（去重/批处理）→ 消息队列 → 实时窗口计算。</p>
+        <p>漏斗、热力、桑基、异常识别共用同一份实时窗口口径，指标可对齐。</p>
+      </div>
+      <div>
+        <h4>性能与安全</h4>
+        <p>ECharts 本地化加载，首屏不依赖第三方 CDN；图表按需初始化、增量更新。</p>
+        <p>日志节点上限控制 DOM 规模，CSP 限定脚本来源，事件文本按纯文本渲染。</p>
+      </div>
+      <div>
+        <h4>指标口径</h4>
+        <p>漏斗按 5 秒滑动窗口累计，同一 UV 在窗口内跨环节只计一次。</p>
+        <p>转化率 = 下一环节 UV / 当前环节 UV，画像按流失环节分别下钻。</p>
+      </div>
+    </div>
+    <div class="foot-note">Mim 行为洞察中心 · 演示数据由前端模拟流生成，不代表任何真实业务指标</div>
+  </footer>
+</main>
+
+<!-- 下钻抽屉遮罩 -->
+<div class="scrim" id="scrim"></div>
+<!-- 下钻抽屉：点击漏斗环节或热区后从右侧滑出 -->
+<aside class="drawer" id="drawer" aria-label="下钻分析面板" aria-hidden="true">
+  <div class="drawer-head">
+    <div>
+      <h3 id="drawerTitle">流失画像</h3>
+      <p id="drawerSub">—</p>
+    </div>
+    <button type="button" class="drawer-close" id="drawerClose" aria-label="关闭面板">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<!-- ECharts 本地库：本地化加载保证离线可用与首屏速度；缺失时脚本内回退 CDN -->
+<script src="vendor/echarts.min.js" defer></script>
+<!-- 主程序：数据模拟引擎 + 图表渲染 + 交互逻辑 -->
+<script>
+(function () {
+  'use strict';
+
+  /* ==================================================================
+   * 一、模拟数据引擎：生成事件流、漏斗累计、热区点击、桑基流向与异常
+   * ================================================================== */
+
+  /** 场景参数：日常流量 vs 大促高峰（体现承载与捕捉能力） */
+  var SCENARIOS = {
+    normal: { key:'normal', label:'日常流量', mult:1, logPerTick:[1,3], anomalyRate:0.10, latency:[52,96],  burst:1 },
+    promo:  { key:'promo',  label:'大促高峰', mult:4.2, logPerTick:[3,6], anomalyRate:0.34, latency:[96,168], burst:1.85 }
+  };
+
+  /** 漏斗环节定义：名称、配色、键 */
+  var STAGES = [
+    { key:'exposure', name:'曝光', color:'#38bdf8' },
+    { key:'click',    name:'点击', color:'#6366f1' },
+    { key:'cart',     name:'加购', color:'#a855f7' },
+    { key:'order',    name:'下单', color:'#c084fc' },
+    { key:'pay',      name:'支付', color:'#34d399' }
+  ];
+
+  /** 流量渠道与权重 */
+  var CHANNELS = [
+    { name:'搜索',     weight:34, color:'#38bdf8' },
+    { name:'推荐',     weight:27, color:'#a855f7' },
+    { name:'广告',     weight:23, color:'#fb7185' },
+    { name:'社交分享', weight:16, color:'#34d399' }
+  ];
+
+  /** 成交品类与权重 */
+  var CATEGORIES = [
+    { name:'3C 数码', weight:28, color:'#38bdf8' },
+    { name:'美妆个护', weight:24, color:'#a855f7' },
+    { name:'服饰鞋包', weight:19, color:'#fb7185' },
+    { name:'家居生活', weight:16, color:'#34d399' },
+    { name:'食品生鲜', weight:13, color:'#fbbf24' }
+  ];
+
+  /** 地域列表（画像口径） */
+  var REGIONS = ['广东','浙江','江苏','山东','北京','上海','四川','福建','湖北','河南','其他地区'];
+  /** 设备列表（画像口径） */
+  var DEVICES = ['iOS','Android','Windows PC','macOS','iPad','其他设备'];
+  /** 地域分布权重（画像口径，顺序与 REGIONS 对应） */
+  var REGION_WEIGHTS = [18,13,11,8,7,6,6,5,4,4,18];
+  /** 设备分布权重（画像口径，顺序与 DEVICES 对应） */
+  var DEVICE_WEIGHTS = [31,27,22,9,6,5];
+
+  /** 商品池 */
+  var GOODS = [
+    '降噪蓝牙耳机 Pro','便携榨汁杯 300ml','智能体保温杯','人体工学椅 Lite','轻氧洗护套装','折叠电动滑板车',
+    '真无线降噪豆','速干运动套装','桌面收纳架','高蛋白坚果礼盒','宠物智能饮水机','石墨烯护腰垫'
+  ];
+
+  /** 页面热区定义：坐标为百分比，weight 为初始关注度 */
+  var HEAT_ZONES = [
+    { key:'main',   name:'商品主图',   x:22,  y:24, w:34, h:30, weight:26 },
+    { key:'price',  name:'价格区',     x:74,  y:16, w:26, h:11, weight:18 },
+    { key:'cart',   name:'加购按钮',   x:74,  y:31, w:26, h:11, weight:14 },
+    { key:'tabs',   name:'详情/评价Tab',x:74,  y:44, w:26, h:9,  weight:9  },
+    { key:'spec',   name:'参数规格',   x:74,  y:57, w:26, h:12, weight:8  },
+    { key:'review', name:'评价摘要',   x:22,  y:62, w:34, h:10, weight:6  },
+    { key:'comment',name:'评论区',     x:74,  y:74, w:26, h:20, weight:12 },
+    { key:'sticky', name:'底部操作栏', x:22,  y:88, w:34, h:9,  weight:7  }
+  ];
+
+  /** 全局运行状态 */
+  var state = {
+    scenario:'normal',
+    online:0, eps:0, p95:0, conv:0, anomalyTotal:0, load:0,
+    funnel:{ exposure:0, click:0, cart:0, order:0, pay:0 },
+    prev:{ exposure:0, click:0, cart:0, order:0, pay:0 },
+    rates:{ click:0, cart:0, order:0, pay:0 },
+    trend:{ mobile:[], pc:[], anom:[], labels:[] },
+    heat:{},          /* 热区 key -> 点击计数 */
+    heatTotal:0,
+    logs:[], logSeq:0, logFilter:'all', logPaused:false,
+    alerts:[], alertSeq:0,
+    prevKpi:{ online:0, eps:0, p95:0, conv:0, anomaly:0, load:0 },
+    history:{ online:[], eps:[], p95:[], conv:[], anomaly:[], load:[] },
+    burstTicks:0
+  };
+
+  /* ---------- 工具函数 ---------- */
+  /** 数值区间随机 */
+  function rnd(min,max){ return min + Math.random()*(max-min); }
+  /** 整数区间随机 */
+  function rndInt(min,max){ return Math.round(rnd(min,max)); }
+  /** 千分位整数 */
+  function fmtInt(n){ return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,','); }
+  /** 大数转「万」显示 */
+  function fmtCount(n){
+    if(n>=10000){ return (n/10000).toFixed(n>=100000?1:2)+'万'; }
+    return fmtInt(n);
+  }
+  /** 百分比 */
+  function fmtPct(v, digits){ return (v||0).toFixed(digits===undefined?2:digits)+'%'; }
+  /** 当前时间 HH:mm:ss */
+  function nowStr(){
+    var d=new Date();
+    function p(x){ return x<10?'0'+x:''+x; }
+    return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+  }
+  /** 随机生成用户代称 */
+  function userName(){
+    var letters='ABCDEFGHJKLMNPQRSTUVWXYZ';
+    if(Math.random()<0.28){ return '会员 #' + rndInt(1000,9999); }
+    return '用户 ' + letters.charAt(Math.floor(Math.random()*letters.length));
+  }
+  /** 随机地域：按权重分布 */
+  function randRegion(){
+    var r = Math.random()*REGION_WEIGHTS.reduce(function(a,b){ return a+b; },0);
+    for(var i=0;i<REGION_WEIGHTS.length;i++){ r -= REGION_WEIGHTS[i]; if(r<=0){ return REGIONS[i]; } }
+    return REGIONS[0];
+  }
+  /** 随机设备：按权重分布 */
+  function randDevice(){
+    var r = Math.random()*DEVICE_WEIGHTS.reduce(function(a,b){ return a+b; },0);
+    for(var i=0;i<DEVICE_WEIGHTS.length;i++){ r -= DEVICE_WEIGHTS[i]; if(r<=0){ return DEVICES[i]; } }
+    return DEVICES[0];
+  }
+
+  /* ---------- 核心：一次采样推演（模拟后端推送一个窗口数据） ---------- */
+  function simulate(){
+    var sc = SCENARIOS[state.scenario];
+    /* 场景切换后前若干个窗口叠加突发系数，模拟大促瞬时涌入的冲击 */
+    var burst = state.burstTicks > 0 ? SCENARIOS[state.scenario].burst : 1;
+    if(state.burstTicks > 0){ state.burstTicks--; }
+    var mult = sc.mult * rnd(0.86, 1.16) * burst;
+
+    /* 1) 漏斗各环节增量：逐级递减并带随机扰动 */
+    var dExp   = Math.round(rndInt(240, 360) * mult);
+    var dClick = Math.round(dExp   * rnd(0.30, 0.38));
+    var dCart  = Math.round(dClick * rnd(0.26, 0.35));
+    var dOrder = Math.round(dCart  * rnd(0.44, 0.54));
+    var dPay   = Math.round(dOrder * rnd(0.74, 0.85));
+
+    state.prev = { exposure:state.funnel.exposure, click:state.funnel.click, cart:state.funnel.cart,
+                   order:state.funnel.order, pay:state.funnel.pay };
+    state.funnel.exposure += dExp; state.funnel.click += dClick; state.funnel.cart += dCart;
+    state.funnel.order += dOrder;  state.funnel.pay  += dPay;
+
+    /* 环节转化率（相对上一环节） */
+    state.rates.click = state.funnel.exposure ? state.funnel.click/state.funnel.exposure*100 : 0;
+    state.rates.cart  = state.funnel.click ? state.funnel.cart/state.funnel.click*100 : 0;
+    state.rates.order = state.funnel.cart ? state.funnel.order/state.funnel.cart*100 : 0;
+    state.rates.pay   = state.funnel.order ? state.funnel.pay/state.funnel.order*100 : 0;
+
+    /* 2) 事件吞吐量：漏斗事件 + 其它行为事件（曝光/点击/停留/收藏/分享等） */
+    var core = (dExp + dClick + dCart + dOrder + dPay) / 2;
+    var eps = Math.round(core * rnd(2.1, 2.6));
+    state.eps = eps;
+
+    /* 3) 在线用户：由曝光速率反推 */
+    var online = Math.round(dExp * rnd(1.9, 2.6) * (state.scenario==='promo'?1.25:1));
+    state.online = online;
+
+    /* 4) 采集延迟 P95：随机游走，异常时抬升 */
+    var latency = rnd(sc.latency[0], sc.latency[1]);
+    if(Math.random()<0.05){ latency *= rnd(1.9, 3.4); }
+    state.p95 = Math.round(state.p95 ? state.p95*0.72 + latency*0.28 : latency);
+
+    /* 5) 采集水位：当前吞吐 / 容量上限 */
+    var CAP = 6000;
+    state.load = Math.min(99, eps / CAP * 100);
+
+    /* 6) 端到端转化率 */
+    state.conv = state.funnel.exposure ? state.funnel.pay/state.funnel.exposure*100 : 0;
+
+    /* 7) 热区点击：按权重加权分配本次点击量 */
+    var clicks = Math.round(dClick * rnd(0.7, 1.1));
+    state.heatTotal += clicks;
+    var totalW = HEAT_ZONES.reduce(function(s,z){ return s+z.weight; },0);
+    HEAT_ZONES.forEach(function(z){
+      var add = clicks * (z.weight/totalW) * rnd(0.75, 1.3);
+      state.heat[z.key] = (state.heat[z.key]||0) + add;
+    });
+
+    /* 8) 趋势曲线：按端拆分本次事件量 */
+    var mobileRatio = 0.52 + rnd(0,0.12);
+    var mob = Math.round(eps * mobileRatio), pc = eps - mob;
+    var anomNow = state.anomalyTotal;
+    state.trend.mobile.push(mob); state.trend.pc.push(pc); state.trend.anom.push(anomNow);
+    state.trend.labels.push(nowStr());
+    if(state.trend.labels.length>40){
+      state.trend.labels.shift(); state.trend.mobile.shift(); state.trend.pc.shift(); state.trend.anom.shift();
+    }
+
+    /* 9) 事件日志 */
+    if(!state.logPaused){
+      var n = rndInt(sc.logPerTick[0], sc.logPerTick[1]);
+      for(var i=0;i<n;i++){ pushLog(); }
+    }
+
+    /* 10) 异常事件：按场景概率生成 */
+    if(Math.random() < sc.anomalyRate){ pushAlert(); }
+  }
+
+  /* ---------- 关键事件日志 ---------- */
+  var LOG_TEMPLATES = [
+    { type:'exposure', group:'inter', label:'曝光', render:function(u){ return '曝光了商品「'+pick(GOODS)+'」'; } },
+    { type:'click',    group:'inter', label:'点击', render:function(u){ return '点击了商品「'+pick(GOODS)+'」的主图'; } },
+    { type:'dwell',    group:'inter', label:'停留', render:function(u){ return '在结算页停留 '+rndInt(31,186)+' 秒'; } },
+    { type:'favorite', group:'inter', label:'收藏', render:function(u){ return '收藏了商品「'+pick(GOODS)+'」'; } },
+    { type:'scroll',   group:'inter', label:'浏览', render:function(u){ return '在详情页滑动至'+pick(['评价区','参数规格','商品主图','评论区'])+'，停留 '+rndInt(3,22)+' 秒'; } },
+    { type:'share',    group:'inter', label:'分享', render:function(u){ return '把商品「'+pick(GOODS)+'」分享到'+pick(['微信','微博','小红书','抖音']); } },
+    { type:'search',   group:'inter', label:'搜索', render:function(u){ return '搜索了「'+pick(GOODS)+'」'; } },
+    { type:'cart',     group:'trade', label:'加购', render:function(u){ return '将「'+pick(GOODS)+'」加入购物车'; } },
+    { type:'order',    group:'trade', label:'下单', render:function(u){ return '提交订单 #SN2026'+rndInt(100000,999999); } },
+    { type:'pay',      group:'trade', label:'支付', render:function(u){ return '完成支付 ¥'+rndInt(39,2899)+'，耗时 '+rndInt(2,42)+' 秒'; } },
+    { type:'anom',     group:'anom',  label:'异常', render:function(u){ return '命中异常规则「'+pick(['刷单','恶意爬取','数据突变'])+'」，已标记待核查'; } }
+  ];
+  /** 随机取数组元素 */
+  function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+  /** 追加一条事件日志到内存队列 */
+  function pushLog(){
+    var t = LOG_TEMPLATES[Math.random()<0.12 ? LOG_TEMPLATES.length-1 : Math.floor(Math.random()*(LOG_TEMPLATES.length-1))];
+    var u = userName();
+    state.logSeq++;
+    state.logs.unshift({
+      id:state.logSeq, time:nowStr(), type:t.type, group:t.group, label:t.label,
+      text:t.render(u), user:u, device:randDevice(), region:randRegion()
+    });
+    if(state.logs.length>80){ state.logs.pop(); }
+    state.anomalyTotal += (t.group==='anom') ? 1 : 0;
+  }
+
+  /* ---------- 异常行为预警 ---------- */
+  var ALERT_RULES = [
+    {
+      kind:'刷单嫌疑', sev:'高',
+      desc:'同一设备指纹在极短时间内完成密集下单，支付账号与收货地址重合度高。',
+      ev:function(){ return 'device=DF:9A2F:'+rndInt(0x1000,0xffff).toString(16).toUpperCase()+' · orders=17/4m12s · pay_ip=113.24.66.x · addr_reuse=93%'; },
+      advice:'冻结该设备指纹下的待发货订单，核验支付通道风控回执后再放行。'
+    },
+    {
+      kind:'恶意爬取', sev:'高',
+      desc:'单 IP 请求速率远超基线，且 UA 命中自动化爬虫特征，商品详情接口被高频拉取。',
+      ev:function(){ return 'ip=43.153.19.x · req/min='+fmtInt(rndInt(980,1420))+' (base 210) · ua=python-requests/2.31 · detail_api_hits=214'; },
+      advice:'对该 IP 段启用限速与验证码挑战，同时补采爬虫 UA 名单规则。'
+    },
+    {
+      kind:'系统故障', sev:'中',
+      desc:'客户端上报量断崖式下跌，疑似采集节点异常或网络链路抖动造成事件丢失。',
+      ev:function(){ return 'report_drop=-'+rndInt(32,58)+'% over 90s · node=#3 · p95=1,'+rndInt(200,980)+'ms · queue_lag='+rndInt(4,38)+'s'; },
+      advice:'切换至备用采集节点并重放消息队列积压事件，核对订单与曝光量差值。'
+    },
+    {
+      kind:'数据异常', sev:'中',
+      desc:'转化率环比出现异常突变，疑似埋点字段丢失或上报顺序错乱造成口径失真。',
+      ev:function(){ return 'cart→order conv '+((Math.random()<0.5?'+':'−')+rndInt(28,74))+'% vs baseline · event=order_create missing='+rndInt(3,17)+' · scope=安卓 WebView'; },
+      advice:'核对 order_create 事件在端上的埋点版本，灰度回滚异常版本并重算当日指标。'
+    },
+    {
+      kind:'渠道作弊', sev:'低',
+      desc:'广告渠道点击量与后续有效成交严重背离，疑似渠道刷量。',
+      ev:function(){ return 'channel=广告 · clicks='+fmtInt(rndInt(1200,4200))+' · valid_orders=2 · cvr=0.02% (base 3.8%) · ip_pool=37'; },
+      advice:'暂停该广告计划的自动出价，人工复核落地页跳失与转化回传链路。'
+    }
+  ];
+
+  /** 生成一条异常预警 */
+  function pushAlert(){
+    var rule = ALERT_RULES[Math.floor(Math.random()*ALERT_RULES.length)];
+    state.alertSeq++;
+    state.anomalyTotal++;
+    state.alerts.unshift({
+      id:state.alertSeq, kind:rule.kind, sev:rule.sev, desc:rule.desc,
+      ev:rule.ev(), advice:rule.advice, time:nowStr(), status:'pending'
+    });
+    if(state.alerts.length>24){ state.alerts.pop(); }
+  }
+
+  /* ==================================================================
+   * 二、图表与 DOM 渲染
+   * ================================================================== */
+  var charts = {};
+  var echartsReady = false;
+
+  /** ECharts 通用暗色基础配置 */
+  var AXIS_COLOR = '#61708a';
+  var SPLIT_COLOR = 'rgba(148,163,184,.08)';
+
+  /** 初始化全部图表实例 */
+  function initCharts(){
+    charts.funnel = echarts.init(document.getElementById('chartFunnel'), null, { renderer:'canvas' });
+    charts.trend  = echarts.init(document.getElementById('chartTrend'), null, { renderer:'canvas' });
+    charts.sankey = echarts.init(document.getElementById('chartSankey'), null, { renderer:'canvas' });
+
+    /* 漏斗点击 → 下钻 */
+    charts.funnel.on('click', function(p){
+      var key = p.data && p.data.stageKey;
+      if(key){ openStageDrawer(key); }
+    });
+
+    /* 首次渲染各图 */
+    renderFunnel(); renderTrend(); renderSankey();
+  }
+
+  /** 漏斗图：显示各环节人数与环节转化率 */
+  function renderFunnel(){
+    if(!charts.funnel) return;
+    var data = STAGES.map(function(s, i){
+      var v = state.funnel[s.key];
+      var rate = i===0 ? 100 : (state.funnel[STAGES[i-1].key] ? v/state.funnel[STAGES[i-1].key]*100 : 0);
+      return {
+        name:s.name, value:v, stageKey:s.key,
+        itemStyle:{ color:s.color, borderColor:'rgba(7,10,16,.65)', borderWidth:2, shadowBlur:14, shadowColor: s.color+'55' },
+        label:{ color:'#04121c' }
+      };
+    });
+    charts.funnel.setOption({
+      backgroundColor:'transparent',
+      tooltip:{
+        trigger:'item',
+        backgroundColor:'rgba(10,15,23,.94)', borderColor:'#1e2937', textStyle:{ color:'#e9eff9', fontSize:12 },
+        formatter:function(p){
+          var i = STAGES.map(function(s){return s.key;}).indexOf(p.data.stageKey);
+          var rate = i===0 ? '入口流量' : ('环节转化率 ' + fmtPct(state.rates[rateKey(i)]));
+          return '<b>'+p.name+'</b><br/>人数 '+fmtInt(p.value)+' 人<br/>'+rate+'<br/><span style="color:#94a3b8">点击可下钻画像</span>';
+        }
+      },
+      series:[{
+        type:'funnel', left:'2%', right:'2%', top:14, bottom:14,
+        minSize:'34%', maxSize:'100%', sort:'descending', gap:5,
+        /* 标签：两行富文本（环节名 + 人数·转化率），overflow:none 避免被色块边缘裁切 */
+        label:{ show:true, position:'inside', overflow:'none', lineHeight:15,
+          rich:{
+            n:{ fontSize:12, fontWeight:800, color:'#05121d', lineHeight:16 },
+            v:{ fontSize:10.5, fontWeight:600, color:'#0b1420', opacity:.85, lineHeight:14 }
+          },
+          formatter:function(p){ var i=STAGES.map(function(s){return s.key;}).indexOf(p.data.stageKey);
+            var r = i===0 ? '' : ('  '+fmtPct(state.rates[rateKey(i)],1));
+            return '{n|'+p.name+'}\n{v|'+fmtInt(p.value)+' 人'+r+'}'; } },
+        labelLine:{ show:false },
+        labelLayout:{ hideOverlap:false },
+        emphasis:{ itemStyle:{ shadowBlur:26, shadowColor:'rgba(56,189,248,.55)' } },
+        data:data
+      }]
+    }, { notMerge:false, lazyUpdate:true });
+  }
+
+  /** 环节转化率在状态中的键名 */
+  function rateKey(i){ return ['click','cart','order','pay'][i-1]; }
+
+  /** 漏斗侧栏明细行（可点击下钻） */
+  function renderStageList(){
+    var box = document.getElementById('stageList');
+    var html = '';
+    STAGES.forEach(function(s,i){
+      var v = state.funnel[s.key];
+      var base = i===0 ? state.funnel.exposure : state.funnel[STAGES[i-1].key];
+      var pct = base ? v/base*100 : 0;
+      var width = state.funnel.exposure ? Math.max(2, v/state.funnel.exposure*100) : 0;
+      html += '<div class="stage-item" data-stage="'+s.key+'" role="button" tabindex="0">'
+        + '<i class="stage-swatch" style="background:'+s.color+'"></i>'
+        + '<span class="stage-name">'+s.name+'</span>'
+        + '<span class="stage-num">'+fmtInt(v)+'</span>'
+        + '<span class="stage-bar"><i style="width:'+width.toFixed(1)+'%;background:linear-gradient(90deg,'+s.color+'88,'+s.color+')"></i></span>'
+        + '<span class="stage-rate">'+(i===0?'入口 100%':'转化 '+fmtPct(pct,1))+'</span>'
+        + '</div>';
+    });
+    box.innerHTML = html;
+    Array.prototype.forEach.call(box.querySelectorAll('.stage-item'), function(el){
+      el.addEventListener('click', function(){ openStageDrawer(el.getAttribute('data-stage')); });
+      el.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openStageDrawer(el.getAttribute('data-stage')); } });
+    });
+  }
+
+  /** 吞吐趋势折线图 */
+  function renderTrend(){
+    if(!charts.trend) return;
+    var t = state.trend;
+    var peak = Math.max.apply(null, t.mobile.concat(t.pc).concat([0]));
+    document.getElementById('trendPeak').textContent = '窗口峰值 ' + fmtInt(peak) + ' EPS';
+    charts.trend.setOption({
+      backgroundColor:'transparent',
+      tooltip:{ trigger:'axis', backgroundColor:'rgba(10,15,23,.94)', borderColor:'#1e2937',
+        textStyle:{ color:'#e9eff9', fontSize:12 },
+        axisPointer:{ type:'line', lineStyle:{ color:'rgba(56,189,248,.35)' } } },
+      legend:{ right:0, top:0, itemWidth:12, itemHeight:3, textStyle:{ color:'#94a3b8', fontSize:11 },
+        data:['移动端','PC 端','累计异常'] },
+      grid:{ left:52, right:18, top:34, bottom:30 },
+      xAxis:{ type:'category', boundaryGap:false, data:t.labels,
+        axisLine:{ lineStyle:{ color:'#1e2937' } }, axisLabel:{ color:AXIS_COLOR, fontSize:10.5 },
+        axisTick:{ show:false } },
+      yAxis:{ type:'value', axisLabel:{ color:AXIS_COLOR, fontSize:10.5 }, splitLine:{ lineStyle:{ color:SPLIT_COLOR } } },
+      series:[
+        { name:'移动端', type:'line', smooth:true, showSymbol:false, data:t.mobile,
+          lineStyle:{ width:2, color:'#38bdf8' },
+          areaStyle:{ color:{ type:'linear', x:0,y:0,x2:0,y2:1, colorStops:[
+            { offset:0, color:'rgba(56,189,248,.34)' }, { offset:1, color:'rgba(56,189,248,0)' }] } } },
+        { name:'PC 端', type:'line', smooth:true, showSymbol:false, data:t.pc,
+          lineStyle:{ width:2, color:'#a855f7' },
+          areaStyle:{ color:{ type:'linear', x:0,y:0,x2:0,y2:1, colorStops:[
+            { offset:0, color:'rgba(168,85,247,.24)' }, { offset:1, color:'rgba(168,85,247,0)' }] } } },
+        { name:'累计异常', type:'line', smooth:true, showSymbol:false, data:t.anom,
+          lineStyle:{ width:1.4, color:'#fb7185', type:'dashed' } }
+      ]
+    }, { notMerge:false, lazyUpdate:true });
+  }
+
+  /** 渠道 → 品类 → 成交/流失 桑基图 */
+  function renderSankey(){
+    if(!charts.sankey) return;
+    var scale = Math.max(1, state.funnel.exposure);
+    var nodes = [], links = [];
+    CHANNELS.forEach(function(c){
+      nodes.push({ name:c.name, itemStyle:{ color:c.color, borderWidth:0 } });
+      CATEGORIES.forEach(function(g){
+        var w = g.weight * (c.weight/100) * rnd(0.7,1.3);
+        links.push({ source:c.name, target:g.name, value:Math.max(1, Math.round(w)) });
+      });
+    });
+    CATEGORIES.forEach(function(g){
+      nodes.push({ name:g.name, itemStyle:{ color:g.color, borderWidth:0 } });
+      /* 品类 → 成交 / 流失，按品类自身成交率拆分 */
+      var cvr = rnd(0.16,0.42);
+      links.push({ source:g.name, target:'已支付成交', value:Math.max(1, Math.round(g.weight*cvr)) });
+      links.push({ source:g.name, target:'未转化流失', value:Math.max(1, Math.round(g.weight*(1-cvr))) });
+    });
+    nodes.push({ name:'已支付成交', itemStyle:{ color:'#34d399', borderWidth:0 } });
+    nodes.push({ name:'未转化流失', itemStyle:{ color:'#475569', borderWidth:0 } });
+
+    charts.sankey.setOption({
+      backgroundColor:'transparent',
+      tooltip:{ trigger:'item', backgroundColor:'rgba(10,15,23,.94)', borderColor:'#1e2937', textStyle:{ color:'#e9eff9', fontSize:12 },
+        formatter:function(p){ return p.dataType==='edge'
+          ? p.data.source+' → '+p.data.target+'<br/>流量 '+fmtInt(p.data.value)
+          : p.name; } },
+      series:[{
+        type:'sankey', left:8, right:96, top:12, bottom:12,
+        nodeWidth:13, nodeGap:12, nodeAlign:'justify',
+        draggable:false, emphasis:{ focus:'adjacency' },
+        label:{ color:'#c8d5e6', fontSize:11 },
+        lineStyle:{ color:'gradient', opacity:.28, curveness:.5 },
+        data:nodes, links:links
+      }]
+    }, { notMerge:true, lazyUpdate:true });
+  }
+
+  /* ---------- 热区渲染 ---------- */
+  /** 依据累计点击量重绘热力光斑 */
+  function renderHeat(){
+    var layer = document.getElementById('heatLayer');
+    var maxV = 0;
+    HEAT_ZONES.forEach(function(z){ maxV = Math.max(maxV, state.heat[z.key]||0); });
+    var html = '';
+    HEAT_ZONES.forEach(function(z){
+      var v = state.heat[z.key]||0;
+      var r = maxV ? (v/maxV) : 0;
+      /* 光斑直径随强度增大，但设置下限避免热点不可见 */
+      var size = 42 + r*54;
+      /* 强度决定透明度与色相（蓝→紫→绿） */
+      var alpha = (0.3 + r*0.55).toFixed(2);
+      var color = r<0.5 ? '56,189,248' : (r<0.78 ? '168,85,247' : '52,211,153');
+      html += '<div class="blob" data-zone="'+z.key+'" role="button" tabindex="0" title="'+z.name+'：'+fmtInt(v)+' 次点击"'
+        + ' style="left:'+z.x+'%;top:'+z.y+'%;width:'+size+'px;height:'+size+'px;'
+        + 'background:radial-gradient(circle at 50% 50%,rgba(255,255,255,'+alpha+'),rgba('+color+','+alpha+') 40%,rgba('+color+',.16) 66%,transparent 76%)">'
+        + '<span>'+z.name+'</span></div>';
+    });
+    layer.innerHTML = html;
+    Array.prototype.forEach.call(layer.querySelectorAll('.blob'), function(el){
+      el.addEventListener('click', function(){ openZoneDrawer(el.getAttribute('data-zone')); });
+      el.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openZoneDrawer(el.getAttribute('data-zone')); } });
+    });
+    document.getElementById('heatTotal').textContent = '累计点击 ' + fmtInt(state.heatTotal);
+  }
+
+  /* ---------- 日志流渲染 ---------- */
+  /** 已渲染到列表中的最大事件 id（用于增量追加） */
+  var lastRenderedLogId = 0;
+  /** 判断日志是否命中当前过滤条件 */
+  function matchFilter(l){
+    if(state.logFilter==='all') return true;
+    if(state.logFilter==='trade') return l.group==='trade';
+    if(state.logFilter==='inter') return l.group==='inter';
+    return l.group==='anom';
+  }
+  /** 单条日志的 HTML */
+  function logHtml(l){
+    var cls = l.type==='pay' ? 't-支付' : (l.group==='trade' ? 't-交易' : (l.group==='anom' ? 't-异常' : 't-互动'));
+    return '<li class="log-row fresh" data-group="'+l.group+'">'
+      + '<time>'+l.time+'</time><i class="log-dot" style="background:'+dotColor(l)+'"></i>'
+      + '<div class="log-main"><div class="log-text">'+l.user+' '+escapeHtml(l.text)+'</div>'
+      + '<div class="log-meta"><span class="tag '+cls+'">'+l.label+'</span>'
+      + '<span class="dev">'+l.device+' · '+l.region+'</span></div></div></li>';
+  }
+  /**
+   * 渲染日志列表：full=true 走全量重建（切换过滤条件时），否则仅增量追加新事件，
+   * 保持用户滚动位置不变，避免每 2 秒整表重排造成闪烁与性能浪费。
+   */
+  function renderLogs(full){
+    var list = document.getElementById('logList');
+    if(full){
+      var shown = state.logs.filter(matchFilter).slice(0,60);
+      list.innerHTML = shown.length ? shown.map(logHtml).join('') : '<li class="empty">当前筛选条件下暂无事件</li>';
+      lastRenderedLogId = state.logs.length ? state.logs[0].id : 0;
+    } else {
+      /* 取出尚未渲染的新事件（state.logs 为「新→旧」顺序） */
+      var fresh = [];
+      for(var i=0;i<state.logs.length;i++){
+        if(state.logs[i].id > lastRenderedLogId){ fresh.push(state.logs[i]); }
+      }
+      if(fresh.length){
+        lastRenderedLogId = fresh[0].id;
+        /* 从最旧的一条开始向头部插入，保证最新事件始终位于最上方 */
+        for(var j=fresh.length-1;j>=0;j--){
+          if(!matchFilter(fresh[j])) continue;
+          var tmp = document.createElement('div');
+          tmp.innerHTML = logHtml(fresh[j]);
+          var node = tmp.firstChild;
+          list.insertBefore(node, list.firstChild);
+        }
+        /* 控制 DOM 规模：超过 60 条时移除最旧的节点 */
+        while(list.children.length > 60){ list.removeChild(list.lastChild); }
+        var empty = list.querySelector('.empty');
+        if(empty && list.children.length > 1){ list.removeChild(empty); }
+      }
+    }
+    document.getElementById('logCount').textContent = '已接入 ' + fmtInt(state.logSeq) + ' 条事件';
+  }
+  /** 事件圆点配色 */
+  function dotColor(l){
+    if(l.group==='anom') return '#fb7185';
+    if(l.type==='pay') return '#a855f7';
+    if(l.group==='trade') return '#34d399';
+    return '#38bdf8';
+  }
+  /** HTML 转义，防止文本内容破坏结构 */
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+    });
+  }
+
+  /* ---------- 预警渲染 ---------- */
+  function renderAlerts(){
+    var box = document.getElementById('alertList');
+    var pending = state.alerts.filter(function(a){ return a.status==='pending'; });
+    if(!pending.length){
+      box.innerHTML = '<div class="empty">暂无待处理异常，系统持续巡检中…</div>';
+    } else {
+      var html = '';
+      pending.forEach(function(a, idx){
+        html += '<div class="alert sev-'+a.sev+(idx===0?' fresh':'')+'" data-id="'+a.id+'">'
+          + '<div class="alert-top"><span class="alert-kind">'+a.kind+'</span><span>'+a.sev+'危</span><time>'+a.time+'</time></div>'
+          + '<div class="alert-desc">'+a.desc+'</div>'
+          + '<div class="alert-ev">'+a.ev+'</div>'
+          + '<div class="alert-actions"><button type="button" class="btn primary" data-act="handle" data-id="'+a.id+'">标记已处理</button>'
+          + '<button type="button" class="btn" data-act="ignore" data-id="'+a.id+'">忽略</button></div>'
+          + '</div>';
+      });
+      box.innerHTML = html;
+      Array.prototype.forEach.call(box.querySelectorAll('button[data-act]'), function(btn){
+        btn.addEventListener('click', function(){
+          var id = parseInt(btn.getAttribute('data-id'),10);
+          var act = btn.getAttribute('data-act');
+          state.alerts.forEach(function(a){ if(a.id===id){ a.status = act==='handle'?'handled':'ignored'; } });
+          renderAlerts();
+        });
+      });
+    }
+    document.getElementById('alertCount').textContent = pending.length + ' 条待处理';
+    document.getElementById('kAnomalyDelta').textContent = '累计 ' + fmtInt(state.anomalyTotal) + ' 条';
+  }
+
+  /* ---------- KPI 渲染（带数字滚动与迷你走势） ---------- */
+  /** 数字滚动动画 */
+  function animateNum(el, from, to, dur, formatter){
+    if(el._raf){ cancelAnimationFrame(el._raf); }
+    var start = performance.now();
+    function frame(now){
+      var p = Math.min(1, (now-start)/dur);
+      var eased = 1 - Math.pow(1-p, 3);
+      el.textContent = formatter(from + (to-from)*eased);
+      if(p<1){ el._raf = requestAnimationFrame(frame); } else { el._raf = null; }
+    }
+    el._raf = requestAnimationFrame(frame);
+  }
+  /** 迷你 SVG 走势线 */
+  function spark(id, data, color){
+    var el = document.getElementById(id);
+    if(!el) return;
+    var w=120, h=30, min=Math.min.apply(null,data), max=Math.max.apply(null,data), span=(max-min)||1;
+    var pts = data.map(function(v,i){ return [ (data.length>1 ? i/(data.length-1) : 1)*w, h-2-((v-min)/span)*(h-6) ]; });
+    var d = pts.map(function(p,i){ return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1); }).join(' ');
+    var area = d+' L '+w+' '+h+' L 0 '+h+' Z';
+    var gid = 'g'+id;
+    el.innerHTML = '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-hidden="true">'
+      + '<defs><linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="'+color+'" stop-opacity=".34"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs>'
+      + '<path d="'+area+'" fill="url(#'+gid+')"/>'
+      + '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>'
+      + '</svg>';
+  }
+  /** 更新 KPI 卡片 */
+  function renderKpi(){
+    var pairs = [
+      { key:'online',  id:'kOnline',  fmt:function(v){ return fmtInt(v); },   hist:'online',  color:'#38bdf8', unit:'人' },
+      { key:'eps',     id:'kEps',     fmt:function(v){ return fmtInt(v); },   hist:'eps',     color:'#a855f7', unit:'EPS' },
+      { key:'p95',     id:'kP95',     fmt:function(v){ return fmtInt(v); },   hist:'p95',     color:'#fbbf24', unit:'ms' },
+      { key:'conv',    id:'kConv',    fmt:function(v){ return v.toFixed(2);},hist:'conv',    color:'#34d399', unit:'%' },
+      { key:'anomaly', id:'kAnomaly', fmt:function(v){ return fmtInt(v); },   hist:'anomaly', color:'#fb7185', unit:'条' },
+      { key:'load',    id:'kLoad',    fmt:function(v){ return v.toFixed(1);},hist:'load',    color:'#34d399', unit:'%' }
+    ];
+    pairs.forEach(function(p){
+      var el = document.getElementById(p.id);
+      var val = p.key==='anomaly' ? state.anomalyTotal : state[p.key];
+      var prev = state.prevKpi[p.key];
+      animateNum(el, prev, val, 620, p.fmt);
+      state.prevKpi[p.key] = val;
+      /* 变化量文案 */
+      var d = document.getElementById(p.id+'Delta');
+      if(prev){
+        var diff = val-prev;
+        var cls = diff>0 ? 'up' : (diff<0 ? 'down' : 'flat');
+        var arrow = diff>0 ? '▲' : (diff<0 ? '▼' : '■');
+        var txt = arrow+' '+(p.key==='p95'||p.key==='load' ? Math.abs(diff).toFixed(p.key==='load'?1:0) : fmtInt(Math.abs(diff)));
+        if(p.key==='conv') txt = arrow+' '+Math.abs(diff).toFixed(2)+' pp';
+        d.className = 'kpi-delta '+cls;
+        d.textContent = txt+' 环比上一窗口';
+      }
+      /* 走势缓存 */
+      var arr = state.history[p.hist];
+      arr.push(val);
+      if(arr.length>24){ arr.shift(); }
+      spark(p.id.replace('k','s'), arr, p.color);
+    });
+  }
+
+  /* ==================================================================
+   * 三、下钻抽屉：漏斗环节画像 / 热区元素洞察
+   * ================================================================== */
+  var drawerCharts = {};
+  /** 漏斗环节的画像文案（按环节差异化，体现下钻深度） */
+  var STAGE_PROFILE = {
+    exposure:{ title:'曝光环节流失画像', sub:'曝光后未产生任何点击的用户特征',
+      dwell:'平均停留 2.4s', bounce:'跳出率 63.8%', newRatio:'新客占比 71%',
+      reasons:[['首屏加载过慢','34%'],['主图吸引力不足','26%'],['价格未在首屏露出','18%'],['机型内存不足','12%'],['误触返回','10%']] },
+    click:{ title:'点击环节流失画像', sub:'点击商品但未产生加购的用户特征',
+      dwell:'平均停留 11.8s', bounce:'跳出率 38.2%', newRatio:'新客占比 62%',
+      reasons:[['规格不符合预期','31%'],['评价不足未下单','24%'],['价格高于预算','21%'],['跳去比价平台','15%'],['客服咨询未闭环','9%']] },
+    cart:{ title:'加购环节流失画像', sub:'已加购但未提交订单的用户特征',
+      dwell:'平均停留 26.5s', bounce:'跳出率 21.4%', newRatio:'新客占比 58%',
+      reasons:[['运费与到手价不符','29%'],['凑单失败','22%'],['优惠门槛未达成','20%'],['库存不足','16%'],['比价后放弃','13%']] },
+    order:{ title:'下单环节流失画像', sub:'已提交订单但未支付的用户特征',
+      dwell:'平均停留 48.2s', bounce:'跳出率 12.6%', newRatio:'新客占比 49%',
+      reasons:[['支付方式未唤起成功','37%'],['需二次验证','23%'],['主动取消订单','18%'],['超时关闭','14%'],['风控拦截','8%']] },
+    pay:{ title:'支付环节流失画像', sub:'支付链路中的最后流失人群',
+      dwell:'平均停留 71.3s', bounce:'跳出率 3.1%', newRatio:'新客占比 41%',
+      reasons:[['收银台排队超时','41%'],['支付渠道不可用','27%'],['安全校验不通过','19%'],['放弃优惠券','8%'],['重复支付失败','5%']] }
+  };
+
+  /** 打开漏斗环节下钻抽屉 */
+  function openStageDrawer(key){
+    var i = STAGES.map(function(s){ return s.key; }).indexOf(key);
+    if(i<0) return;
+    var s = STAGES[i], p = STAGE_PROFILE[key];
+    var total = state.funnel[s.key];
+    var churn = i===0 ? total : Math.max(0, state.funnel[STAGES[i-1].key] - total);
+    var base = i===0 ? total : state.funnel[STAGES[i-1].key];
+
+    document.getElementById('drawerTitle').textContent = p.title;
+    document.getElementById('drawerSub').textContent = p.sub + ' · 统计窗口近 60 分钟';
+    var body = document.getElementById('drawerBody');
+
+    body.innerHTML =
+      '<div class="d-metrics">'
+      + '<div class="d-metric"><b>'+fmtInt(total)+'</b><span>进入 '+s.name+' 人数</span></div>'
+      + '<div class="d-metric"><b>'+fmtInt(churn)+'</b><span>较上一环节流失</span></div>'
+      + '<div class="d-metric"><b>'+(base?fmtPct(churn/base*100,1):'—')+'</b><span>流失率</span></div>'
+      + '</div>'
+      + '<div class="d-sec">用户地域分布</div>'
+      + '<div id="drawerRegion" class="d-chart"></div>'
+      + '<div class="d-sec">设备类型构成</div>'
+      + '<div id="drawerDevice" class="d-chart"></div>'
+      + '<div class="d-sec">停留与人群特征</div>'
+      + '<div class="d-metrics">'
+      + '<div class="d-metric"><b style="font-size:14px">'+p.dwell+'</b><span>停留时长</span></div>'
+      + '<div class="d-metric"><b style="font-size:14px">'+p.bounce+'</b><span>跳出率</span></div>'
+      + '<div class="d-metric"><b style="font-size:14px">'+p.newRatio+'</b><span>新老客结构</span></div>'
+      + '</div>'
+      + '<div class="d-sec">主要流失原因 Top '+p.reasons.length+'</div>'
+      + p.reasons.map(function(r){ return '<div class="reason"><b>'+r[0]+'</b><span class="rb"><i style="width:'+r[1]+'"></i></span><em>'+r[1]+'</em></div>'; }).join('')
+      + '<div class="advice"><b>建议动作：</b>'+stageAdvice(key)+'</div>';
+
+    showDrawer();
+    /* 抽屉打开后再初始化图表，确保容器有尺寸 */
+    renderDrawerCharts('stage');
+  }
+
+  /** 环节对应的运营建议 */
+  function stageAdvice(key){
+    return {
+      exposure:'优化首屏主图与价格露出，移动端首屏渲染压缩至 1.2s 内；对跳出率高的机型灰度加载占位图。',
+      click:'在主图上补充核心卖点角标与到手价，降低比价跳出；对高跳出的搜索词做落地页定向优化。',
+      cart:'拆解运费与优惠门槛提示，前置凑单引导；针对库存紧张 SKU 开启补货提醒与替代品推荐。',
+      order:'排查收银台唤起成功率，优化支付方式排序与二次验证流程；超时订单做短信与站内双通道召回。',
+      pay:'对风控拦截订单引入人工复核通道；支付排队超时时提供渠道切换与延时补偿券。'
+    }[key];
+  }
+
+  /** 打开热区元素下钻抽屉 */
+  function openZoneDrawer(key){
+    var z = null;
+    for(var i=0;i<HEAT_ZONES.length;i++){ if(HEAT_ZONES[i].key===key){ z=HEAT_ZONES[i]; } }
+    if(!z) return;
+    var v = state.heat[key]||0;
+    var share = state.heatTotal ? v/state.heatTotal*100 : 0;
+    var dwellMap = { main:9.6, price:14.2, cart:6.4, tabs:3.1, spec:4.7, review:2.8, comment:11.3, sticky:2.2 };
+    var bounceMap = { main:44, price:21, cart:17, tabs:38, spec:35, review:46, comment:19, sticky:28 };
+
+    document.getElementById('drawerTitle').textContent = '元素洞察 · ' + z.name;
+    document.getElementById('drawerSub').textContent = '商品详情页可点击元素级行为分析';
+    var body = document.getElementById('drawerBody');
+    body.innerHTML =
+      '<div class="d-metrics">'
+      + '<div class="d-metric"><b>'+fmtInt(v)+'</b><span>累计点击次数</span></div>'
+      + '<div class="d-metric"><b>'+fmtPct(share,1)+'</b><span>占全页点击比</span></div>'
+      + '<div class="d-metric"><b>'+dwellMap[z.key].toFixed(1)+'s</b><span>点击后平均停留</span></div>'
+      + '</div>'
+      + '<div class="d-sec">该元素点击后去向分布</div>'
+      + '<div id="drawerRegion" class="d-chart"></div>'
+      + '<div class="d-sec">元素级指标</div>'
+      + '<div class="d-metrics">'
+      + '<div class="d-metric"><b style="font-size:14px">'+bounceMap[z.key]+'%</b><span>点击后跳出率</span></div>'
+      + '<div class="d-metric"><b style="font-size:14px">'+rndInt(12,64)+'%</b><span>促成加购比例</span></div>'
+      + '<div class="d-metric"><b style="font-size:14px">'+rndInt(3,19)+'%</b><span>促成支付比例</span></div>'
+      + '</div>'
+      + '<div class="d-sec">同类元素点击排行</div>'
+      + '<div id="drawerDevice" class="d-chart"></div>'
+      + '<div class="advice"><b>建议动作：</b>该区域点击占比 '+fmtPct(share,1)+'，是详情页的关键决策点；'
+      + '建议在此位置强化'+(z.key==='price'?'到手价与优惠券':'决策信息')+'表达，并针对跳出率高的机型做样式差异化。'
+      + '</div>';
+
+    showDrawer();
+    renderDrawerCharts('zone');
+  }
+
+  /** 抽屉内图表渲染（地域条形图 / 设备环形图） */
+  function renderDrawerCharts(mode){
+    var regionEl = document.getElementById('drawerRegion');
+    var deviceEl = document.getElementById('drawerDevice');
+    if(!regionEl || !deviceEl) return;
+
+    if(!drawerCharts.region || !drawerCharts.device ||
+       !document.body.contains(drawerCharts.region.getDom()) || !document.body.contains(drawerCharts.device.getDom())){
+      /* 抽屉内容被整体替换后旧实例已失去挂载点，需要销毁并按新容器重新初始化 */
+      if(drawerCharts.region){ drawerCharts.region.dispose(); }
+      if(drawerCharts.device){ drawerCharts.device.dispose(); }
+      drawerCharts.region = echarts.init(regionEl);
+      drawerCharts.device = echarts.init(deviceEl);
+    }
+
+    if(mode==='stage'){
+      var regionData = REGIONS.map(function(r, i){
+        var w = [18,13,11,8,7,6,6,5,4,4,18][i];
+        return { name:r, value:Math.round(w*rnd(0.85,1.15)) };
+      }).sort(function(a,b){ return b.value-a.value; });
+      drawerCharts.region.setOption({
+        backgroundColor:'transparent',
+        grid:{ left:56, right:18, top:10, bottom:22 },
+        tooltip:{ trigger:'axis', axisPointer:{ type:'shadow' }, backgroundColor:'rgba(10,15,23,.94)', borderColor:'#1e2937', textStyle:{ color:'#e9eff9', fontSize:12 } },
+        xAxis:{ type:'value', axisLabel:{ color:AXIS_COLOR, fontSize:10.5 }, splitLine:{ lineStyle:{ color:SPLIT_COLOR } } },
+        yAxis:{ type:'category', data:regionData.map(function(d){ return d.name; }), axisLabel:{ color:'#94a3b8', fontSize:11 },
+          axisLine:{ lineStyle:{ color:'#1e2937' } }, axisTick:{ show:false } },
+        series:[{ type:'bar', data:regionData.map(function(d){ return d.value; }), barWidth:10,
+          itemStyle:{ borderRadius:[0,5,5,0], color:{ type:'linear', x:0,y:0,x2:1,y2:0, colorStops:[
+            { offset:0, color:'rgba(56,189,248,.35)' }, { offset:1, color:'#38bdf8' }] } },
+          label:{ show:true, position:'right', color:'#94a3b8', fontSize:10 } }]
+      }, { notMerge:true });
+      drawerCharts.device.setOption({
+        backgroundColor:'transparent',
+        tooltip:{ trigger:'item', backgroundColor:'rgba(10,15,23,.94)', borderColor:'#1e2937', textStyle:{ color:'#e9eff9', fontSize:12 },
+          formatter:'{b}: {c}%' },
+        legend:{ bottom:0, itemWidth:9, itemHeight:9, textStyle:{ color:'#94a3b8', fontSize:10.5 } },
+        series:[{ type:'pie', radius:['46%','72%'], center:['50%','42%'], avoidLabelOverlap:true,
+          itemStyle:{ borderColor:'#0d121b', borderWidth:2 },
+          label:{ show:false }, labelLine:{ show:false },
+          data:[{ name:'iOS', value:31 },{ name:'Android', value:27 },{ name:'Windows PC', value:22 },
+                { name:'macOS', value:9 },{ name:'iPad', value:6 },{ name:'其他设备', value:5 }],
+          color:['#38bdf8','#a855f7','#34d399','#fbbf24','#fb7185','#64748b'] }]
+      }, { notMerge:true });
+    } else {
+      /* 元素模式：改为去向分布条形图 + 元素排行 */
+      var dest = [['立即购买',rndInt(18,46)],['加入购物车',rndInt(14,40)],['查看参数',rndInt(8,26)],
+                  ['查看评论',rndInt(6,22)],['收藏商品',rndInt(4,18)],['返回列表',rndInt(6,20)]];
+      drawerCharts.region.setOption({
+        backgroundColor:'transparent',
+        grid:{ left:74, right:32, top:10, bottom:22 },
+        tooltip:{ trigger:'axis', axisPointer:{ type:'shadow' }, backgroundColor:'rgba(10,15,23,.94)', borderColor:'#1e2937', textStyle:{ color:'#e9eff9', fontSize:12 } },
+        xAxis:{ type:'value', axisLabel:{ color:AXIS_COLOR, fontSize:10.5 }, splitLine:{ lineStyle:{ color:SPLIT_COLOR } } },
+        yAxis:{ type:'category', data:dest.map(function(d){ return d[0]; }), axisLabel:{ color:'#94a3b8', fontSize:11 },
+          axisLine:{ lineStyle:{ color:'#1e2937' } }, axisTick:{ show:false } },
+        series:[{ type:'bar', data:dest.map(function(d){ return d[1]; }), barWidth:10,
+          itemStyle:{ borderRadius:[0,5,5,0], color:{ type:'linear', x:0,y:0,x2:1,y2:0, colorStops:[
+            { offset:0, color:'rgba(168,85,247,.35)' }, { offset:1, color:'#a855f7' }] } },
+          label:{ show:true, position:'right', color:'#94a3b8', fontSize:10, formatter:'{c}%' } }]
+      }, { notMerge:true });
+
+      var rank = HEAT_ZONES.slice().sort(function(a,b){ return (state.heat[b.key]||0)-(state.heat[a.key]||0); }).slice(0,6);
+      drawerCharts.device.setOption({
+        backgroundColor:'transparent',
+        grid:{ left:80, right:32, top:10, bottom:22 },
+        tooltip:{ trigger:'axis', axisPointer:{ type:'shadow' }, backgroundColor:'rgba(10,15,23,.94)', borderColor:'#1e2937', textStyle:{ color:'#e9eff9', fontSize:12 } },
+        xAxis:{ type:'value', axisLabel:{ color:AXIS_COLOR, fontSize:10.5 }, splitLine:{ lineStyle:{ color:SPLIT_COLOR } } },
+        yAxis:{ type:'category', data:rank.map(function(r){ return r.name; }), axisLabel:{ color:'#94a3b8', fontSize:11 },
+          axisLine:{ lineStyle:{ color:'#1e2937' } }, axisTick:{ show:false } },
+        series:[{ type:'bar', data:rank.map(function(r){ return Math.round(state.heat[r.key]||0); }), barWidth:10,
+          itemStyle:{ borderRadius:[0,5,5,0], color:{ type:'linear', x:0,y:0,x2:1,y2:0, colorStops:[
+            { offset:0, color:'rgba(52,211,153,.3)' }, { offset:1, color:'#34d399' }] } },
+          label:{ show:true, position:'right', color:'#94a3b8', fontSize:10 } }]
+      }, { notMerge:true });
+    }
+    drawerCharts.region.resize(); drawerCharts.device.resize();
+  }
+
+  /** 显示抽屉 */
+  function showDrawer(){
+    document.getElementById('drawer').classList.add('on');
+    document.getElementById('drawer').setAttribute('aria-hidden','false');
+    document.getElementById('scrim').classList.add('on');
+  }
+  /** 隐藏抽屉 */
+  function hideDrawer(){
+    document.getElementById('drawer').classList.remove('on');
+    document.getElementById('drawer').setAttribute('aria-hidden','true');
+    document.getElementById('scrim').classList.remove('on');
+  }
+
+  /* ==================================================================
+   * 四、调度：定时推流、事件绑定、初始化
+   * ================================================================== */
+  /** 主循环：每 2 秒推送一个数据窗口 */
+  function tick(){
+    simulate();
+    renderFunnel();
+    renderStageList();
+    renderTrend();
+    renderSankey();
+    renderHeat();
+    renderLogs(false);
+    renderAlerts();
+    renderKpi();
+  }
+
+  /** 预置初始数据：让首屏即有可读内容（静态骨架 + 预填数据的常见做法） */
+  function seed(){
+    state.funnel.exposure = 86420;
+    state.funnel.click = 31260;
+    state.funnel.cart = 10480;
+    state.funnel.order = 5120;
+    state.funnel.pay = 4010;
+    state.rates.click = state.funnel.click/state.funnel.exposure*100;
+    state.rates.cart = state.funnel.cart/state.funnel.click*100;
+    state.rates.order = state.funnel.order/state.funnel.cart*100;
+    state.rates.pay = state.funnel.pay/state.funnel.order*100;
+    state.online = 1840; state.eps = 760; state.p95 = 68; state.conv = 4.64;
+    state.heatTotal = 0;
+    HEAT_ZONES.forEach(function(z){ state.heat[z.key] = z.weight*260*rnd(0.85,1.15); state.heatTotal += state.heat[z.key]; });
+    /* 预置一段趋势曲线，避免首屏折线空白 */
+    for(var i=0;i<24;i++){
+      state.trend.mobile.push(Math.round(rnd(380,720)));
+      state.trend.pc.push(Math.round(rnd(180,420)));
+      state.trend.anom.push(0);
+      state.trend.labels.push(nowStr());
+    }
+    /* 预置若干条历史日志 */
+    for(var j=0;j<14;j++){ pushLog(); }
+    state.anomalyTotal = 6;
+    /* 预置两条预警 */
+    pushAlert(); pushAlert();
+    state.alerts[0].sev='高'; state.alerts[1].sev='中';
+    state.anomalyTotal = 6;
+    state.prevKpi = { online:state.online, eps:state.eps, p95:state.p95, conv:state.conv, anomaly:6, load:13 };
+  }
+
+  /** 绑定交互事件 */
+  function bindEvents(){
+    /* 场景切换 */
+    document.getElementById('scenarioSeg').addEventListener('click', function(e){
+      var btn = e.target.closest('button[data-scenario]');
+      if(!btn) return;
+      setScenario(btn.getAttribute('data-scenario'));
+    });
+    /* 日志过滤：切换条件时全量重建列表 */
+    Array.prototype.forEach.call(document.querySelectorAll('.chip[data-filter]'), function(chip){
+      chip.addEventListener('click', function(){
+        Array.prototype.forEach.call(document.querySelectorAll('.chip[data-filter]'), function(c){ c.classList.remove('on'); });
+        chip.classList.add('on');
+        state.logFilter = chip.getAttribute('data-filter');
+        renderLogs(true);
+      });
+    });
+    /* 暂停 / 继续日志 */
+    document.getElementById('logPause').addEventListener('click', function(){
+      state.logPaused = !state.logPaused;
+      this.textContent = state.logPaused ? '继续' : '暂停';
+      this.classList.toggle('on', state.logPaused);
+    });
+    /* 抽屉关闭 */
+    document.getElementById('drawerClose').addEventListener('click', hideDrawer);
+    document.getElementById('scrim').addEventListener('click', hideDrawer);
+    document.addEventListener('keydown', function(e){ if(e.key==='Escape'){ hideDrawer(); } });
+    /* 窗口尺寸变化：重算图表尺寸 */
+    var rt;
+    window.addEventListener('resize', function(){
+      clearTimeout(rt);
+      rt = setTimeout(function(){
+        Object.keys(charts).forEach(function(k){ charts[k].resize(); });
+        Object.keys(drawerCharts).forEach(function(k){ drawerCharts[k].resize(); });
+      }, 160);
+    });
+  }
+
+  /** 切换流量场景 */
+  function setScenario(key){
+    if(!SCENARIOS[key]) return;
+    state.scenario = key;
+    /* 切换后触发短暂突发流量，模拟大促涌入 / 场景切换的瞬时压力 */
+    state.burstTicks = 5;
+    Array.prototype.forEach.call(document.querySelectorAll('#scenarioSeg button'), function(b){
+      var on = b.getAttribute('data-scenario')===key;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true':'false');
+    });
+    /* 顶部状态文案随场景变化 */
+    document.getElementById('liveText').textContent = key==='promo' ? '大促高峰 · 承载模式' : '实时接入中';
+  }
+
+  /** 确保 ECharts 可用：本地库缺失时回退 CDN */
+  function ensureECharts(cb){
+    if(window.echarts){ cb(); return; }
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js';
+    s.async = true;
+    s.onload = function(){ cb(); };
+    s.onerror = function(){
+      document.getElementById('chartFunnel').innerHTML =
+        '<div class="empty">图表库加载失败：请确认 vendor/echarts.min.js 是否存在，或检查网络后刷新。</div>';
+    };
+    document.head.appendChild(s);
+  }
+
+  /** 入口：DOM 就绪后初始化 */
+  function boot(){
+    seed();
+    ensureECharts(function(){
+      initCharts();
+      renderFunnel(); renderStageList(); renderTrend(); renderSankey();
+      renderHeat(); renderLogs(true); renderAlerts(); renderKpi();
+      /* 启动定时推流 */
+      setInterval(tick, 2000);
+    });
+    bindEvents();
+  }
+
+  if(document.readyState === 'loading'){ document.addEventListener('DOMContentLoaded', boot); }
+  else { boot(); }
+})();
+</script>
+</body>
+</html>

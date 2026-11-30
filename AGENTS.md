@@ -1544,3 +1544,15 @@ _本文件由用户于 2026-11-01 立规，2026-11-03 增补铁律六、七，20
 2. **配置切换**：本地 `gitee` remote URL 改为 `https://gitee.com/mallwm_admin/mim-mirror.git`；`deploy.yml` 托管同步步骤推送 URL 与可达性探测 URL 同步改新仓；`deploymentRegistry.json` 的 `repo.gitee` id / url / entry_url / aliases / evidence / sources 与 `customDomains.json` 备注路径更新；`deployment-summary.{json,md}` 由 `node scripts/deployment-summary.mjs` 重生成（12 部署项 / 有取证 12 / 空数据 0 / 阻断异常 0 / 留痕 32）。README / AGENTS §0 与 §12.2 现行口径改为新仓；§9.11 / §9.12 等旧仓历史取证段落按铁律三保留留痕。
 3. **生产回读（2026-11-30 补闭环）**：Deploy run `46392964501` 六作业全绿后，SSH 只读回读服务器 HEAD=`c8917dd…`、API 包 `0.0.24`、`mim-api` active / enabled；线上公开读 10 项 200、匿名 6 项 401、SPA 壳 8 项 200（含退役路由）；CF Pages / Netlify / GH Pages 三镜像 200；新 Gitee 仓网页 200、API 回读 public / default=main。
 4. **边界**：未改动旧仓 `mallwm_admin/mim` 任何引用；未碰 `laal.top` WordPress；未访问 hznzcn.com；未建数据库备份；零新增第三方依赖；管理员口令明文未入库。
+
+---
+
+## §9.45 SEO 静态化资产补齐：canonical 名实归一 + robots / sitemap（2026-11-30）
+
+> 本段补齐「动静结合」中静态层（低速更新、匿名可读、可缓存）的最后三处缺口；不改任何业务逻辑、路由口径、schema 或依赖。相对 §9.40 退役三模块后的公开视图集合（home / community / circles / legal）保持一致，不复活已下线页面。
+
+1. **canonical 名实归一**：`apps/web/vite.config.ts` 的 `seoPlugin()` 注释原承诺「canonical 改由 App 在路由变化时按真实地址写入（见 App.tsx 标题 effect）」，但该 effect 只写 `document.title`，形成名实不符。本轮在 [App.tsx] 标题 effect 内补写 `<link rel="canonical">`（复用已有节点避免重复），值取 `canonicalUrl(route.view, window.location.origin, baseOf())`；首页指向站点根，其余视图用 `VIEW_SEGMENTS` 真实段（GitHub Pages 子路径部署自动带 `/mim/` 前缀），并同步把 `meta[name=robots]` 在 404 视图置 `noindex,nofollow`、其余恢复 `index,follow,max-image-preview:large`。依赖数组不变。
+2. **静态 SEO 资产**：新增 `apps/web/public/robots.txt` 与 `apps/web/public/sitemap.xml`，随 web 构建进 dist 根，由生产 nginx（`zy.laal.top`）与 GitHub Pages / Cloudflare Pages / Netlify 等镜像直接服务。robots 对 `account / checkout / pay-return / signin / not-found / api/` 明确 Disallow 并声明 Sitemap 地址；sitemap 仅收录 8 条公开 URL（首页、社区、圈子、合规页 + privacy/terms/refund/help 四类子页）。与 §9.40 已删除的 `site/robots.txt` / `site/sitemap.xml`（PRD 静态站、随 domains 模块下线）是**不同目录、不同层**，非重复或复活。
+3. **单一真源与测试**：新增 `apps/web/src/lib/seo.ts`（`INDEXABLE_VIEWS` / `LEGAL_SEGMENTS` / `canonicalUrl` / `sitemapUrls`）作为运行时 canonical 与静态 sitemap 的共同口径；`apps/web/src/lib/seo.test.ts` 6 例覆盖首页根 URL、视图段映射、子路径部署无双斜杠、公开视图全覆盖、四类合规子页、私域排除与去重。
+4. **验证**：`@mim/web` typecheck 0 错、`seo.test.ts` 6/6 通过；全量门禁（typecheck / api+web 测试 / check / check:full / 三套构建）结果随本轮 CI 与合入门禁记录。
+5. **同步清单（铁律七）**：新增 `apps/web/src/lib/seo.ts`、`apps/web/src/lib/seo.test.ts`、`apps/web/public/robots.txt`、`apps/web/public/sitemap.xml`；修改 `App.tsx`（import + 标题 effect）、`README.md`（前端视图段 SEO 说明）、本段 §9.45。**不涉及**：版本号（未改 semver，属合规资产补齐非功能版本）、`packages/core-domain`（无共享契约变更）、数据库 schema、后端路由、CI 配置（robots/sitemap 走 dist 静态服务，无需改 workflow）。

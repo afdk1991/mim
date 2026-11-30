@@ -1,496 +1,1061 @@
 <!DOCTYPE html><!-- 声明 HTML5 文档类型，让浏览器以标准模式渲染本页 -->
-<!-- 根元素：lang 标注页面主语言为简体中文，供屏幕阅读器与搜索引擎识别 -->
+<!-- 根元素：lang 标注主语言为简体中文，供屏幕阅读器与搜索引擎识别 -->
 <html lang="zh-CN">
-<!-- 文档头：集中声明编码、视口、标题、SEO 描述、站点图标与全站样式 -->
+<!-- 文档头：集中声明编码、视口、标题、SEO 与社交卡片元信息、结构化数据、站点图标与全站样式 -->
 <head>
 <!-- 字符编码声明放在最前，避免中文出现乱码 -->
 <meta charset="UTF-8" />
-
 <!-- 视口设置：宽度跟随设备并提供初始缩放比，保证移动端正确适配 -->
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<!-- 浏览器标签页标题，同时也是搜索结果的主标题 -->
-<title>Mim · 全平台产品底座</title>
-<!-- SEO 描述：一句话概括产品定位与覆盖端，供搜索引擎摘要展示 -->
-<meta name="description" content="Mim 全平台产品底座：Headless 中台 + 多端薄壳。一套业务逻辑，覆盖 Web、小程序、App、PC，支撑国内与出海双市场。" />
-<!-- 站点图标：直接内联 SVG 数据 URI，省去一次图片请求，避免 404 -->
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111'/><text x='16' y='22' font-size='16' font-family='system-ui' font-weight='700' fill='%23fff' text-anchor='middle'>M</text></svg>" />
-<!-- 全站样式表：设计令牌、组件样式与响应式断点集中内联，省掉一次外链请求 -->
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- 浏览器标签页标题：与线上前台首页标题「Mim-内容、社区与交易一体化」同一口径 -->
+<title>Mim · 内容、社区与交易一体化</title>
+<!-- SEO 描述：一句话交代产品定位与可验证的结构事实，供搜索引擎摘要展示 -->
+<meta name="description" content="Mim 是一套 Node / TypeScript 全栈、多平台发布的跨端协作平台：IM 即时通讯、社区内容与交易跑在同一套代码上，13 个业务领域按 5 个分组复用现有能力。" />
+<!-- 主题色：让浏览器工具栏与移动端状态栏与深色页面协调 -->
+<meta name="theme-color" content="#0a0c10" />
+<!-- 配色方案：告知浏览器本页为深色，原生控件与滚动条按深色渲染 -->
+<meta name="color-scheme" content="dark" />
+<!-- Open Graph 类型：普通网页 -->
+<meta property="og:type" content="website" />
+<!-- Open Graph 站点名 -->
+<meta property="og:site_name" content="Mim" />
+<!-- Open Graph 标题：与 title 保持一致，社交分享时作为卡片主标题 -->
+<meta property="og:title" content="Mim · 内容、社区与交易一体化" />
+<!-- Open Graph 描述：与 meta description 同文，保证分享摘要与搜索摘要一致 -->
+<meta property="og:description" content="Mim 是一套 Node / TypeScript 全栈、多平台发布的跨端协作平台：IM 即时通讯、社区内容与交易跑在同一套代码上，13 个业务领域按 5 个分组复用现有能力。" />
+<!-- Open Graph 语言区域：简体中文（中国大陆） -->
+<meta property="og:locale" content="zh_CN" />
+<!-- Twitter 卡片类型：仓库没有确定的对外域名与分享图，只用不依赖绝对地址的 summary -->
+<meta name="twitter:card" content="summary" />
+<!-- Twitter 卡片标题 -->
+<meta name="twitter:title" content="Mim · 内容、社区与交易一体化" />
+<!-- Twitter 卡片描述 -->
+<meta name="twitter:description" content="IM 即时通讯、社区内容与交易跑在同一套代码上；13 个业务领域按 5 个分组复用现有能力。" />
+<!-- 站点图标：内联 SVG 数据 URI，不产生任何图片请求，避免 404 -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230a0c10'/><path d='M9 22V11l7 7 7-7v11' fill='none' stroke='%237db2ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+<!-- 结构化数据 WebSite：只写仓库可证实的字段，不写 url / potentialAction 等需要绝对地址的项 -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Mim","alternateName":"Mim 内容、社区与交易一体化","description":"Node / TypeScript 全栈、多平台发布的跨端协作平台：IM 即时通讯、社区内容与交易。","inLanguage":"zh-CN"}</script>
+<!-- 结构化数据 Organization：项目名、定位与主题词均取自 README 与前台文案 -->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Mim","description":"IM 即时通讯 + 社区内容与社区商城，一套 Node / TypeScript 全栈、多平台发布的跨端协作平台。","slogan":"内容、社区与交易一体化","knowsAbout":["IM 即时通讯","社区内容","社区商城","圈子","业务领域目录"]}</script>
+<!-- 全站样式表：设计令牌、布局与响应式断点全部内联，不产生外链请求 -->
 <style>
-  /* 全局设计令牌：颜色、圆角与内容宽度集中定义，便于统一换肤与调整版式 */
+  /* 设计令牌：颜色、圆角、内容宽度集中定义，便于统一换肤 */
   :root{
-    /* 四档中性色：页面背景、卡片面板、次级面板与分割线，构成深色主题的层次 */
-    --bg:#0b0c0e; --panel:#12141a; --panel-2:#171a21; --line:#262a33;
-    /* 三级文字色：主文本、次要说明、弱化信息，用于区分信息优先级 */
-    --fg:#eef1f6; --fg-dim:#9aa3b2; --fg-mute:#6b7484;
-    /* 品牌主色蓝、辅助薄荷绿，以及全站统一的圆角半径 */
-    --accent:#4f8cff; --accent-2:#7ee0c0; --radius:14px;
-    /* 内容容器最大宽度：控制大屏下的行长，避免长文本难以阅读 */
-    --maxw:1120px;
+    /* 页面背景：近黑的冷调深色 */
+    --bg:#0a0c10;
+    /* 卡片面板底色 */
+    --panel:#12161d;
+    /* 次级面板底色，用于标签与表头 */
+    --panel-2:#181d26;
+    /* 分割线与卡片描边 */
+    --line:#2a3140;
+    /* 强调描边：悬停态与次级按钮边框 */
+    --line-strong:#4a5568;
+    /* 主文字色 */
+    --fg:#f1f4f9;
+    /* 次要文字色：说明段落 */
+    --fg-dim:#aab4c4;
+    /* 弱化文字色：补充注释 */
+    --fg-mute:#95a0b3;
+    /* 品牌蓝：链接、眉题与主按钮 */
+    --accent:#7db2ff;
+    /* 主按钮上的深色文字，保证与蓝底的对比度 */
+    --on-accent:#06121f;
+    /* 薄荷绿：已上线状态的语义色 */
+    --mint:#63d9b7;
+    /* 薄荷绿浅底：已上线标签 */
+    --mint-soft:rgba(99,217,183,.12);
+    /* 卡片圆角 */
+    --radius:16px;
+    /* 小圆角：按钮与标签 */
+    --radius-sm:10px;
+    /* 内容容器最大宽度：控制大屏行长 */
+    --maxw:1160px;
+    /* 容器左右安全边距 */
+    --pad:24px;
   /* 设计令牌声明块结束 */
   }
-  /* 全局重置：宽度改按 border-box 计算，并清掉浏览器默认的外边距与内边距 */
+  /* 全局重置：宽度按 border-box 计算，清掉默认外边距与内边距 */
   *{box-sizing:border-box;margin:0;padding:0}
-  /* 开启锚点跳转的平滑滚动，改善单页内导航的过渡体验 */
-  html{scroll-behavior:smooth}
-  /* 页面主体：承载全站默认的深色背景、字体与行高 */
-  body{
-    /* 应用深色背景与主文字色，作为所有区块的基调 */
-    background:var(--bg); color:var(--fg);
-    /* 字体栈：优先 Inter，中文依次回落苹方、微软雅黑，最后用系统无衬线字体 */
-    font-family:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
-    /* 行高 1.65 便于长文阅读；字体平滑让深色背景下的笔画更清晰 */
-    line-height:1.65; -webkit-font-smoothing:antialiased;
-  /* body 样式块结束 */
-  }
-  /* 链接默认继承父级文字色并去掉下划线，具体组件的悬停态另行定义 */
+  /* 移动端不按横竖屏自动放大正文，保持字号稳定 */
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  /* 页面主体：深色背景、系统字体栈与 1.7 行高 */
+  body{background:var(--bg);color:var(--fg);line-height:1.7;-webkit-font-smoothing:antialiased;
+    /* 系统字体栈：按平台依次回落到苹方 / 鸿蒙 / 微软雅黑，零外部字体请求 */
+    font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif}
+  /* 链接继承文字色并去掉下划线，具体组件另行定义悬停态 */
   a{color:inherit;text-decoration:none}
-  /* 通用内容容器：限制最大宽度、水平居中，并留出左右安全边距 */
-  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
-  /* nav */
-  /* 顶部导航：粘性定位固定在视口顶部，并用毛玻璃与半透明背景分隔内容 */
-  header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
-    /* 近黑色的半透明底加底部细线，滚动时内容从下方透出仍保有层次感 */
-    background:rgba(11,12,14,.72);border-bottom:1px solid var(--line)}
-  /* 导航条布局：品牌居左、菜单居右，两端对齐并固定 64px 高度 */
-  .nav{display:flex;align-items:center;justify-content:space-between;height:64px}
-  /* 品牌区：图标与文字横向排列，字重加粗并轻微拉开字距 */
-  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em}
-  /* 品牌方块图标：30px 方形容器，用网格居中字母，配蓝色渐变底 */
-  .logo{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;
-    /* 从主色到深蓝的对角渐变，让图标比纯色更有质感 */
-    background:linear-gradient(140deg,var(--accent),#2f5fbf);font-size:15px;font-weight:800;color:#fff}
-  /* 导航菜单：横向排列，次级文字色，用间距代替竖线分隔 */
-  .nav-links{display:flex;gap:26px;font-size:14px;color:var(--fg-dim)}
-  /* 菜单项悬停时提亮为主文字色，给出可点击的反馈 */
+  /* 列表去掉项目符号，版式由各组件自行控制 */
+  ul,ol{list-style:none}
+  /* 内联 SVG 默认块级并限制在容器宽度内，防止小屏溢出 */
+  svg{display:block;max-width:100%}
+  /* 键盘焦点：蓝色外扩描边，仅键盘导航时出现 */
+  :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+  /* 通用内容容器：限制最大宽度、水平居中并留出左右边距 */
+  .wrap{max-width:var(--maxw);margin:0 auto;padding-left:var(--pad);padding-right:var(--pad)}
+  /* 锚点跳转后为目标留出吸顶导航的高度，避免标题被遮住 */
+  html{scroll-padding-top:88px}
+  /* 跳转主内容链接：默认移出视口，键盘聚焦时才出现在左上角 */
+  .skip{position:absolute;left:16px;top:-60px;z-index:30;padding:10px 14px;border-radius:var(--radius-sm);background:var(--accent);color:var(--on-accent);font-weight:600}
+  /* 跳转链接获得焦点时滑入视口 */
+  .skip:focus{top:12px}
+  /* 仅在用户未要求减少动效时开启平滑滚动 */
+  @media (prefers-reduced-motion:no-preference){
+    /* 平滑滚动：改善页内锚点导航的过渡体验 */
+    html{scroll-behavior:smooth}
+    /* 按钮与卡片的过渡：仅在允许动效时启用 */
+    .btn,.domain,.view,.cap{transition:transform .15s ease,border-color .15s ease,background-color .15s ease}
+  /* 减少动效偏好分支结束 */
+  }
+  /* 顶部导航：吸顶定位，半透明深色底加底部分割线 */
+  .site-header{position:sticky;top:0;z-index:20;background:rgba(10,12,16,.9);border-bottom:1px solid var(--line)}
+  /* 支持毛玻璃的浏览器再叠加背景模糊，滚动时内容从下方透出 */
+  @supports (backdrop-filter:blur(12px)){
+    /* 降低底色不透明度并启用模糊，形成玻璃质感 */
+    .site-header{background:rgba(10,12,16,.74);backdrop-filter:blur(12px)}
+  /* 毛玻璃特性检测结束 */
+  }
+  /* 导航条：品牌与菜单两端对齐，窄屏时自动换行成两行 */
+  .nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 20px;min-height:64px;padding-top:10px;padding-bottom:10px}
+  /* 品牌区：图标、产品名与版本徽标横向排列 */
+  .brand{display:inline-flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:.01em}
+  /* 品牌图标：固定 30px，不参与压缩 */
+  .brand svg{width:30px;height:30px;flex:none}
+  /* 版本徽标：胶囊描边，展示当前构建版本号 */
+  .badge{font-size:12px;font-weight:500;padding:2px 9px;border:1px solid var(--line);border-radius:999px;color:var(--fg-dim);background:var(--panel);white-space:nowrap}
+  /* 导航菜单：横向排列可换行，次要文字色 */
+  .nav-links{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--fg-dim)}
+  /* 导航链接：留出纵向点击区域 */
+  .nav-links a{display:inline-block;padding:6px 0}
+  /* 导航链接悬停：提亮为主文字色 */
   .nav-links a:hover{color:var(--fg)}
-  /* 版本徽标：胶囊形描边，字号更小，用于展示当前构建版本号 */
-  .badge{font-size:12px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;color:var(--fg-dim)}
-  /* hero */
-  /* 首屏区域：上下留白形成视觉焦点，overflow 裁剪装饰光斑的溢出 */
-  .hero{padding:88px 0 64px;position:relative;overflow:hidden}
-  /* 首屏装饰层：用伪元素铺一层光晕，绝对定位铺满并向外扩张 */
-  .hero::before{content:"";position:absolute;inset:-40% 20% 40% -10%;
-    /* 左上蓝色、右上薄荷绿两处径向渐变叠加，营造柔和的环境光 */
-    background:radial-gradient(60% 60% at 30% 20%,rgba(79,140,255,.18),transparent 70%),
-               /* 第二处渐变移到右上角，与主色形成冷暖呼应 */
-               radial-gradient(50% 50% at 80% 0%,rgba(126,224,192,.12),transparent 70%);
-    /* 装饰层不接收鼠标事件，避免遮挡下方按钮的点击 */
-    pointer-events:none}
-  /* 主标题：字号随视口在 34px 到 56px 间缩放，紧凑行高与负字距更显张力 */
-  .hero h1{font-size:clamp(34px,5vw,56px);line-height:1.15;letter-spacing:-.02em;font-weight:800;max-width:16em}
-  /* 标题内强调片段：去掉斜体，改用渐变文字作为视觉重点 */
-  .hero h1 em{font-style:normal;background:linear-gradient(100deg,var(--accent),var(--accent-2));
-    /* 把渐变裁切到文字字形内并让填充透明，实现渐变字效果 */
-    -webkit-background-clip:text;background-clip:text;color:transparent}
-  /* 副标题段落：与标题拉开间距，限制行宽保证易读 */
-  .hero p.lede{margin-top:20px;font-size:17px;color:var(--fg-dim);max-width:44em}
-  /* 行动按钮组：横向排列，间距 14px，窄屏时自动换行 */
-  .cta{display:flex;gap:14px;margin-top:34px;flex-wrap:wrap}
-  /* 按钮基础样式：行内弹性布局、统一内边距与圆角，并加过渡以支持悬停动效 */
-  .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:10px;font-size:14px;font-weight:600;border:1px solid var(--line);transition:.18s}
-  /* 主按钮：反色处理，白底深字，成为页面最强视觉引导 */
-  .btn.primary{background:var(--fg);color:#0b0c0e;border-color:transparent}
-  /* 主按钮悬停：轻微上移并投出亮色阴影，强化可按压的观感 */
-  .btn.primary:hover{transform:translateY(-1px);box-shadow:0 8px 26px rgba(255,255,255,.14)}
-  /* 次级按钮悬停：加深边框并填充面板底色，保持低调但可辨识 */
-  .btn.ghost:hover{border-color:#3a4150;background:var(--panel)}
-  /* stats strip */
-  /* 数据条：四列等宽网格，用 1px 间隙露出底色形成分隔线效果 */
-  .strip{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
-    /* 外描边与圆角配合裁剪，让间隙线在拐角处也保持整齐 */
-    border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-top:56px}
-  /* 每个数据格子：面板底色加内边距，与间隙线形成卡片感 */
-  .strip div{background:var(--panel);padding:22px 20px}
-  /* 数据值：加粗大字并块级独占一行，突出关键数字 */
-  .strip b{display:block;font-size:22px;font-weight:700;letter-spacing:-.01em}
-  /* 数据说明：小号弱化文字，作为数字的补充注释 */
-  .strip span{font-size:13px;color:var(--fg-mute)}
-  /* sections */
-  /* 内容分区：统一上下留白，并以上边框区分相邻区块 */
-  section{padding:72px 0;border-top:1px solid var(--line)}
-  /* 分区标题组与下方内容之间留出呼吸空间 */
-  .sec-head{margin-bottom:38px}
-  /* 眉题（kicker）：小号大写字距的强调标签，标示分区主题 */
-  .kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:700}
-  /* 二级标题：字号随视口缩放，负字距让大字号看起来更紧凑 */
-  h2{font-size:clamp(24px,3vw,32px);margin-top:10px;letter-spacing:-.01em}
-  /* 分区描述段落：限宽并降级为次要文字色，避免抢标题的注意力 */
-  .sec-head p{margin-top:12px;color:var(--fg-dim);max-width:52em}
-  /* 通用网格容器：统一 16px 间距，列数由修饰类决定 */
-  .grid{display:grid;gap:16px}
-  /* 三列网格：用于能力卡片等需要并列展示的内容 */
-  .g3{grid-template-columns:repeat(3,1fr)}
-  /* 两列网格：用于状态等成对对比的卡片 */
-  .g2{grid-template-columns:repeat(2,1fr)}
-  /* 卡片：面板底色配描边与圆角，统一内边距，并加过渡以支持悬停动效 */
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px;transition:.18s}
-  /* 卡片悬停：边框提亮并轻微上浮，提示该卡片可交互 */
-  .card:hover{border-color:#343b49;transform:translateY(-2px)}
-  /* 卡片标题：弹性布局让标签与文字同排，并留出左侧标题符号的位置 */
-  .card h3{font-size:16px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
-  /* 卡片正文：小号次要文字色，承载说明性内容 */
-  .card p{font-size:14px;color:var(--fg-dim)}
-  /* 标签：小号粗体圆角标记，蓝底蓝字用于 P0 等优先级标识 */
-  .tag{font-size:11px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:6px;
-    /* 半透明蓝底配同色描边与浅蓝字，和主色体系保持一致 */
-    background:rgba(79,140,255,.14);color:#8fb6ff;border:1px solid rgba(79,140,255,.28)}
-  /* P1 或规划态标签：换成薄荷绿体系，与 P0 形成明确的颜色区分 */
-  .tag.p1{background:rgba(126,224,192,.12);color:#8fe3c8;border-color:rgba(126,224,192,.28)}
-  /* architecture */
-  /* 架构分层容器：纵向排列四层，用 14px 间距表示层与层的关系 */
-  .arch{display:grid;gap:14px}
-  /* 单层条目：横向排布「层名 + 描述」，面板底色与卡片一致 */
-  .layer{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:20px 24px;display:flex;gap:22px;align-items:center}
-  /* 层名：固定最小宽度，保证四层的描述文字左边缘对齐 */
-  .layer .l-name{min-width:150px;font-weight:700;font-size:15px}
-  /* 层描述：次要文字色，说明该层承担的职责 */
-  .layer .l-desc{color:var(--fg-dim);font-size:14px}
-  /* 核心层高亮：左侧带蓝色渐隐底，视觉上强调共享业务层是架构重心 */
-  .layer.core{background:linear-gradient(120deg,rgba(79,140,255,.10),var(--panel) 55%)}
-  /* roadmap */
-  /* 路线图容器：三列等宽，与 P0 与 P1 的卡片刻度一致 */
-  .road{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-  /* 路线卡片：预留顶部空间，给伪元素色条让位 */
-  .road .card{position:relative;padding-top:28px}
-  /* 卡片顶部装饰条：用伪元素画一小段蓝色短线，标记阶段进度 */
-  .road .card::before{content:"";position:absolute;left:24px;top:16px;width:34px;height:3px;border-radius:2px;background:var(--accent)}
-  /* P1 阶段装饰条改为薄荷绿，与标签颜色语义保持一致 */
-  .road .card.p1::before{background:var(--accent-2)}
-  /* footer */
-  /* 页脚：上边框分隔，弱化文字色，内容低调不抢主视觉 */
-  footer{border-top:1px solid var(--line);padding:44px 0;color:var(--fg-mute);font-size:13px}
-  /* 页脚布局：左右两端对齐，窄屏时自动换行成上下两行 */
-  .foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-  /* 页脚链接：提亮为次要文字色，比正文更可辨识 */
-  .foot a{color:var(--fg-dim)}
-  /* 页脚链接悬停时提亮到主文字色，给出可点击反馈 */
-  .foot a:hover{color:var(--fg)}
-  /* 平板断点：三列降为两列，数据条两列，路线图单列并隐藏顶部菜单 */
-  @media (max-width:900px){
-    /* 能力卡片由三列改为两列，避免窄屏下每列过窄 */
-    .g3{grid-template-columns:1fr 1fr}
-    /* 数据条由四列改为两列两行，保持数字可读 */
-    .strip{grid-template-columns:1fr 1fr}
-    /* 路线图改为单列纵向排列，避免三列挤压文字 */
-    .road{grid-template-columns:1fr}
-    /* 屏幕变窄后隐藏导航菜单，仅保留品牌与版本号 */
-    .nav-links{display:none}
-  /* 平板断点的样式块结束 */
+  /* 首屏区域：相对定位并裁剪装饰光晕的溢出，底部分割线与事实条衔接 */
+  .hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+  /* 首屏装饰层：左上蓝色、右上薄荷绿两处径向渐变，营造柔和的环境光 */
+  .hero::before{content:"";position:absolute;inset:0;pointer-events:none;
+    /* 两处渐变的中心与透明度，避免影响文字可读性 */
+    background:radial-gradient(55% 60% at 12% 0%,rgba(125,178,255,.17),transparent 70%),radial-gradient(40% 45% at 92% 0%,rgba(99,217,183,.11),transparent 70%)}
+  /* 首屏内容层：叠在装饰层之上，上下留白形成视觉焦点 */
+  .hero-inner{position:relative;padding-top:72px;padding-bottom:64px}
+  /* 眉题：小号蓝色标签，前置一段短横线 */
+  .kicker{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:600;letter-spacing:.08em;color:var(--accent)}
+  /* 眉题前的短横线 */
+  .kicker::before{content:"";width:20px;height:2px;border-radius:2px;background:var(--accent)}
+  /* 主标题：字号随视口缩放，紧凑行高与负字距，全页唯一的 h1 */
+  h1{margin-top:18px;font-size:clamp(32px,5.2vw,60px);line-height:1.12;letter-spacing:-.02em;font-weight:800;max-width:14em}
+  /* 主标题强调片段：品牌蓝实色，不用渐变以保证文字对比度可验证 */
+  h1 em{font-style:normal;color:var(--accent)}
+  /* 首屏说明段：是什么，限宽保证易读 */
+  .lede{margin-top:20px;font-size:clamp(16px,1.4vw,19px);color:var(--fg-dim);max-width:40em}
+  /* 首屏三要点：给谁 / 为什么 / 现状，三列等宽 */
+  .hero-points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 32px;margin-top:40px}
+  /* 单个要点：左侧竖线区分，内容顶部对齐 */
+  .point{border-left:2px solid var(--line-strong);padding-left:14px;min-width:0}
+  /* 要点标签 */
+  .point strong{display:block;font-size:13px;letter-spacing:.06em;color:var(--accent)}
+  /* 要点正文 */
+  .point p{margin-top:6px;font-size:14px;color:var(--fg-dim)}
+  /* 行动按钮组：横向排列可换行 */
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
+  /* 按钮基础样式：行内弹性布局，统一内边距与圆角 */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 22px;border-radius:var(--radius-sm);font-size:15px;font-weight:600;border:1px solid transparent}
+  /* 主按钮：全页唯一，品牌蓝底配深色文字 */
+  .btn-primary{background:var(--accent);color:var(--on-accent)}
+  /* 主按钮悬停：提亮一档 */
+  .btn-primary:hover{background:#9ac2ff}
+  /* 次按钮：描边幽灵按钮，指向 PRD */
+  .btn-ghost{border-color:var(--line-strong);color:var(--fg);background:transparent}
+  /* 次按钮悬停：描边与底色同时提亮 */
+  .btn-ghost:hover{border-color:var(--fg-mute);background:var(--panel)}
+  /* 关键结构事实条：四列等宽，1px 间隙露出底色形成分隔线 */
+  .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin-top:48px}
+  /* 单条事实：面板底色与内边距 */
+  .facts div{background:var(--panel);padding:18px 20px;min-width:0}
+  /* 事实数值：加粗大字 */
+  .facts dd{font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+  /* 事实数值后的单位 */
+  .facts dd span{font-size:14px;font-weight:500;color:var(--fg-dim);margin-left:4px}
+  /* 事实标签：小号次要文字 */
+  .facts dt{margin-top:4px;font-size:13px;color:var(--fg-dim)}
+  /* 内容分区：统一上下留白，底部分割线 */
+  .section{padding:80px 0;border-bottom:1px solid var(--line)}
+  /* 分区标题组：左侧眉题与主标题，右侧一句说明，底部对齐 */
+  .sec-head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px 48px;align-items:end;margin-bottom:36px}
+  /* 二级标题：字号随视口缩放 */
+  h2{margin-top:10px;font-size:clamp(24px,3vw,34px);line-height:1.2;letter-spacing:-.01em}
+  /* 分区说明段落：次要文字色 */
+  .sec-head p{color:var(--fg-dim);font-size:15px}
+  /* 领域分组：相邻分组之间留白 */
+  .group+.group{margin-top:36px}
+  /* 分组标题行：名称与数量同行，底部分割线 */
+  .group-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  /* 三级标题：分组名 */
+  h3{font-size:20px;line-height:1.3}
+  /* 分组副标题：一句说明加领域数量 */
+  .group-head p{font-size:14px;color:var(--fg-dim)}
+  /* 领域卡片网格：三列等宽 */
+  .domain-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+  /* 领域卡片：面板底色、描边与圆角，纵向堆叠内容 */
+  .domain{display:flex;flex-direction:column;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;min-width:0}
+  /* 领域卡片首行：名称与状态标签两端对齐 */
+  .domain-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  /* 领域名称 */
+  .domain-name{font-size:17px;font-weight:700;line-height:1.4}
+  /* 领域英文名：小号弱化文字 */
+  .domain-en{font-size:12px;letter-spacing:.04em;color:var(--fg-mute)}
+  /* 状态标签：胶囊形描边 */
+  .tag{display:inline-flex;align-items:center;flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid var(--line-strong)}
+  /* 已上线标签：薄荷绿语义 */
+  .tag-live{color:var(--mint);border-color:rgba(99,217,183,.4);background:var(--mint-soft)}
+  /* 规划中标签：中性弱化 */
+  .tag-plan{color:var(--fg-dim);background:var(--panel-2)}
+  /* 领域一句话说明 */
+  .domain-desc{font-size:14px;color:var(--fg)}
+  /* 复用能力说明：弱化文字 */
+  .reuse{font-size:13px;color:var(--fg-mute)}
+  /* 复用能力说明里的引导词 */
+  .reuse b{font-weight:600;color:var(--fg-dim)}
+  /* 规划中的领域：虚线描边、透明底，与已上线形成区分 */
+  .domain.planned{background:transparent;border-style:dashed}
+  /* 状态图例：分区底部的小号说明 */
+  .legend{margin-top:28px;font-size:13px;color:var(--fg-dim)}
+  /* 图例中的标签不换行 */
+  .legend .tag{margin:0 4px;vertical-align:middle}
+  /* 视图卡片网格：四列等宽 */
+  .view-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  /* 视图卡片：面板底色与描边 */
+  .view{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;min-width:0}
+  /* 视图卡片标题：一级导航中的名称 */
+  .view h3{font-size:16px}
+  /* 视图路径：等宽字体的代码片段，长路径允许任意处换行 */
+  .view code,.other code{display:inline-block;font-family:ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,monospace;font-size:13px;color:var(--mint);overflow-wrap:anywhere}
+  /* 说明文字里的行内代码：等宽字体，避免回落成浏览器默认等宽样式 */
+  .sec-head code{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:.92em;color:var(--mint)}
+  /* 视图卡片路径与标题拉开间距 */
+  .view code{margin-top:6px}
+  /* 视图卡片说明 */
+  .view p{margin-top:8px;font-size:14px;color:var(--fg-dim)}
+  /* 其余可达页面：两列列表 */
+  .other{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px;margin-top:28px}
+  /* 其余页面的分组小标题 */
+  .other-title{font-size:14px;font-weight:600;color:var(--fg-dim);margin-top:28px}
+  /* 单条页面：路径与说明同一行，窄屏时路径独占一行 */
+  .other li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--fg-dim)}
+  /* 页面说明文字 */
+  .other li span{flex:1 1 200px;min-width:0}
+  /* 能力卡片网格：三列等宽 */
+  .cap-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  /* 能力卡片：面板底色与描边 */
+  .cap{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px;min-width:0}
+  /* 能力图标：固定 24px，跟随文字色 */
+  .cap svg{width:24px;height:24px;color:var(--accent)}
+  /* 能力卡片标题：与图标拉开间距 */
+  .cap h3{margin-top:14px;font-size:17px}
+  /* 能力卡片正文 */
+  .cap p{margin-top:8px;font-size:14px;color:var(--fg-dim)}
+  /* 访问门限说明：能力区底部的一行提示 */
+  .gate{margin-top:24px;font-size:14px;color:var(--fg-dim)}
+  /* 访问门限说明里的强调词 */
+  .gate b{font-weight:600;color:var(--fg)}
+  /* 路线区：已上线与规划中两列并排 */
+  .road{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  /* 路线面板：面板底色与描边 */
+  .road article{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px;min-width:0}
+  /* 路线面板标题行 */
+  .road h3{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+  /* 路线面板说明 */
+  .road .road-desc{margin-top:8px;font-size:14px;color:var(--fg-dim)}
+  /* 路线条目列表：细线分隔 */
+  .road ul{margin-top:14px}
+  /* 单条路线条目 */
+  .road li{padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+  /* 条目里的领域名 */
+  .road li b{display:block;font-weight:600;color:var(--fg)}
+  /* 条目里的补充说明 */
+  .road li span{color:var(--fg-dim)}
+  /* 现状说明块：虚线描边的提示框 */
+  .note{margin-top:16px;padding:18px 22px;border:1px dashed var(--line-strong);border-radius:var(--radius);font-size:14px;color:var(--fg-dim)}
+  /* 现状说明块的标题 */
+  .note b{display:block;margin-bottom:6px;color:var(--fg);font-weight:600}
+  /* 现状说明块的列表 */
+  .note li{padding:2px 0}
+  /* 页脚：弱化文字色，三组信息横向排列 */
+  .site-footer{padding:40px 0 48px;font-size:13px;color:var(--fg-mute)}
+  /* 页脚布局：品牌、链接与元信息两端对齐，窄屏换行 */
+  .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px 32px}
+  /* 页脚品牌行 */
+  .foot-brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;color:var(--fg)}
+  /* 页脚品牌图标 */
+  .foot-brand svg{width:22px;height:22px}
+  /* 页脚品牌副标题 */
+  .foot-brand span{font-size:13px;font-weight:400;color:var(--fg-mute)}
+  /* 页脚链接列表：横向排列 */
+  .foot-links{display:flex;flex-wrap:wrap;gap:4px 18px}
+  /* 页脚链接：提亮为次要文字色 */
+  .foot-links a{color:var(--fg-dim)}
+  /* 页脚链接悬停 */
+  .foot-links a:hover{color:var(--fg)}
+  /* 平板横屏断点：领域与能力卡片降为三列或两列，视图卡片三列 */
+  @media (max-width:1024px){
+    /* 领域卡片由三列降为两列 */
+    .domain-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    /* 能力卡片由三列降为两列 */
+    .cap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    /* 视图卡片由四列降为三列 */
+    .view-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* 平板横屏断点结束 */
   }
-  /* 手机断点：所有网格改为单列，架构层改为纵向堆叠并压缩首屏留白 */
-  @media (max-width:560px){
-    /* 两列与三列网格统一降为单列，保证小屏阅读宽度 */
-    .g3,.g2{grid-template-columns:1fr}
-    /* 架构层改为上下排列：层名在上、描述在下，避免横向溢出 */
-    .layer{flex-direction:column;align-items:flex-start;gap:8px}
-    /* 手机端首屏留白收紧，让核心标题尽早进入首屏可视区 */
-    .hero{padding:56px 0 40px}
-  /* 手机断点的样式块结束 */
+  /* 平板竖屏断点：标题组与路线区改为单列，事实条两列 */
+  @media (max-width:860px){
+    /* 分区标题组：说明移到标题下方 */
+    .sec-head{grid-template-columns:minmax(0,1fr);gap:8px}
+    /* 路线区：已上线与规划中上下排列 */
+    .road{grid-template-columns:minmax(0,1fr)}
+    /* 首屏三要点改为单列 */
+    .hero-points{grid-template-columns:minmax(0,1fr);gap:14px}
+    /* 事实条由四列降为两列 */
+    .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+    /* 其余页面列表由两列降为单列 */
+    .other{grid-template-columns:minmax(0,1fr)}
+    /* 分区上下留白收紧 */
+    .section{padding:64px 0}
+  /* 平板竖屏断点结束 */
   }
-  /* 样式表结束：以上覆盖全站视觉与两档响应式断点 */
+  /* 手机断点：所有卡片网格单列，收紧首屏留白与容器边距 */
+  @media (max-width:600px){
+    /* 容器左右边距收窄到 16px */
+    :root{--pad:16px}
+    /* 领域、能力、视图卡片统一单列 */
+    .domain-grid,.cap-grid,.view-grid{grid-template-columns:minmax(0,1fr)}
+    /* 导航条取消最小高度，改为紧凑的两行 */
+    .nav{min-height:0;padding-top:12px;padding-bottom:8px}
+    /* 首屏上下留白收紧，让标题、定位与按钮尽早进入首屏 */
+    .hero-inner{padding-top:44px;padding-bottom:44px}
+    /* 首屏说明字号固定为 16px */
+    .lede{font-size:16px}
+    /* 首屏要点与按钮组的间距收紧 */
+    .hero-points{margin-top:28px}
+    /* 按钮组撑满整行并垂直堆叠，保证点击区域 */
+    .cta{margin-top:28px;flex-direction:column}
+    /* 按钮撑满容器宽度 */
+    .btn{width:100%}
+    /* 事实条与按钮组的间距收紧 */
+    .facts{margin-top:32px}
+    /* 事实数值略缩小，保证两列下不拥挤 */
+    .facts dd{font-size:24px}
+    /* 分区留白进一步收紧 */
+    .section{padding:56px 0}
+    /* 分区标题组下方间距收紧 */
+    .sec-head{margin-bottom:24px}
+    /* 页脚三组信息纵向堆叠 */
+    .foot{flex-direction:column}
+  /* 手机断点结束 */
+  }
+  /* 样式表结束 */
 </style>
-<!-- 文档头结束：元信息、图标与样式均已声明完毕 -->
+<!-- 文档头结束 -->
 </head>
-<!-- 可见内容开始：按导航、主内容、页脚三段组织 -->
+<!-- 页面主体开始 -->
 <body>
+<!-- 跳转主内容链接：键盘用户可绕过导航直达正文 -->
+<a class="skip" href="#main">跳到主要内容</a>
 
-<!-- 顶部导航区：固定吸顶，包含品牌、版本徽标与站点内锚点菜单 -->
-<header>
-  <!-- 导航内容容器：沿用 wrap 控制最大宽度，再叠加 nav 的横向布局 -->
+<!-- 顶部导航区：吸顶，包含品牌、版本徽标与页内锚点菜单 -->
+<header class="site-header">
+  <!-- 导航容器 -->
   <div class="wrap nav">
-    <!-- 品牌区：方块图标、产品名与当前构建版本徽标；ver 供脚本回填真实版本号 -->
-    <div class="brand"><div class="logo">M</div>Mim<span class="badge" id="ver">V0.0.0-preview</span></div>
-    <!-- 导航菜单：四个纯锚点链接，不发起页面跳转以外的新窗口行为 -->
-    <nav class="nav-links">
-      <!-- 锚点跳转到架构分区，由 section 的 id 接收 -->
-      <a href="#arch">架构</a>
-      <!-- 锚点跳转到 P0 能力分区 -->
-      <a href="#p0">P0 能力</a>
-      <!-- 锚点跳转到路线图分区 -->
-      <a href="#roadmap">路线</a>
-      <!-- 同站相对链接，跳转到由静态服务托管的 PRD 页面 -->
-      <a href="./prd.html">PRD</a>
+    <!-- 品牌区：回到页面顶部的链接，包含图标、产品名与版本徽标；ver 供脚本回填版本号 -->
+    <a class="brand" href="#top" aria-label="Mim 首页，回到页面顶部">
+      <!-- 品牌图标：纯装饰，文字「Mim」紧随其后，故对辅助技术隐藏 -->
+      <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8" fill="#12161d" stroke="#2a3140"/><path d="M9 22V11l7 7 7-7v11" fill="none" stroke="#7db2ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <!-- 产品名 -->
+      Mim
+      <!-- 版本徽标占位：与页脚版本号由同一脚本回填 -->
+      <span class="badge" id="ver">V0.0.20-preview</span>
+    <!-- 品牌链接结束 -->
+    </a>
+    <!-- 导航菜单：四个页内锚点加一个 PRD 页面链接 -->
+    <nav aria-label="页面导航">
+      <!-- 导航链接列表 -->
+      <ul class="nav-links">
+        <!-- 跳到业务领域分区 -->
+        <li><a href="#domains">业务领域</a></li>
+        <!-- 跳到视图导览分区 -->
+        <li><a href="#views">视图导览</a></li>
+        <!-- 跳到平台能力分区 -->
+        <li><a href="#capabilities">平台能力</a></li>
+        <!-- 跳到路线与现状分区 -->
+        <li><a href="#roadmap">路线与现状</a></li>
+        <!-- 同目录相对链接，打开产品需求文档静态页 -->
+        <li><a href="./prd.html">产品需求文档</a></li>
+      <!-- 导航链接列表结束 -->
+      </ul>
     <!-- 导航菜单结束 -->
     </nav>
-  <!-- 顶部导航容器结束 -->
+  <!-- 导航容器结束 -->
   </div>
-<!-- 吸顶导航区结束 -->
+<!-- 顶部导航区结束 -->
 </header>
 
-<!-- 主内容区：依次承载首屏、架构、P0 能力、路线图与仓库状态五个板块 -->
-<main>
-  <!-- 首屏：主标题、产品定位说明、行动按钮与关键数据条 -->
-  <div class="wrap hero">
-    <!-- 主标题：前半句陈述价值主张，em 内为渐变强调的核心卖点 -->
-    <h1>一套业务逻辑，<em>覆盖所有端与市场</em></h1>
-    <!-- 首屏说明段：解释 Headless 中台与多端薄壳的分工，并点出国内海外共用身份与数据 -->
-    <p class="lede">
-      <!-- 正文承接换行书写，浏览器会把连续空白折叠为单个空格，输出仍是一段 -->
-      Mim 是全平台产品底座：以 Headless 中台 + 多端薄壳承载账号、功能模块商城、SaaS 工作区与合规能力，
-      <!-- 后半句强调各端只做 UI 与平台适配，国内与出海共用同一套身份与数据 -->
-      Web / 小程序 / App / PC 各自只做 UI 与平台适配，国内与出海共用同一身份与数据。
-    <!-- 首屏说明段落结束 -->
-    </p>
-    <!-- 行动按钮组：主按钮引导查看交付范围，次按钮引导阅读 PRD -->
-    <div class="cta">
-      <!-- 主按钮：锚点跳到 P0 分区，说明当前版本到底交付了什么 -->
-      <a class="btn primary" href="#p0">查看 P0 交付范围</a>
-      <!-- 次按钮：打开 PRD 静态页，供需要完整背景的读者深入阅读 -->
-      <a class="btn ghost" href="./prd.html">阅读产品需求文档</a>
-    <!-- 行动按钮组结束 -->
-    </div>
-
-    <!-- 数据条：用四个关键数字快速建立产品规模认知 -->
-    <div class="strip">
-      <!-- 第一个数据：覆盖端数量，说明同一套逻辑要落到四类终端 -->
-      <div><b>4 端</b><span>Web / 小程序 / App / PC</span></div>
-      <!-- 第二个数据：目标市场数量，国内与出海共用一套底座 -->
-      <div><b>2 市场</b><span>国内 + 出海</span></div>
-      <!-- 第三个数据：能力域数量，列出 P0 的六个核心域 -->
-      <div><b>6 能力域</b><span>账号 · 商城 · 工作区 · 多端 · i18n · 合规</span></div>
-      <!-- 第四个数据：身份体系数量，强调跨端只维护一个账号主体 -->
-      <div><b>1 身份</b><span>跨端账号与权益打通</span></div>
-    <!-- 数据条结束 -->
-    </div>
-  <!-- 首屏容器结束 -->
-  </div>
-
-  <!-- 架构分区：解释中台与各端的分层关系，是理解全站其余内容的前提 -->
-  <section id="arch">
-    <!-- 分区内容容器，沿用 wrap 的宽度约束 -->
-    <div class="wrap">
-      <!-- 分区标题组：眉题、主标题与一句话说明 -->
-      <div class="sec-head">
-        <!-- 眉题：英文 Architecture，标示本区主题 -->
-        <div class="kicker">Architecture</div>
-        <!-- 分区主标题：点明架构的基本形态 -->
-        <h2>Headless 中台 + 多端薄壳</h2>
-        <!-- 分区说明：解释下沉共享层的收益，即改一处所有端一致生效 -->
-        <p>业务逻辑、能力网关、账号与数据下沉为共享层；各端只负责 UI 与平台 API 适配。改一处，所有端一致生效。</p>
-      <!-- 架构分区标题组结束 -->
+<!-- 主内容区：依次为首屏、业务领域、视图导览、平台能力、路线与现状 -->
+<main id="main">
+  <!-- 首屏：主标题、定位说明、三要点、行动按钮与关键结构事实条；top 供品牌链接返回 -->
+  <section class="hero" id="top" aria-labelledby="hero-title">
+    <!-- 首屏内容容器 -->
+    <div class="wrap hero-inner">
+      <!-- 眉题：技术栈与产品形态 -->
+      <p class="kicker">Node / TypeScript 全栈 · 多平台发布</p>
+      <!-- 唯一主标题：与线上前台首页标题同一口径，em 为强调片段 -->
+      <h1 id="hero-title">Mim：内容、社区与交易<em>一体化</em></h1>
+      <!-- 定位说明：是什么 -->
+      <p class="lede">Mim 是一套跨端协作平台：IM 即时通讯，加上社区内容与社区商城，跑在同一套代码上。</p>
+      <!-- 三要点：给谁用 / 为什么这样建 / 现在到哪一步 -->
+      <div class="hero-points">
+        <!-- 要点一：给谁用 -->
+        <div class="point">
+          <!-- 要点标签 -->
+          <strong>给谁用</strong>
+          <!-- 要点正文：访客、成员、运营者三类使用身份 -->
+          <p>访客匿名可读；成员登录后发帖、聊天与交易；运营者在管理后台配置站点与内容。</p>
+        <!-- 要点一结束 -->
+        </div>
+        <!-- 要点二：为什么这样建 -->
+        <div class="point">
+          <!-- 要点标签 -->
+          <strong>为什么这样建</strong>
+          <!-- 要点正文：共用一套能力，领域在其上复用 -->
+          <p>IM、社区、交易与账号共用一套能力，13 个业务领域在此基础上复用，而不是各建一套。</p>
+        <!-- 要点二结束 -->
+        </div>
+        <!-- 要点三：现在到哪一步 -->
+        <div class="point">
+          <!-- 要点标签 -->
+          <strong>现在到哪一步</strong>
+          <!-- 要点正文：如实区分已上线与规划中 -->
+          <p>6 个领域已有可复用的真实能力，7 个领域只有路线图。本页把两者分开写。</p>
+        <!-- 要点三结束 -->
+        </div>
+      <!-- 三要点结束 -->
       </div>
-      <!-- 分层列表：自上而下依次是多端、共享业务层、能力网关、数据与合规 -->
-      <div class="arch">
-        <!-- 顶层：各终端的薄壳，只承载界面与平台差异 -->
-        <div class="layer">
-          <!-- 层名：多端薄壳 -->
-          <div class="l-name">多端薄壳</div>
-          <!-- 层描述：枚举四类目标终端，说明它们只做界面与平台适配 -->
-          <div class="l-desc">Web、微信小程序、iOS / Android、Windows / macOS —— 仅承载界面与平台差异</div>
-        <!-- 多端薄壳层结束 -->
-        </div>
-        <!-- 核心层：共享业务层，加 core 类做渐变高亮 -->
-        <div class="layer core">
-          <!-- 层名：共享业务层 -->
-          <div class="l-name">共享业务层</div>
-          <!-- 层描述：四大核心业务能力统一实现、统一治理 -->
-          <div class="l-desc">账号与身份、功能模块商城、SaaS 工作区、通知与规则 —— 统一实现、统一治理</div>
-        <!-- 共享业务层结束 -->
-        </div>
-        <!-- 能力层：对外部服务的统一封装，屏蔽国内外差异 -->
-        <div class="layer">
-          <!-- 层名：能力网关与驱动 -->
-          <div class="l-name">能力网关与驱动</div>
-          <!-- 层描述：IM、音视频、AI 均以统一接口暴露，差异由驱动层消化 -->
-          <div class="l-desc">IM、音视频、AI —— 以统一接口暴露，国内外差异由驱动层屏蔽</div>
-        <!-- 能力网关与驱动层结束 -->
-        </div>
-        <!-- 底层：数据对象与合规约束，是其他三层共同的落地基础 -->
-        <div class="layer">
-          <!-- 层名：数据与合规 -->
-          <div class="l-name">数据与合规</div>
-          <!-- 层描述：共享业务对象清单，以及最小收集、可注销、可删除的合规要求 -->
-          <div class="l-desc">用户、账号、模块、权益、订单等共享业务对象；PIPL / GDPR 最小收集、可注销、可删除</div>
-        <!-- 数据与合规层结束 -->
-        </div>
-      <!-- 分层列表结束 -->
+      <!-- 行动按钮组：全页唯一的主按钮与次按钮 -->
+      <div class="cta">
+        <!-- 主按钮：锚到业务领域分区，即当前交付范围 -->
+        <a class="btn btn-primary" href="#domains">查看 13 个业务领域</a>
+        <!-- 次按钮：打开产品需求文档 -->
+        <a class="btn btn-ghost" href="./prd.html">阅读产品需求文档</a>
+      <!-- 行动按钮组结束 -->
       </div>
-    <!-- 架构分区容器结束 -->
+      <!-- 关键结构事实条：四个数字均来自仓库代码，可逐项核对 -->
+      <dl class="facts">
+        <!-- 事实一：业务领域总数 -->
+        <div><dt>业务领域</dt><dd>13<span>个</span></dd></div>
+        <!-- 事实二：领域分组数 -->
+        <div><dt>领域分组</dt><dd>5<span>个</span></dd></div>
+        <!-- 事实三：已上线与规划中的领域数 -->
+        <div><dt>已上线 / 规划中</dt><dd>6 / 7<span>个</span></dd></div>
+        <!-- 事实四：前台路由视图数 -->
+        <div><dt>前台路由视图</dt><dd>13<span>个</span></dd></div>
+      <!-- 关键结构事实条结束 -->
+      </dl>
+    <!-- 首屏内容容器结束 -->
     </div>
-  <!-- 架构分区结束 -->
+  <!-- 首屏结束 -->
   </section>
 
-  <!-- P0 能力分区：列出必须交付的六项需求，对应 PRD 中的 FR 编号 -->
-  <section id="p0">
-    <!-- 分区内容容器 -->
+  <!-- 业务领域分区：按 5 个分组展示 13 个领域 -->
+  <section class="section" id="domains" aria-labelledby="domains-title">
+    <!-- 分区容器 -->
     <div class="wrap">
       <!-- 分区标题组 -->
       <div class="sec-head">
-        <!-- 眉题：说明这一组是 P0 必须交付的范围 -->
-        <div class="kicker">P0 · 必须交付</div>
-        <!-- 分区主标题：核心用户旅程 -->
-        <h2>核心用户旅程</h2>
-        <!-- 分区说明：用箭头串起注册到跨端使用的完整闭环 -->
-        <p>注册账号 → 浏览模块商城并解锁 → 使用核心功能 → 跨端继续使用。</p>
-      <!-- P0 分区标题组结束 -->
+        <!-- 左侧：眉题与主标题 -->
+        <div>
+          <!-- 眉题 -->
+          <p class="kicker">业务领域</p>
+          <!-- 分区主标题 -->
+          <h2 id="domains-title">13 个业务领域，5 个分组</h2>
+        <!-- 左侧标题结束 -->
+        </div>
+        <!-- 右侧：一句话说明 -->
+        <p>每个领域都不是从零建设：已上线的领域映射到现有真实能力，规划中的领域只给出路线图与功能点。</p>
+      <!-- 分区标题组结束 -->
       </div>
-      <!-- 六张能力卡片：三列网格排布，每张对应一个 FR 编号 -->
-      <div class="grid g3">
-        <!-- FR-01：账号与身份，含国内外不同的登录组合 -->
-        <div class="card">
-          <!-- 卡片标题：需求编号、名称与 P0 标签 -->
-          <h3>FR-01 账号与身份 <span class="tag">P0</span></h3>
-          <!-- 卡片正文：说明国内用手机号加第三方，海外用邮箱加第三方 -->
-          <p>注册、登录、跨端账号打通。国内：手机号 + 微信 / 支付宝；海外：邮箱 + Google / Apple。</p>
-        <!-- FR-01 账号与身份卡片结束 -->
+
+      <!-- 分组一：生产，4 个领域 -->
+      <article class="group" aria-labelledby="group-production">
+        <!-- 分组标题行 -->
+        <div class="group-head">
+          <!-- 分组名 -->
+          <h3 id="group-production">生产</h3>
+          <!-- 分组说明与数量 -->
+          <p>日常生产工作：办公、效率、产品、工程 · 4 个领域</p>
+        <!-- 分组标题行结束 -->
         </div>
-        <!-- FR-03：核心 SaaS 工作区，现行范围为功能模块商城 + 漫剧 AI 剧 -->
-        <div class="card">
-          <!-- 卡片标题：需求编号、名称与 P0 标签 -->
-          <h3>FR-03 核心 SaaS 工作区 <span class="tag">P0</span></h3>
-          <!-- 卡片正文：现行两域范围（早期旗舰形态及其功能条目已删除） -->
-          <p>功能模块商城（模块上架、一次性解锁、权益与订单） + 漫剧 AI 剧（自动成片、创作工作台、作品分发、导出成片）。</p>
-        <!-- FR-03 核心工作区卡片结束 -->
+        <!-- 分组内的领域卡片 -->
+        <ul class="domain-grid">
+          <!-- 办公管理：规划中 -->
+          <li><article class="domain planned">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">办公管理</p><span class="tag tag-plan">规划中</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Office</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">协同办公、审批、文档</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>社区公告、IM 私信与附件上传能力</p>
+          <!-- 办公管理卡片结束 -->
+          </article></li>
+          <!-- 产品研发：已上线 -->
+          <li><article class="domain">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">产品研发</p><span class="tag tag-live">已上线</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Product</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">部署汇总、版本、路线图</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>部署汇总注册表、更新日志与版本记录</p>
+          <!-- 产品研发卡片结束 -->
+          </article></li>
+          <!-- 效率工具：规划中 -->
+          <li><article class="domain planned">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">效率工具</p><span class="tag tag-plan">规划中</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Efficiency</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">待办、清单、快捷工具</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>现有待办入口与清单型交互组件</p>
+          <!-- 效率工具卡片结束 -->
+          </article></li>
+          <!-- 工程：规划中 -->
+          <li><article class="domain planned">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">工程</p><span class="tag tag-plan">规划中</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Engineering</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">项目、缺陷、构建</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>部署注册表、CI 作业清单与部署异常记录</p>
+          <!-- 工程卡片结束 -->
+          </article></li>
+        <!-- 分组一的领域卡片结束 -->
+        </ul>
+      <!-- 分组一结束 -->
+      </article>
+
+      <!-- 分组二：商业，3 个领域 -->
+      <article class="group" aria-labelledby="group-business">
+        <!-- 分组标题行 -->
+        <div class="group-head">
+          <!-- 分组名 -->
+          <h3 id="group-business">商业</h3>
+          <!-- 分组说明与数量 -->
+          <p>经营与交易：金融、营销、电商 · 3 个领域</p>
+        <!-- 分组标题行结束 -->
         </div>
-        <!-- FR-04：多端体验一致性，明确端与系统版本的支持边界 -->
-        <div class="card">
-          <!-- 卡片标题：需求编号、名称与 P0 标签 -->
-          <h3>FR-04 多端体验一致性 <span class="tag">P0</span></h3>
-          <!-- 卡片正文：至少一端可用，其余端适配，并划出系统版本下限 -->
-          <p>Web、微信小程序、App、PC 至少一端可用，其余端适配；低于最低版本的系统不纳入支持范围。</p>
-        <!-- FR-04 多端一致性卡片结束 -->
+        <!-- 分组内的领域卡片 -->
+        <ul class="domain-grid">
+          <!-- 金融：规划中 -->
+          <li><article class="domain planned">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">金融</p><span class="tag tag-plan">规划中</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Finance</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">记账、资产负债、理财视图</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>钱包余额、订单流水与提现分成账目</p>
+          <!-- 金融卡片结束 -->
+          </article></li>
+          <!-- 营销增长：已上线 -->
+          <li><article class="domain">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">营销增长</p><span class="tag tag-live">已上线</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Marketing</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">推广活动、返佣、增长激励</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>growth 积分签到、referral 返佣与推广计划</p>
+          <!-- 营销增长卡片结束 -->
+          </article></li>
+          <!-- 电商：已上线 -->
+          <li><article class="domain">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">电商</p><span class="tag tag-live">已上线</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">E-commerce</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">商品、订单、收银</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>现有 commerce 商品、订单、收银台与优惠码</p>
+          <!-- 电商卡片结束 -->
+          </article></li>
+        <!-- 分组二的领域卡片结束 -->
+        </ul>
+      <!-- 分组二结束 -->
+      </article>
+
+      <!-- 分组三：知识，2 个领域 -->
+      <article class="group" aria-labelledby="group-knowledge">
+        <!-- 分组标题行 -->
+        <div class="group-head">
+          <!-- 分组名 -->
+          <h3 id="group-knowledge">知识</h3>
+          <!-- 分组说明与数量 -->
+          <p>内容沉淀：创作、教育科研 · 2 个领域</p>
+        <!-- 分组标题行结束 -->
         </div>
-        <!-- FR-05：国际化与本地化，含语言、币种与时区 -->
-        <div class="card">
-          <!-- 卡片标题：需求编号、名称与 P0 标签 -->
-          <h3>FR-05 国际化与本地化 <span class="tag">P0</span></h3>
-          <!-- 卡片正文：强调国内与出海共用同一套内容与计费模型 -->
-          <p>i18n 多语言、多币种、多时区，国内与出海共用一套内容与计费模型。</p>
-        <!-- FR-05 国际化卡片结束 -->
+        <!-- 分组内的领域卡片 -->
+        <ul class="domain-grid">
+          <!-- 内容创作：已上线 -->
+          <li><article class="domain">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">内容创作</p><span class="tag tag-live">已上线</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Content</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">帖子、文章、富文本内容</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>帖子、圈子、媒体附件与统一内容只读视图</p>
+          <!-- 内容创作卡片结束 -->
+          </article></li>
+          <!-- 教育科研：规划中 -->
+          <li><article class="domain planned">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">教育科研</p><span class="tag tag-plan">规划中</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Education</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">课程、笔记、知识库</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>内容域知识库与附件存储</p>
+          <!-- 教育科研卡片结束 -->
+          </article></li>
+        <!-- 分组三的领域卡片结束 -->
+        </ul>
+      <!-- 分组三结束 -->
+      </article>
+
+      <!-- 分组四：生活，2 个领域 -->
+      <article class="group" aria-labelledby="group-lifestyle">
+        <!-- 分组标题行 -->
+        <div class="group-head">
+          <!-- 分组名 -->
+          <h3 id="group-lifestyle">生活</h3>
+          <!-- 分组说明与数量 -->
+          <p>生活相关：医疗医药、生活休闲 · 2 个领域</p>
+        <!-- 分组标题行结束 -->
         </div>
-        <!-- FR-06：合规与隐私，覆盖政策文本与注销删除全流程 -->
-        <div class="card">
-          <!-- 卡片标题：需求编号、名称与 P0 标签 -->
-          <h3>FR-06 合规与隐私 <span class="tag">P0</span></h3>
-          <!-- 卡片正文：隐私政策、用户协议、数据清单与注销删除请求均可审计 -->
-          <p>隐私政策、用户协议、数据收集清单、账号注销与数据删除请求，全流程可审计。</p>
-        <!-- FR-06 合规与隐私卡片结束 -->
+        <!-- 分组内的领域卡片 -->
+        <ul class="domain-grid">
+          <!-- 医疗医药：规划中 -->
+          <li><article class="domain planned">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">医疗医药</p><span class="tag tag-plan">规划中</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Medical</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">健康档案、用药提醒、科普</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>个人档案结构与提醒类通知通道</p>
+          <!-- 医疗医药卡片结束 -->
+          </article></li>
+          <!-- 生活休闲：规划中 -->
+          <li><article class="domain planned">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">生活休闲</p><span class="tag tag-plan">规划中</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Lifestyle</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">圈子、兴趣、社区</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>圈子成员制、板块帖子与会员成长体系</p>
+          <!-- 生活休闲卡片结束 -->
+          </article></li>
+        <!-- 分组四的领域卡片结束 -->
+        </ul>
+      <!-- 分组四结束 -->
+      </article>
+
+      <!-- 分组五：支撑，2 个领域 -->
+      <article class="group" aria-labelledby="group-support">
+        <!-- 分组标题行 -->
+        <div class="group-head">
+          <!-- 分组名 -->
+          <h3 id="group-support">支撑</h3>
+          <!-- 分组说明与数量 -->
+          <p>合规与资金支撑：法律政务、财税支付 · 2 个领域</p>
+        <!-- 分组标题行结束 -->
         </div>
-      <!-- 六张能力卡片网格结束 -->
-      </div>
-    <!-- P0 分区容器结束 -->
+        <!-- 分组内的领域卡片 -->
+        <ul class="domain-grid">
+          <!-- 法律政务：已上线 -->
+          <li><article class="domain">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">法律政务</p><span class="tag tag-live">已上线</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Legal</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">合规文档、协议、申诉</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>申诉流程、实名认证与合规文档存档</p>
+          <!-- 法律政务卡片结束 -->
+          </article></li>
+          <!-- 财税支付：已上线 -->
+          <li><article class="domain">
+            <!-- 名称与状态 -->
+            <div class="domain-top"><p class="domain-name">财税支付</p><span class="tag tag-live">已上线</span></div>
+            <!-- 英文名 -->
+            <p class="domain-en">Fiscal</p>
+            <!-- 一句话说明 -->
+            <p class="domain-desc">支付渠道、发票、钱包</p>
+            <!-- 复用的现有能力 -->
+            <p class="reuse"><b>复用</b>支付渠道、钱包余额与提现结算</p>
+          <!-- 财税支付卡片结束 -->
+          </article></li>
+        <!-- 分组五的领域卡片结束 -->
+        </ul>
+      <!-- 分组五结束 -->
+      </article>
+
+      <!-- 状态图例：说明两种状态的确切含义 -->
+      <p class="legend"><span class="tag tag-live">已上线</span>已有真实能力可复用。<span class="tag tag-plan">规划中</span>仅给出路线图，尚未开放。</p>
+    <!-- 分区容器结束 -->
     </div>
-  <!-- P0 能力分区结束 -->
+  <!-- 业务领域分区结束 -->
   </section>
 
-  <!-- 路线图分区：说明 P0 与 P1 的分期交付安排 -->
-  <section id="roadmap">
-    <!-- 分区内容容器 -->
+  <!-- 视图导览分区：列出前台 13 个路由视图 -->
+  <section class="section" id="views" aria-labelledby="views-title">
+    <!-- 分区容器 -->
     <div class="wrap">
       <!-- 分区标题组 -->
       <div class="sec-head">
-        <!-- 眉题：Roadmap，标示分期规划 -->
-        <div class="kicker">Roadmap</div>
-        <!-- 分区主标题：分期交付 -->
-        <h2>分期交付</h2>
-        <!-- 分区说明：P0 先闭环，P1 再扩展重资产能力与更多平台 -->
-        <p>P0 先打通「注册 → 解锁模块 → 使用 → 跨端」闭环；P1 再扩展重资产能力与更多平台。</p>
-      <!-- 路线图标题组结束 -->
+        <!-- 左侧：眉题与主标题 -->
+        <div>
+          <!-- 眉题 -->
+          <p class="kicker">视图导览</p>
+          <!-- 分区主标题 -->
+          <h2 id="views-title">线上前台有哪些页面</h2>
+        <!-- 左侧标题结束 -->
+        </div>
+        <!-- 右侧：一句话说明，交代路径段的唯一真源 -->
+        <p>路径段以路由表 <code>router.ts</code> 为唯一真源。前 7 个在一级导航中，其余 6 个经由页内入口或直达链接到达。</p>
+      <!-- 分区标题组结束 -->
       </div>
-      <!-- 三张路线卡片：当前版本一张，规划中的能力扩展与更多端各一张 -->
+      <!-- 一级导航中的 7 个视图 -->
+      <ul class="view-grid">
+        <!-- 首页 -->
+        <li><article class="view">
+          <!-- 视图名 -->
+          <h3>首页</h3>
+          <!-- 路径段 -->
+          <code>/home</code>
+          <!-- 说明 -->
+          <p>主视觉、入口卡与精选帖。</p>
+        <!-- 首页卡片结束 -->
+        </article></li>
+        <!-- 社区 -->
+        <li><article class="view">
+          <!-- 视图名 -->
+          <h3>社区</h3>
+          <!-- 路径段 -->
+          <code>/community</code>
+          <!-- 说明 -->
+          <p>论坛、知识付费、VIP、钱包与推广。</p>
+        <!-- 社区卡片结束 -->
+        </article></li>
+        <!-- 聊天 -->
+        <li><article class="view">
+          <!-- 视图名 -->
+          <h3>聊天</h3>
+          <!-- 路径段 -->
+          <code>/chat</code>
+          <!-- 说明 -->
+          <p>IM 聊天与视频通话。</p>
+        <!-- 聊天卡片结束 -->
+        </article></li>
+        <!-- 个人中心 -->
+        <li><article class="view">
+          <!-- 视图名 -->
+          <h3>个人中心</h3>
+          <!-- 路径段 -->
+          <code>/account</code>
+          <!-- 说明 -->
+          <p>个人资料、账号与设置。</p>
+        <!-- 个人中心卡片结束 -->
+        </article></li>
+      <!-- 一级导航视图结束 -->
+      </ul>
+      <!-- 其余页面小标题 -->
+      <h3 class="other-title">其余 6 个可达页面</h3>
+      <!-- 其余页面列表：不在一级导航，但路径仍然有效 -->
+      <ul class="other">
+        <!-- 圈子：入口并入社区 -->
+        <li><code>/circles</code><span>圈子：成员制社群，入口并入社区页。</span></li>
+        <!-- 登录 -->
+        <li><code>/signin</code><span>登录。</span></li>
+        <!-- 收银台 -->
+        <li><code>/checkout</code><span>收银台：支付意图二维码与状态轮询。</span></li>
+        <!-- 支付回跳 -->
+        <li><code>/pay-return</code><span>支付回跳承接页。</span></li>
+        <!-- 合规静态页：4 篇 -->
+        <li><code>/legal/</code><span>合规静态页：隐私政策、用户协议、退款与售后、帮助中心，共 4 篇。</span></li>
+        <!-- 404 -->
+        <li><code>/not-found</code><span>独立 404 视图：未知路径的落点。</span></li>
+      <!-- 其余页面列表结束 -->
+      </ul>
+    <!-- 分区容器结束 -->
+    </div>
+  <!-- 视图导览分区结束 -->
+  </section>
+
+  <!-- 平台能力分区：各领域共用的底座能力 -->
+  <section class="section" id="capabilities" aria-labelledby="capabilities-title">
+    <!-- 分区容器 -->
+    <div class="wrap">
+      <!-- 分区标题组 -->
+      <div class="sec-head">
+        <!-- 左侧：眉题与主标题 -->
+        <div>
+          <!-- 眉题 -->
+          <p class="kicker">平台能力</p>
+          <!-- 分区主标题 -->
+          <h2 id="capabilities-title">各领域共用的底座</h2>
+        <!-- 左侧标题结束 -->
+        </div>
+        <!-- 右侧：一句话说明 -->
+        <p>领域目录只是映射层，支撑它的是下面这些已经在仓库里实现的能力。</p>
+      <!-- 分区标题组结束 -->
+      </div>
+      <!-- 六张能力卡片 -->
+      <ul class="cap-grid">
+        <!-- 能力一：IM 即时通讯 -->
+        <li><article class="cap">
+          <!-- 图标：对话气泡，纯装饰 -->
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
+          <!-- 能力名 -->
+          <h3>IM 即时通讯</h3>
+          <!-- 说明 -->
+          <p>单聊、群聊、引用回复、撤回、文件与图片消息，以及视频通话。</p>
+        <!-- 能力一结束 -->
+        </article></li>
+        <!-- 能力二：社区内容 -->
+        <li><article class="cap">
+          <!-- 图标：四宫格，纯装饰 -->
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+          <!-- 能力名 -->
+          <h3>社区内容</h3>
+          <!-- 说明 -->
+          <p>帖子与回复、图集与视频、投票、收藏与举报，内容可按板块与目录检索。</p>
+        <!-- 能力二结束 -->
+        </article></li>
+        <!-- 能力三：圈子 -->
+        <li><article class="cap">
+          <!-- 图标：人群，纯装饰 -->
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5M21 20a6 6 0 0 0-4-5.6"/></svg>
+          <!-- 能力名 -->
+          <h3>圈子</h3>
+          <!-- 说明 -->
+          <p>成员制社群，与论坛板块是两个相互独立的概念。</p>
+        <!-- 能力三结束 -->
+        </article></li>
+        <!-- 能力四：交易与变现 -->
+        <li><article class="cap">
+          <!-- 图标：银行卡，纯装饰 -->
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>
+          <!-- 能力名 -->
+          <h3>交易与变现</h3>
+          <!-- 说明 -->
+          <p>公开定价页、收银台、支付回跳，以及钱包与订单流水。</p>
+        <!-- 能力四结束 -->
+        </article></li>
+        <!-- 能力五：检索与排序 -->
+        <li><article class="cap">
+          <!-- 图标：放大镜，纯装饰 -->
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+          <!-- 能力名 -->
+          <h3>检索与排序</h3>
+          <!-- 说明 -->
+          <p>自研的搜索相关性排序与社区热榜，算法层不依赖第三方服务。</p>
+        <!-- 能力五结束 -->
+        </article></li>
+        <!-- 能力六：账号、合规与配置 -->
+        <li><article class="cap">
+          <!-- 图标：盾牌，纯装饰 -->
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>
+          <!-- 能力名 -->
+          <h3>账号、合规与配置</h3>
+          <!-- 说明 -->
+          <p>多家第三方登录、账号注销与数据导出、合规静态页，以及可在管理后台调整的站点选项。</p>
+        <!-- 能力六结束 -->
+        </article></li>
+      <!-- 六张能力卡片结束 -->
+      </ul>
+      <!-- 访问门限说明 -->
+      <p class="gate"><b>匿名默认可读</b>：首页、社区与领域目录无需登录即可浏览；写操作以及个人与资金路径需要登录。</p>
+    <!-- 分区容器结束 -->
+    </div>
+  <!-- 平台能力分区结束 -->
+  </section>
+
+  <!-- 路线与现状分区：已上线与规划中分两栏如实列出 -->
+  <section class="section" id="roadmap" aria-labelledby="roadmap-title">
+    <!-- 分区容器 -->
+    <div class="wrap">
+      <!-- 分区标题组 -->
+      <div class="sec-head">
+        <!-- 左侧：眉题与主标题 -->
+        <div>
+          <!-- 眉题 -->
+          <p class="kicker">路线与现状</p>
+          <!-- 分区主标题 -->
+          <h2 id="roadmap-title">已上线与规划中，分开说</h2>
+        <!-- 左侧标题结束 -->
+        </div>
+        <!-- 右侧：一句话说明 -->
+        <p>状态取自领域目录的单一事实源。规划中不代表已排期，本页不做时间承诺。</p>
+      <!-- 分区标题组结束 -->
+      </div>
+      <!-- 两栏路线面板 -->
       <div class="road">
-        <!-- 当前版本卡片：展示 P0 已覆盖的六个能力域 -->
-        <div class="card">
-          <!-- 卡片标题：阶段名与当前构建版本号 -->
-          <h3>P0 · 当前版本 <span class="tag">V0.0.0-preview</span></h3>
-          <!-- 卡片正文：罗列 P0 交付的能力域 -->
-          <p>账号、功能模块商城、SaaS 工作区、多端一致性、i18n 基础、合规与隐私。</p>
-        <!-- P0 当前版本卡片结束 -->
-        </div>
-        <!-- P1 能力扩展卡片：加 p1 类把装饰条换成薄荷绿 -->
-        <div class="card p1">
-          <!-- 卡片标题：阶段名与「规划」标签 -->
-          <h3>P1 · 能力扩展 <span class="tag p1">规划</span></h3>
-          <!-- 卡片正文：列出 IM、音视频、AI 编排等重资产能力 -->
-          <p>IM 即时通讯、音视频（信令 / SFU / 转码）、AI 编排、内容管理、开放平台、管理后台。</p>
-        <!-- P1 能力扩展卡片结束 -->
-        </div>
-        <!-- P1 更多端卡片：同样使用规划态的绿色装饰条 -->
-        <div class="card p1">
-          <!-- 卡片标题：阶段名与「规划」标签 -->
-          <h3>P1 · 更多端 <span class="tag p1">规划</span></h3>
-          <!-- 卡片正文：列出后续要接入的小程序平台、鸿蒙与国产化 PC -->
-          <p>支付宝 / 抖音 / 百度 / QQ 小程序、鸿蒙、Linux 与国产化 PC。</p>
-        <!-- P1 更多端卡片结束 -->
-        </div>
-      <!-- 三张路线卡片结束 -->
+        <!-- 左栏：已上线的 6 个领域 -->
+        <article aria-labelledby="road-live-title">
+          <!-- 栏目标题 -->
+          <h3 id="road-live-title">已上线 <span class="tag tag-live">6 个</span></h3>
+          <!-- 栏目说明 -->
+          <p class="road-desc">每个领域都映射到一项已有的真实能力，可在前台直接进入。</p>
+          <!-- 条目列表 -->
+          <ul>
+            <!-- 营销增长 -->
+            <li><b>营销增长</b><span>推广活动、返佣结算、签到积分、增长看板</span></li>
+            <!-- 电商 -->
+            <li><b>电商</b><span>商品管理、订单履约、收银结算、优惠码</span></li>
+            <!-- 内容创作 -->
+            <li><b>内容创作</b><span>帖子发布、文章编辑、富文本渲染、内容审核</span></li>
+            <!-- 法律政务 -->
+            <li><b>法律政务</b><span>合规文档、协议签署、申诉处理、留痕审计</span></li>
+            <!-- 产品研发 -->
+            <li><b>产品研发</b><span>部署汇总、版本管理、路线图、更新日志</span></li>
+            <!-- 财税支付 -->
+            <li><b>财税支付</b><span>支付渠道、发票管理、钱包余额、对账报表</span></li>
+          <!-- 条目列表结束 -->
+          </ul>
+        <!-- 左栏结束 -->
+        </article>
+        <!-- 右栏：规划中的 7 个领域 -->
+        <article aria-labelledby="road-plan-title">
+          <!-- 栏目标题 -->
+          <h3 id="road-plan-title">规划中 <span class="tag tag-plan">7 个</span></h3>
+          <!-- 栏目说明 -->
+          <p class="road-desc">只有路线图与功能点，尚未开放，也没有交付日期。</p>
+          <!-- 条目列表 -->
+          <ul>
+            <!-- 办公管理 -->
+            <li><b>办公管理</b><span>协同文档、审批流、考勤打卡、会议纪要</span></li>
+            <!-- 金融 -->
+            <li><b>金融</b><span>日常记账、资产负债、理财视图、收支报表</span></li>
+            <!-- 教育科研 -->
+            <li><b>教育科研</b><span>课程管理、学习笔记、知识库、课程进度</span></li>
+            <!-- 效率工具 -->
+            <li><b>效率工具</b><span>待办事项、清单管理、快捷工具、重复任务</span></li>
+            <!-- 医疗医药 -->
+            <li><b>医疗医药</b><span>健康档案、用药提醒、医学科普、就诊记录</span></li>
+            <!-- 工程 -->
+            <li><b>工程</b><span>项目管理、缺陷跟踪、构建记录、质量门禁</span></li>
+            <!-- 生活休闲 -->
+            <li><b>生活休闲</b><span>兴趣圈子、社区动态、活动报名、会员成长</span></li>
+          <!-- 条目列表结束 -->
+          </ul>
+        <!-- 右栏结束 -->
+        </article>
+      <!-- 两栏路线面板结束 -->
       </div>
-    <!-- 路线图容器结束 -->
+      <!-- 现状说明块：交代范围边界与版本口径 -->
+      <aside class="note" aria-label="现状说明">
+        <!-- 说明块标题 -->
+        <b>现状说明</b>
+        <!-- 说明条目 -->
+        <ul>
+          <!-- 条目一：领域目录的性质 -->
+          <li>领域目录是静态契约加复用能力映射，不查业务表，也不提供写接口。</li>
+          <!-- 条目二：范围边界 -->
+          <li>各领域的深度业务系统不在当前范围，已上线的含义仅是「已有能力可复用」。</li>
+          <!-- 条目三：版本口径 -->
+          <li>当前版本 <span id="ver3">V0.0.20-preview</span>，预览通道只体现在展示后缀上，semver 为 0.0.20。</li>
+          <!-- 条目四：本页性质 -->
+          <li>本页是仓库的离线介绍页，描述的是代码现状；线上部署进度以实际发布为准。</li>
+        <!-- 说明条目结束 -->
+        </ul>
+      <!-- 现状说明块结束 -->
+      </aside>
+    <!-- 分区容器结束 -->
     </div>
-  <!-- 路线图分区结束 -->
-  </section>
-
-  <!-- 仓库状态分区：如实告知当前已具备与进行中的工作，避免对外过度承诺 -->
-  <section id="status">
-    <!-- 分区内容容器 -->
-    <div class="wrap">
-      <!-- 分区标题组：本区只有眉题与主标题，无补充说明 -->
-      <div class="sec-head">
-        <!-- 眉题：Status，标示仓库现状 -->
-        <div class="kicker">Status</div>
-        <!-- 分区主标题：当前仓库状态 -->
-        <h2>当前仓库状态</h2>
-      <!-- 状态分区标题组结束 -->
-      </div>
-      <!-- 两张状态卡片：已具备与进行中，两列并排展示 -->
-      <div class="grid g2">
-        <!-- 已具备卡片：列出文档、规则与校验脚本等已有资产 -->
-        <div class="card">
-          <!-- 卡片标题：已具备 -->
-          <h3>已具备</h3>
-          <!-- 卡片正文：PRD、协作铁律、Wiki、密钥登记清单、空值模板与两个零依赖校验脚本 -->
-          <p>产品需求文档（PRD）、协作铁律（AGENTS.md 七条）、Wiki 结构化文档（01~09）、第三方 SDK / 密钥登记清单（09）与空值模板 .env.example、.gitignore，以及 scripts/version-check.mjs 与 scripts/env-check.mjs 两个零依赖校验脚本。</p>
-        <!-- 已具备卡片结束 -->
-        </div>
-        <!-- 进行中卡片：说明当前正在落地的 P0 范围 -->
-        <div class="card">
-          <!-- 卡片标题：进行中 -->
-          <h3>进行中</h3>
-          <!-- 卡片正文：共享业务层与首个端，以及合规接入 -->
-          <p>按 P0 范围落地共享业务层与首个端（Web + 微信小程序），并接入合规能力。</p>
-        <!-- 进行中卡片结束 -->
-        </div>
-      <!-- 状态卡片网格结束 -->
-      </div>
-    <!-- 状态分区容器结束 -->
-    </div>
-  <!-- 仓库状态分区结束 -->
+  <!-- 路线与现状分区结束 -->
   </section>
 <!-- 主内容区结束 -->
 </main>
 
-<!-- 页脚：版权信息、文档入口与版本号 -->
-<footer>
-  <!-- 页脚内容容器：左右两组信息两端对齐 -->
+<!-- 页脚：品牌、页内导航、许可证与版本号 -->
+<footer class="site-footer">
+  <!-- 页脚容器 -->
   <div class="wrap foot">
-    <!-- 左侧：版权与产品定位 -->
-    <div>© 2026 Mim · 全平台产品底座</div>
-    <!-- 右侧：PRD 链接、架构锚点与版本号；ver2 供脚本回填真实版本 -->
-    <div>
-      <!-- 指向 PRD 静态页的相对链接 -->
-      <a href="./prd.html">产品需求文档</a> ·
-      <!-- 返回页面顶部架构分区的锚点链接 -->
-      <a href="#arch">架构</a> ·
-      <!-- 版本号占位：与页头徽标由同一脚本同步 -->
-      <span id="ver2">V0.0.0-preview</span>
-    <!-- 页脚右侧信息组结束：链接与版本号 -->
+    <!-- 品牌：图标、产品名与定位副标题 -->
+    <div class="foot-brand">
+      <!-- 品牌图标：纯装饰 -->
+      <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8" fill="#12161d" stroke="#2a3140"/><path d="M9 22V11l7 7 7-7v11" fill="none" stroke="#7db2ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <!-- 产品名 -->
+      Mim
+      <!-- 定位副标题 -->
+      <span>内容、社区与交易一体化</span>
+    <!-- 品牌行结束 -->
     </div>
-  <!-- 页脚内容容器结束 -->
+    <!-- 页脚导航 -->
+    <nav aria-label="页脚导航">
+      <!-- 页脚链接列表 -->
+      <ul class="foot-links">
+        <!-- 业务领域 -->
+        <li><a href="#domains">业务领域</a></li>
+        <!-- 视图导览 -->
+        <li><a href="#views">视图导览</a></li>
+        <!-- 平台能力 -->
+        <li><a href="#capabilities">平台能力</a></li>
+        <!-- 路线与现状 -->
+        <li><a href="#roadmap">路线与现状</a></li>
+        <!-- 产品需求文档 -->
+        <li><a href="./prd.html">产品需求文档</a></li>
+      <!-- 页脚链接列表结束 -->
+      </ul>
+    <!-- 页脚导航结束 -->
+    </nav>
+    <!-- 元信息：版权、许可证与版本号；ver2 供脚本回填 -->
+    <p>© 2026 Mim project contributors · MIT License · <span id="ver2">V0.0.20-preview</span></p>
+  <!-- 页脚容器结束 -->
   </div>
 <!-- 页脚结束 -->
 </footer>
 
-<!-- 内联脚本：把真实版本号写入页头与页脚两处占位 -->
+<!-- 内联脚本：仅回填版本号，无任何依赖，置于文档末尾不阻塞渲染 -->
 <script>
-  // 版本号与 PRD 单一来源保持一致：部署时若注入 window.__MIM_VERSION__ 则以其为准
+  // 立即执行函数：不向全局作用域暴露任何变量
   (function () {
-    // 优先取部署阶段注入的全局版本号，未注入时回落到仓库默认的预览版本
-    var v = (window.__MIM_VERSION__ || "V0.0.0-preview");
-    // 回填页头品牌旁的版本徽标
-    document.getElementById("ver").textContent = v;
-    // 回填页脚右侧的版本号，保证两处展示一致
-    document.getElementById("ver2").textContent = v;
-  // 立即执行函数结束：版本号回填完成，且不向全局作用域暴露任何变量
+    // 优先取部署阶段注入的全局版本号；仓库内没有注入方，未注入时回落到 package.json 的当前版本加预览通道后缀
+    var v = (window.__MIM_VERSION__ || "V0.0.20-preview");
+    // 需要回填的三处占位：页头徽标、现状说明与页脚
+    var ids = ["ver", "ver3", "ver2"];
+    // 逐个回填，缺失的占位节点直接跳过，保证脚本不抛错
+    for (var i = 0; i < ids.length; i++) {
+      // 按 id 查找占位节点
+      var node = document.getElementById(ids[i]);
+      // 节点存在才写入，保证两处以上展示一致
+      if (node) node.textContent = v;
+    // 循环体结束
+    }
+  // 立即执行函数结束
   })();
 <!-- 内联脚本结束 -->
 </script>

@@ -33,6 +33,8 @@ import type { SiteOptions } from './site-options';
 import { FloatingActions } from './FloatingActions';
 // 全站错误边界：兜住子树渲染期异常，给「重试 / 回首页」兜底 UI，不吞接口错误
 import { ErrorBoundary } from './error-boundary';
+// SEO 规范链接：由 App 在路由变化时按真实地址写入 canonical，兑现 vite.config seoPlugin 的注释承诺
+import { canonicalUrl } from './lib/seo';
 
 // 路由级懒加载：每个视图独立 chunk，进入对应路由时才下载执行；命名导出经 then 适配为默认导出
 const Profile = lazy(() => import('./views/Profile').then((m) => ({ default: m.Profile }))); // 个人中心（资料 / 账号与设置）
@@ -321,7 +323,18 @@ export function App() {
       ? undefined
       : navItems.find((item) => item.view === route.view)?.label ?? extraPageLabels[route.view];
     document.title = pageLabel ? `${pageLabel} - Mim` : tagline; // 首页 / 社区按站点全称；其余视图（含独立 404）取各自标签
-  }, [route.view, locale, navItems]); // 视图 / 语言 / 后台导航文案变化时同步标题
+    // canonical：按当前真实视图写入规范链接，避免 SPA 多路由都被静态 meta 指向首页。
+    // 404 视图写 noindex，防止搜索引擎收录错误页；其余视图恢复 index / follow。
+    let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]'); // 复用已存在的 link，避免重复节点
+    if (!link) { // 首次写入时创建
+      link = document.createElement('link'); // 新建 link 元素
+      link.rel = 'canonical'; // 声明为规范链接
+      document.head.appendChild(link); // 挂到 head
+    } // 创建结束
+    link.href = canonicalUrl(route.view, window.location.origin, baseOf()); // 写入规范地址（首页指向根，其余用真实段）
+    const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]'); // 复用 seoPlugin 注入的 robots meta
+    if (robots) robots.content = route.view === 'notfound' ? 'noindex,nofollow' : 'index,follow,max-image-preview:large'; // 404 不收录，其余恢复收录
+  }, [route.view, locale, navItems]); // 视图 / 语言 / 后台导航文案变化时同步标题与 canonical
   // 合并后的二级入口：被收进上级的页面不再占侧栏。
   // 2026-11-15 访客收敛：社区页顶部不再挂「圈子（成员制社群）」「部署汇总（N 个部署项）」，
   // 两者属于内部命名 / 运维条目数，入口改由社区页内对应板块承载；仅在二级页给一条「返回社区」。

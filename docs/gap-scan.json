@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-25T14:18:32.166Z",
+  "generatedAt": "2026-11-30T12:55:49.608Z",
   "root": "F:\\合并项目\\Mim",
   "overall": "PASS",
   "assertions": {
@@ -7,8 +7,8 @@
       "title": "A. 路由装配",
       "status": "PASS",
       "stats": {
-        "routeFiles": 31,
-        "factories": 32,
+        "routeFiles": 30,
+        "factories": 31,
         "unmounted": 0
       },
       "failures": [],
@@ -18,7 +18,7 @@
       "title": "B. 表结构接缝",
       "status": "PASS",
       "stats": {
-        "sqlFiles": 23,
+        "sqlFiles": 24,
         "nonIdempotent": 0,
         "badDirectives": 0,
         "copiesSchemaD": true
@@ -30,9 +30,9 @@
       "title": "C. 环境变量登记",
       "status": "PASS",
       "stats": {
-        "sourceVars": 205,
-        "templateVars": 177,
-        "inventoryVars": 173,
+        "sourceVars": 206,
+        "templateVars": 178,
+        "inventoryVars": 174,
         "wildcardStems": 39,
         "unregistered": 0,
         "unregisteredAdapter": 0,
@@ -45,7 +45,7 @@
       "title": "D. 前端接线",
       "status": "PASS",
       "stats": {
-        "viewFiles": 22,
+        "viewFiles": 18,
         "unregistered": 8,
         "nested": 8,
         "nestedChildren": [
@@ -58,8 +58,8 @@
           "apps/web/src/views/MyAssets.tsx",
           "apps/web/src/views/PageBlocks.tsx"
         ],
-        "appViews": 13,
-        "segments": 13,
+        "appViews": 10,
+        "segments": 10,
         "missingSegments": 0
       },
       "failures": [],
