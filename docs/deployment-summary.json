@@ -1,7 +1,7 @@
 {
   "schema": "mim.deployment-registry.v1",
-  "generated_at": "2026-11-30T09:48:29.760Z",
-  "head": "c8917dd",
+  "generated_at": "2026-11-30T13:04:44.970Z",
+  "head": "59de74d",
   "mode": "baseline",
   "sources": [
     "git remote -v / git ls-remote origin / git ls-remote gitee（2026-11-11 实测：origin = 1fd7b5e、gitee = 1fd7b5e，与本地 HEAD 一致）",
@@ -102,14 +102,14 @@
     {
       "name": "gitee",
       "ok": true,
-      "hash": "c8917dd0e7dfeab937d99b1a48e2688f9ec26cdd",
+      "hash": "59de74d2ddd5812f3865642cc27d45d381664722",
       "exit": 0,
       "error": null
     },
     {
       "name": "origin",
       "ok": true,
-      "hash": "c8917dd0e7dfeab937d99b1a48e2688f9ec26cdd",
+      "hash": "59de74d2ddd5812f3865642cc27d45d381664722",
       "exit": 0,
       "error": null
     }

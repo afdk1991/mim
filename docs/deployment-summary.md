@@ -1,7 +1,7 @@
 # Mim 部署汇总（结构化核对表）
 
-- 生成时间：2026-11-30T09:48:29.760Z
-- 本地 HEAD：`c8917dd`
+- 生成时间：2026-11-30T13:04:44.970Z
+- 本地 HEAD：`59de74d`
 - 采集模式：baseline（沿用契约取证快照）
 - 单一事实源：`packages/core-domain/src/deploymentRegistry.json`（schema mim.deployment-registry.v1）
 
@@ -77,8 +77,8 @@
 
 | 远端 | 地址 | 本轮 main hash | 判定 |
 |---|---|---|---|
-| `gitee` | https://gitee.com/mallwm_admin/mim-mirror.git | c8917dd0e7dfeab937d99b1a48e2688f9ec26cdd | ✅ 已取证 |
-| `origin` | https://github.com/afdk1991/mim.git | c8917dd0e7dfeab937d99b1a48e2688f9ec26cdd | ✅ 已取证 |
+| `gitee` | https://gitee.com/mallwm_admin/mim-mirror.git | 59de74d2ddd5812f3865642cc27d45d381664722 | ✅ 已取证 |
+| `origin` | https://github.com/afdk1991/mim.git | 59de74d2ddd5812f3865642cc27d45d381664722 | ✅ 已取证 |
 
 | 工件 | 远端 HEAD | 本地工作树 | 判定 |
 |---|---|---|---|
