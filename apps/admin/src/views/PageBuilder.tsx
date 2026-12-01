@@ -421,7 +421,7 @@ export function PageBuilder({ credential, permissions }: PageBuilderProps) {
         </div>
         <div className="row">
           {PAGES.map((item) => (
-            <button
+            <button type="button"
               key={item.key}
               className={`btn ${page === item.key ? 'primary' : 'ghost'}`}
               disabled={busy}
@@ -452,7 +452,7 @@ export function PageBuilder({ credential, permissions }: PageBuilderProps) {
               ))}
             </select>
           </label>
-          <button className="btn primary" onClick={addBlock} disabled={busy || !canWrite}>
+          <button type="button" className="btn primary" onClick={addBlock} disabled={busy || !canWrite}>
             添加到当前页面
           </button>
         </div>
@@ -463,7 +463,7 @@ export function PageBuilder({ credential, permissions }: PageBuilderProps) {
         <div className="panel-head">
           <h3>区块清单</h3>
           <span className="muted">{state.loading ? '加载中…' : `${blocks.length} 个`}</span>
-          <button className="btn ghost" onClick={state.reload} disabled={busy || !canWrite}>
+          <button type="button" className="btn ghost" onClick={state.reload} disabled={busy || !canWrite}>
             刷新
           </button>
         </div>
@@ -486,19 +486,19 @@ export function PageBuilder({ credential, permissions }: PageBuilderProps) {
               入口：{hrefOf(block) || '未配置'} · 更新于 {block.updated_at}
             </p>
             <div className="row">
-              <button className="btn ghost" disabled={busy || index === 0} onClick={() => move(block, -1)}>
+              <button type="button" className="btn ghost" disabled={busy || index === 0} onClick={() => move(block, -1)}>
                 上移
               </button>
-              <button className="btn ghost" disabled={busy || index === blocks.length - 1} onClick={() => move(block, 1)}>
+              <button type="button" className="btn ghost" disabled={busy || index === blocks.length - 1} onClick={() => move(block, 1)}>
                 下移
               </button>
-              <button className="btn" disabled={busy || !canWrite} onClick={() => openEdit(block)}>
+              <button type="button" className="btn" disabled={busy || !canWrite} onClick={() => openEdit(block)}>
                 编辑
               </button>
-              <button className="btn" disabled={busy || !canWrite} onClick={() => toggle(block)}>
+              <button type="button" className="btn" disabled={busy || !canWrite} onClick={() => toggle(block)}>
                 {block.enabled ? '隐藏' : '恢复可见'}
               </button>
-              <button className="btn danger" disabled={busy || !canWrite} onClick={() => setConfirmDelete(block)}>
+              <button type="button" className="btn danger" disabled={busy || !canWrite} onClick={() => setConfirmDelete(block)}>
                 删除
               </button>
             </div>
@@ -510,13 +510,13 @@ export function PageBuilder({ credential, permissions }: PageBuilderProps) {
                   <textarea rows={6} value={draft.jsonText} onChange={(event) => setDraft({ ...draft, jsonText: event.target.value })} />
                 </label>
                 <div className="row">
-                  <button className="btn" disabled={busy} onClick={applyJson}>
+                  <button type="button" className="btn" disabled={busy} onClick={applyJson}>
                     应用 JSON
                   </button>
-                  <button className="btn primary" disabled={busy} onClick={saveDraft}>
+                  <button type="button" className="btn primary" disabled={busy} onClick={saveDraft}>
                     保存
                   </button>
-                  <button className="btn ghost" disabled={busy} onClick={() => setDraft(null)}>
+                  <button type="button" className="btn ghost" disabled={busy} onClick={() => setDraft(null)}>
                     取消
                   </button>
                 </div>

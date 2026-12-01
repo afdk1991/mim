@@ -13,6 +13,7 @@
     "dev:web": "pnpm --filter @mim/web dev",
     "dev:admin": "pnpm --filter @mim/admin dev",
     "test": "pnpm --filter @mim/api test",
+    "test:admin": "pnpm --filter @mim/admin test",
     "typecheck": "pnpm -r typecheck",
     "check:version": "node scripts/version-check.mjs",
     "check:env": "node scripts/env-check.mjs",

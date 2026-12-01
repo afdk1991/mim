@@ -36,7 +36,7 @@ console.log('=== SEO 静态层一致性校验（verify-seo）==='); // 标题
 const robots = read('apps/web/public/robots.txt'); // 读 robots
 const sitemap = read('apps/web/public/sitemap.xml'); // 读 sitemap
 check('S01 robots.txt 存在且声明 Sitemap', robots.includes('User-agent: *') && robots.includes('Sitemap:'), `长度 ${robots.length}`); // robots 基本结构
-check('S02 robots.txt 屏蔽私域/交互/API', ['/account', '/checkout', '/pay-return', '/signin', '/not-found', '/api/'].every((p) => robots.includes(p))); // 私域 Disallow
+check('S02 robots.txt 屏蔽私域/交互/API', ['/account', '/chat', '/checkout', '/pay-return', '/pay/return', '/signin', '/not-found', '/api/'].every((p) => robots.includes(p))); // 私域 Disallow（含 /chat 与 /pay/return 别名）
 check('S03 sitemap.xml 为合法 URLSET', sitemap.includes('<urlset') && sitemap.includes('sitemaps.org/schemas/sitemap') && sitemap.includes('</urlset>')); // 结构合法
 const sitemapLocs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]); // 提取 loc
 check('S04 sitemap 收录 8 条公开 URL', sitemapLocs.length === 8, `实际 ${sitemapLocs.length} 条`); // 数量断言
@@ -47,10 +47,21 @@ check('S06 sitemap 全部指向生产权威域名', sitemapLocs.every((u) => u.s
 const seo = read('apps/web/src/lib/seo.ts'); // 读单一真源
 const app = read('apps/web/src/App.tsx'); // 读 App
 const viteCfg = read('apps/web/vite.config.ts'); // 读构建配置
+const routerSrc = read('apps/web/src/router.ts'); // 路由解析：核对 /legal 索引页落点
+const legalView = read('apps/web/src/views/Legal.tsx'); // 合规页组件：核对索引页与 locale 生效
 check('S07 seo.ts 导出 canonicalUrl / sitemapUrls / INDEXABLE_VIEWS', ['canonicalUrl', 'sitemapUrls', 'INDEXABLE_VIEWS'].every((s) => seo.includes(s))); // 真源导出
 check('S08 App.tsx 消费 canonicalUrl 写 canonical link', app.includes("canonicalUrl(") && app.includes('rel="canonical"')); // 运行时接入
 check('S09 App.tsx 对 404 写 noindex', app.includes('noindex,nofollow')); // 404 排除
 check('S10 seoPlugin 注释已兑现（canonical 由 App 写入）', viteCfg.includes('canonical')); // 注释与实现一致
+// ---------- ② 补充：canonical 子页 / 索引页 / 运行时收录口径（2026-12-01 修复回归门禁） ----------
+check('S15 canonicalUrl 支持合规子类型（第 4 参 sub）', seo.includes('sub?: LegalKind') && seo.includes("view === 'legal' && sub")); // 子页一页一 URL
+check('S16 App.tsx 透传 route.sub 且依赖数组含 sub', app.includes('canonicalUrl(route.view, window.location.origin, baseOf(), route.sub)') && app.includes('route.sub, locale, navItems')); // 站内切换不漂移
+check('S17 sitemapUrls 复用 canonicalUrl 拼子页', seo.includes("canonicalUrl('legal', origin, '/', k)")); // 消除两套拼法
+check('S18 LEGAL_SEGMENTS 派生自 LEGAL_KINDS（单一真源）', seo.includes('[...LEGAL_KINDS]')); // 双真源收敛
+check('S19 parseLocation 为 /legal 无子段提供索引页落点', /if \(!segs\[1\]\) return \{ view: 'legal' \}/.test(routerSrc)); // sitemap 收录的 /legal 不再是 404
+check('S20 运行时 robots 按 INDEXABLE_VIEWS 判定私域不收录', app.includes('INDEXABLE_VIEWS.includes(route.view)') && app.includes("noindex,follow")); // 私域页不再误写 index
+check('S21 Legal 组件含合规中心索引页且 locale 生效', legalView.includes("isEn") && legalView.includes('Compliance Center') && legalView.includes("if (!kind)")); // 索引页 + 语言切换
+check('S22 合规页占位段落视觉区分（不编造条款）', legalView.includes('legal-todo') && legalView.includes("待补充")); // 占位可见但不冒充承诺
 
 // ---------- ③ 静态托管平台安全头 ----------
 const SECURITY_KEYS = ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy']; // 保守四项（不含 CSP：构建期 hash 仅生产 nginx 可套用）

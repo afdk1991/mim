@@ -413,7 +413,7 @@ systemctl status mim-api; journalctl -u mim-api -n 50    # 服务状态与日志
 
 ### 7.3.2 合规页 / 举报回看 / 备案选项运维（2026-11-25 新增）
 
-- **合规静态页**：`/legal/privacy`、`/legal/terms`、`/legal/refund`、`/legal/help` 为前端 SPA 路由，服务端 `/* → /index.html` 通配即可，无独立后端页面；正文为骨架占位，正式条款由法务复核后在 `apps/web/src/views/Legal.tsx` 的 `meta` 表补章节与正文。
+- **合规静态页**：`/legal`（合规中心索引页，2026-12-01 新增）、`/legal/privacy`、`/legal/terms`、`/legal/refund`、`/legal/help` 为前端 SPA 路由，服务端 `/* → /index.html` 通配即可，无独立后端页面；正文为骨架占位，正式条款由法务复核后在 `apps/web/src/views/Legal.tsx` 的 `DOCS` 常量（非 `meta` 表）补章节与正文。
 - **我的举报端点**：`GET /api/v1/community/reports/mine` 为私密读，匿名 401 `AUTH_UNAUTHORIZED`；只回当前登录用户本人提交的单据，与既有运营侧举报列表（`/admin/reports`）权限边界不同；冒烟可对照 `GET /community/threads` 公开 200 与该端点匿名 401。
 - **备案号选项**：`beian_icp`（ICP 备案号文本）、`beian_police`（公安备案号文本，留空不渲染公安链接）存 `site_settings` 单条 JSON（key `options`），`publicRead` 随 `GET /api/v1/site/options` 公开；后台「站点选项 → 备案信息」分组可改、可单键恢复默认；留空即不在页脚展示备案整块。
 - **404 口径**：未知路径由前端路由渲染独立 404 视图，不代表 nginx 返回 404 状态码（SPA 托管服务端恒 200 + index.html）；校验前端渲染落点即可，不要把服务端状态码当作 404 判定。

@@ -52,7 +52,7 @@ const SEGMENT_VIEWS: ReadonlyMap<string, AppView> = new Map(
 // 改名前的旧路径段：线上旧链接、旧书签与外部引用仍需可达，
 // 命中后由 resolveSegment 原地改写为新路径（等价 301，不新增历史记录）。
 // 本表收录两类旧别名：段名改过的旧链接，以及 2026-11-15 起并入社区的独立页面旧地址。
-// 其余已下线模块的旧段不登记，统一按未知路径回落社区，避免把用户送回已删除页面。
+// 其余已下线模块的旧段不登记，统一按未知路径落独立 404 视图，避免把用户送回已删除页面。
 const LEGACY_SEGMENTS: Readonly<Record<string, AppView>> = {
   login: 'login', // 旧：登录 → signin
   profile: 'account', // 旧口径：个人中心 → account（新增视图同时兼容曾用名）
@@ -67,7 +67,8 @@ const LEGACY_SEGMENTS: Readonly<Record<string, AppView>> = {
 }; // 代码块结束
 
 // 旧地址需要落到「带参数的页签」时的补充查询串：目标视图本身不带子路径，
-// 仅靠 LEGACY_SEGMENTS 会落到个人中心首页签，故单独登记查询串，与原有查询串合并。
+// 仅靠 LEGACY_SEGMENTS 会落到目标视图默认页签，故保留此扩展位，与原有查询串合并。
+// 当前为空表：已并入社区的公告 / 资讯 / 更新日志旧地址统一落到社区默认页签，不再强制带 tab 参数。
 const LEGACY_QUERY: Readonly<Record<string, string>> = {}; // 当前无需要补页签参数的旧地址
 
 // 全部视图均为单段路径（如 /community），保证 vite base './' 下相对资源解析正确
@@ -160,7 +161,7 @@ export function parseLocation(): AppRoute {
   if (hashSeg) { // 存在旧 hash 路径
     const hashView = VIEWS.find((v) => v === hashSeg) ?? LEGACY_SEGMENTS[hashSeg] ?? null; // hash 段既可能是新视图名，也可能是旧段别名
     const hashQuery = hashView && LEGACY_QUERY[hashSeg] ? `?${LEGACY_QUERY[hashSeg]}` : ''; // 旧段需要补页签参数的情况
-    // 已知视图落到其新路径，已删除的旧页面统一回退社区
+    // 已知视图落到其新路径，未识别的 hash 段统一回退门户首页
     const target = baseOf() + VIEW_SEGMENTS[hashView ?? 'home'] + hashQuery;
     window.history.replaceState(null, '', target); // 原地改写为路径形式，不新增历史记录
     return { view: hashView ?? 'home' }; // 返回匹配结果或安全回退
@@ -169,8 +170,10 @@ export function parseLocation(): AppRoute {
   // 多段深链接：/pay/return 与 /pay-return 支付回跳承接
   if (segs[0] === 'pay' && segs[1] === 'return') return { view: 'payreturn' };
   if (segs[0] === 'pay-return') return { view: 'payreturn' };
-  // 合规静态页：/legal/<privacy|terms|refund|help>；首段是 legal 但子类型非法时落 404
+  // 合规页：/legal 无子段落「合规中心索引页」；/legal/<kind> 落具体文档；子类型非法时仍落独立 404。
+  // 2026-12-01 修复：sitemap 收录了 /legal 却渲染 404 + noindex，补上真实可访问的索引页落点。
   if (segs[0] === 'legal') {
+    if (!segs[1]) return { view: 'legal' }; // 无子段：合规中心索引页（sub 为空，供 Legal 组件渲染入口清单）
     const kind = LEGAL_KINDS.includes(segs[1] as LegalKind) ? (segs[1] as LegalKind) : null; // 校验子类型
     return kind ? { view: 'legal', sub: kind } : { view: 'notfound' }; // 合法进合规页，非法子路径落独立 404
   }

@@ -20,6 +20,7 @@ import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + �
 import { useDialogTrap } from '../a11y'; // 弹窗焦点陷阱：Tab 循环 + Esc 关闭 + 焦点归还
 import { currentSiteOptions } from '../site-options'; // 站点选项：搜索占位、热词与默认排序口径
 import { pushSearchHistory } from '../lib/local-prefs.js'; // 本地偏好：搜索历史 LRU 记录
+import { APPROVAL_SUSPENDED_NOTICE } from '../lib/moderation-approval.js'; // 举报 / 申诉审批挂起文案
 import { // 社区补齐端点
   boardReports,
   createReport,
@@ -29,7 +30,6 @@ import { // 社区补齐端点
   moderateThread,
   notifications,
   replyLockedOf,
-  resolveReport,
   searchThreads,
   trendingThreads,
   updateThread,
@@ -502,19 +502,6 @@ export function ModerationPanel(props: { // 举报处理
 
   useEffect(() => { setStatus('open'); void load('open'); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [props.boardSlug, props.locale]);
 
-  async function act(id: string, action: 'dismiss' | 'hide_thread' | 'delete_post') { // 处理一条
-    setBusy(true); // 防重复
-    try { // 捕获权限错误
-      await resolveReport(id, action); // 服务端同时回执举报人
-      props.onNotice(action === 'dismiss' ? '已忽略该举报' : action === 'hide_thread' ? '帖子已隐藏' : '回复已删除'); // 提示
-      await load(status); // 刷新当前队列
-    } catch (err) { // 失败提示
-      props.onError(err); // 统一错误
-    } finally { // 解锁
-      setBusy(false); // 恢复按钮
-    } // 结束
-  } // 函数结束
-
   return (
     <div className="mim-cm-moderation">
       <div className="mim-cm-search-row">
@@ -525,6 +512,7 @@ export function ModerationPanel(props: { // 举报处理
         ))}
         <span className="mim-cm-hint">共 {total} 条</span>
       </div>
+      <p className="mim-cm-hint" role="status">{APPROVAL_SUSPENDED_NOTICE}</p>{/* 审批挂起：队列只读，不渲染处置按钮 */}
       {error && ( // 举报队列错误条：重试按当前状态重新拉取工作台
         <p className="mim-cm-error" role="status">
           {error}
@@ -539,13 +527,6 @@ export function ModerationPanel(props: { // 举报处理
           </div>
           <strong>{item.thread_title || item.target_id}</strong>
           {item.detail && <p>{item.detail}</p>}
-          {status === 'open' && (
-            <div className="mim-cm-actions">
-              <button type="button" disabled={busy} onClick={() => void act(item.id, 'dismiss')}>忽略</button>
-              {item.target_type === 'thread' && <button type="button" className="is-danger" disabled={busy} onClick={() => void act(item.id, 'hide_thread')}>隐藏帖子</button>}
-              {item.target_type === 'post' && <button type="button" className="is-danger" disabled={busy} onClick={() => void act(item.id, 'delete_post')}>删除回复</button>}
-            </div>
-          )}
         </div>
       ))}
       {!error && items.length > 0 && items.length < total && ( // 队列仍有下一页时给加载更多入口

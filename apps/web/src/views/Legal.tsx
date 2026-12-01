@@ -1,5 +1,5 @@
 // 合规静态页：隐私政策 / 用户协议 / 退款售后 / 帮助中心四个结构化骨架页
-import { navigatePath, baseOf } from '../router'; // 站内深链接跳转与挂载前缀
+import { navigatePath, baseOf, legalPath } from '../router'; // 站内深链接跳转、挂载前缀与合规深链接生成
 import type { LegalKind } from '../router'; // 仅类型导入：合规页子类型
 import type { Locale } from '@mim/i18n'; // 仅类型导入：语言枚举
 import { EmptyState } from '../empty-state'; // 未配置正文时的空态兜底，避免白屏
@@ -204,19 +204,77 @@ const DOCS: Record<LegalKind, LegalDoc> = {
   }, // 帮助中心文档结束
 }; // 文档清单结束
 
-/** 合规页入参：语言 + 当前子类型 */
+/** 合规页入参：语言 + 可选子类型（为空时渲染合规中心索引页） */
 interface LegalProps {
-  locale: Locale; // 当前语言（本批文案以中文为主，英文占位后续补词典）
-  kind: LegalKind; // 合规页子类型：决定渲染哪一篇骨架
+  locale: Locale; // 当前语言：驱动索引页标题、目录标签与状态提示的中英切换（正文条款仍以中文为准）
+  kind?: LegalKind; // 合规页子类型：为空渲染 /legal 索引页，有值渲染对应文档骨架
 } // 入参结构结束
 
-/** 合规静态页组件：按子类型渲染标题、生效日期行与分节骨架，底部标注骨架性质 */
-export function Legal({ kind }: LegalProps) {
-  const doc = DOCS[kind]; // 取当前子类型对应的文档骨架
+/** 合规中心索引项：四篇文档的一句话覆盖范围说明，只描述范围不写任何法律承诺 */
+const INDEX_ITEMS: ReadonlyArray<{ kind: LegalKind; summary: string }> = [
+  { kind: 'privacy', summary: '本站收集、使用、存储与删除哪些信息，以及你可用的数据导出与账号注销入口。' }, // 隐私政策
+  { kind: 'terms', summary: '账号使用规范、内容与知识产权、交易权益、违规处置与协议变更的结构说明。' }, // 用户协议
+  { kind: 'refund', summary: '虚拟 / 实物商品退款分档、退款路径与服务费、受理时限及争议处理入口。' }, // 退款售后
+  { kind: 'help', summary: '发帖、举报、查看处理结果、导出数据与注销账号等常见操作的真实入口指引。' }, // 帮助中心
+]; // 索引清单结束
+
+/** 合规页组件：无子类型渲染合规中心索引页；有子类型渲染标题、生效日期行与分节骨架 */
+export function Legal({ locale, kind }: LegalProps) {
+  const isEn = locale === 'en-US'; // 语言开关：统一驱动静态文案，修复此前 locale 入参完全未使用的问题
+  // 合规中心索引页：/legal 无子段时的真实落点，列出四篇文档入口，避免 sitemap 收录的页面渲染 404
+  if (!kind) {
+    return (
+      <article className="legal-page" id="legal-main"> {/* 合规页根容器：锚点供全站「跳至主内容」入口定位 */}
+        {/* 页头：合规中心标题 + 公开范围说明 */}
+        <header className="legal-head">
+          <h1>{isEn ? 'Compliance Center' : '合规中心'}</h1> {/* 页面主标题：按语言切换 */}
+          <p className="legal-meta">{isEn ? 'Public documents · no sign-in required' : '公开文档 · 无需登录即可查阅'}</p> {/* 公开范围说明 */}
+        </header>
+        {/* 索引说明：明确四篇文档均为结构骨架，正式条款待法务复核 */}
+        <p className="legal-intro">
+          {isEn
+            ? 'The documents below are public and anonymously readable. They are structural drafts; formal clauses will be published after legal review, and items marked as pending are not commitments.'
+            : '以下文档均可匿名查阅。当前为结构骨架，正式条款待法务复核后发布；页面中标注「待补充」的事项尚未确认，不构成承诺。'}
+        </p> {/* 索引说明结束 */}
+        {/* 四篇文档入口卡片：点击走 legalPath 深链接，避免 go() 忽略 sub 造成死循环 */}
+        <div className="legal-index">
+          {INDEX_ITEMS.map((item) => (
+            <article className="legal-index-card" key={item.kind}> {/* 单篇文档入口卡片 */}
+              <h2>{DOCS[item.kind].title}</h2> {/* 文档标题：复用 DOCS 单一真源 */}
+              <p>{item.summary}</p> {/* 一句话覆盖范围说明 */}
+              <button type="button" className="btn primary" onClick={() => navigatePath(legalPath(item.kind))}>
+                {isEn ? 'Read document' : '查看文档'}
+              </button> {/* 深链接跳转：写地址栏并广播路由事件 */}
+            </article>
+          ))}
+        </div>
+        {/* 骨架性质显式标记：索引页同样声明，避免访客误认为条款已生效 */}
+        <footer className="legal-note">
+          {isEn ? 'Structural drafts only. Formal clauses pending legal review.' : '本页为文档索引；四篇正文均为结构骨架，正式条款待法务复核后发布。'}
+        </footer>
+        {/* 局部样式：索引卡片网格 + 目录链接，独立文件不污染全局表 */}
+        <style>{`
+          .legal-index { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: var(--sp-3, 12px) 0; }
+          .legal-index-card { padding: 16px; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; }
+          .legal-index-card h2 { margin: 0 0 8px; font-size: var(--fs-md, 1rem); }
+          .legal-index-card p { margin: 0 0 12px; color: var(--text-muted); font-size: var(--fs-sm); }
+          .legal-toc { display: flex; flex-wrap: wrap; gap: 10px; margin: var(--sp-3, 12px) 0; }
+          .legal-toc a { font-size: var(--fs-sm); color: var(--text-muted); text-decoration: none; }
+          .legal-toc a:hover { color: inherit; text-decoration: underline; }
+          .legal-todo { color: var(--text-muted, #6b7280); font-style: italic; }
+        `}</style>
+      </article>
+    );
+  } // 索引页分支结束
+  const doc = DOCS[kind]; // 取当前子类型对应的文档骨架（kind 已由上方分支收窄为非空）
   // 子类型未登记时走空态：不白屏，提示正文待发布
   if (!doc) {
     return <EmptyState kind="set" title="内容待发布" hint="该页面正文尚未配置。" />; // 空态兜底渲染
   } // 空态分支结束
+  // 跳到合规中心索引页：子路径部署下链接仍然正确
+  function goIndex(): void {
+    navigatePath(baseOf() + 'legal'); // 写地址栏并广播路由事件
+  } // goIndex 结束
   // 跳到社区：复用路由挂载前缀，子路径部署下链接仍然正确
   function goCommunity(): void {
     navigatePath(baseOf() + 'community'); // 写地址栏并广播路由事件
@@ -233,31 +291,34 @@ export function Legal({ kind }: LegalProps) {
         <p className="legal-meta">生效日期：{doc.effective_date ?? '待补充：法务复核后填写正式生效日期'}　·　最近更新：待补充（正式版本号与更新日期以发布说明为准）</p> {/* 生效日期 / 更新时间行：无版本源时显式占位，不写死日期 */}
       </header>
 
-      {/* 章节锚点目录：长文快速跳转，锚点与下方分节 id 一一对应 */}
+      {/* 章节锚点目录：长文快速跳转，锚点与下方分节 id 一一对应；标签按语言统一，不再中英混用 */}
       {doc.sections.length > 1 && (
-        <nav className="legal-toc" aria-label={kind === 'help' ? '本页目录' : 'On this page'}>
+        <nav className="legal-toc" aria-label={isEn ? 'On this page' : '本页目录'}>
           {doc.sections.map((section, index) => (
             <a key={section.heading} href={`#legal-section-${index}`}>{section.heading}</a>
           ))}
         </nav>
       )}
 
-      {/* 分节骨架：逐节渲染标题与段落，占位行原样保留以便后续补写 */}
+      {/* 分节骨架：逐节渲染标题与段落；「待补充」占位段落用 legal-todo 视觉区分，不编造条款 */}
       {doc.sections.map((section, index) => (
         <section className="legal-section" id={`legal-section-${index}`} key={section.heading}> {/* 单个分节：锚点供目录跳转 */}
           <h2>{section.heading}</h2> {/* 分节标题 */}
           {section.paragraphs.map((paragraph, pIndex) => (
-            <p key={pIndex}>{paragraph}</p> // 单条正文段落
+            <p key={pIndex} className={paragraph.includes('待补充') ? 'legal-todo' : undefined}>{paragraph}</p> // 占位段落斜体弱化，正文段落原样
           ))}
         </section>
       ))}
-      {/* 帮助中心直达入口：对应上方「发帖 / 导出 / 注销」小节提到的真实视图 */}
-      {kind === 'help' && (
-        <div className="legal-actions"> {/* 帮助中心操作行 */}
-          <button type="button" className="btn primary" onClick={goCommunity}>进入社区</button> {/* 直达社区视图 */}
-          <button type="button" className="btn ghost" onClick={goAccount}>前往个人中心</button> {/* 直达个人中心视图 */}
-        </div>
-      )}
+      {/* 操作行：返回合规中心始终可用；帮助中心另给社区 / 个人中心直达入口 */}
+      <div className="legal-actions"> {/* 合规页操作行 */}
+        <button type="button" className="btn ghost" onClick={goIndex}>{isEn ? 'Back to Compliance Center' : '返回合规中心'}</button> {/* 回索引页 */}
+        {kind === 'help' && (
+          <>
+            <button type="button" className="btn primary" onClick={goCommunity}>进入社区</button> {/* 直达社区视图 */}
+            <button type="button" className="btn ghost" onClick={goAccount}>前往个人中心</button> {/* 直达个人中心视图 */}
+          </>
+        )}
+      </div>
       {/* 骨架性质显式标记：提示当前条款未经法务复核，占位项不构成承诺 */}
       <footer className="legal-note">
         本文为结构骨架，正式条款待法务复核后发布；页面中标注「待补充」的事项尚未确认，不构成承诺。
@@ -267,6 +328,7 @@ export function Legal({ kind }: LegalProps) {
         .legal-toc { display: flex; flex-wrap: wrap; gap: 10px; margin: var(--sp-3, 12px) 0; }
         .legal-toc a { font-size: var(--fs-sm); color: var(--text-muted); text-decoration: none; }
         .legal-toc a:hover { color: inherit; text-decoration: underline; }
+        .legal-todo { color: var(--text-muted, #6b7280); font-style: italic; }
       `}</style>
     </article>
   );

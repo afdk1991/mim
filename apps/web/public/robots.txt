@@ -4,8 +4,10 @@
 User-agent: *
 Allow: /
 Disallow: /account
+Disallow: /chat
 Disallow: /checkout
 Disallow: /pay-return
+Disallow: /pay/return
 Disallow: /signin
 Disallow: /not-found
 Disallow: /api/

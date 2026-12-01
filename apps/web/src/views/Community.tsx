@@ -67,8 +67,7 @@ import { isPinned, postReply, replyLockedOf, threadDetail } from '../api/communi
 import { // 申诉通道 + 关注板块 + 成长规则客户端（2026-11-25 批次）
   listMyAppeals, // 本人申诉列表
   createAppeal, // 提交申诉
-  listAdminAppeals, // 后台申诉队列
-  reviewAppeal, // 受理 / 驳回申诉
+  listAdminAppeals, // 后台申诉队列（只读）
   myFollowedBoards, // 本人关注板块清单
   type AppealItem, // 申诉条目类型
   type AdminAppealItem, // 后台队列条目类型
@@ -82,6 +81,7 @@ import { CommunityAssets } from './CommunityAssets'; // 付费资产列表 / 详
 import { CommunityGuideBar, GrowthRulesPanel, ReferralGuestPanel, ShopGuestNote, WalletGuestPanel } from './CommunityGuides'; // 八大板块指南条 / 匿名访客面板 / 成长规则公开小节
 import { ContentDetail, RichBody } from './ContentDetail'; // 资讯条目详情页与富文本正文渲染
 import { EmptyState } from '../empty-state'; // 空态共享组件：插图 + 标题 + 说明 + 操作槽位
+import { APPROVAL_SUSPENDED_NOTICE } from '../lib/moderation-approval.js'; // 举报 / 申诉审批挂起文案
 import { currentQuery, navigatePath, pathOf, usePathSegments } from '../router'; // 多段深链接解析与站内导航
 
 interface Props { // 接口 Props：约束对象的字段与类型形态
@@ -197,8 +197,7 @@ export function Community({ locale, hasSession = false, onRequireLogin }: Props)
   const [appealSubmitted, setAppealSubmitted] = useState(false); // 提交成功回执态：展示「已提交，7 天内受理」
   // ── 后台申诉队列（content:write）──
   const [adminAppealsOpen, setAdminAppealsOpen] = useState(false); // 申诉队列面板展开态
-  const [adminAppeals, setAdminAppeals] = useState<AdminAppealItem[]>([]); // 待处理 / 已结案队列
-  const [appealNotes, setAppealNotes] = useState<Record<string, string>>({}); // 每条申诉独立的处理说明草稿
+  const [adminAppeals, setAdminAppeals] = useState<AdminAppealItem[]>([]); // 待处理 / 已结案队列（只读）
 
   const [products, setProducts] = useState<ShopProduct[]>([]); // 赋值：更新变量 const 的取值
   const [orders, setOrders] = useState<UnifiedOrder[]>([]); // 赋值：更新变量 const 的取值
@@ -253,20 +252,6 @@ export function Community({ locale, hasSession = false, onRequireLogin }: Props)
       setAppealBusy(false); // 释放提交中状态
     }
   } // submitAppeal 结束
-
-  /** 后台受理 / 驳回：随附处理说明提交，成功后刷新队列并提示结果 */
-  async function submitAppealReview(id: string, decision: 'accept' | 'reject') {
-    const note = (appealNotes[id] ?? '').trim(); // 处理说明可取空，后端落默认回执文案
-    try {
-      await reviewAppeal(id, decision, note); // 调后台流转接口
-      setAppealNotes((prev) => { const next = { ...prev }; delete next[id]; return next; }); // 清掉该行说明草稿
-      const data = await listAdminAppeals(); // 刷新队列顺序与状态
-      setAdminAppeals(data.items);
-      setNotice(decision === 'accept' ? '已受理申诉' : '已驳回申诉'); // 操作结果提示
-    } catch (err) {
-      setError(errorText(locale, err)); // 无权限 / 单据已结案等错误本地化展示
-    }
-  } // submitAppealReview 结束
 
   /** 切换页签：八个板块都允许匿名进入，数据类面板各自决定登录后的可见范围 */
   function switchTab(next: Tab) {
@@ -1528,24 +1513,17 @@ export function Community({ locale, hasSession = false, onRequireLogin }: Props)
             </div>
           )}
 
-          {/* 后台申诉队列：content:write 权限由后端校验；待处理优先、先申诉先受理，处理动作写审计并回执申诉人 */}
+          {/* 后台申诉队列：审批写动作已挂起，仅保留只读查看；用户侧提交与状态回执不受影响 */}
           {adminAppealsOpen && (
             <div className="community-appeals">
-              <div className="community-section-head"><div><h3>申诉队列</h3><p>待处理优先，先申诉先受理；受理 / 驳回均写审计并回执申诉人。</p></div></div>
-              {adminAppeals.length === 0 && <EmptyState kind="set" title="暂无待处理申诉" />}
+              <div className="community-section-head"><div><h3>申诉队列（只读）</h3><p>{APPROVAL_SUSPENDED_NOTICE}</p></div></div>
+              {adminAppeals.length === 0 && <EmptyState kind="set" title="暂无申诉记录" />}
               {adminAppeals.map((item) => (
                 <article key={item.id} className="community-favorite-row">
                   <span>{item.user_name ?? item.user_id} · {item.target_type === 'reply' ? '回复' : '帖子'} · {APPEAL_STATUS_LABEL[item.status]}</span>
                   <strong>{item.thread_title ?? item.post_excerpt ?? item.target_id}</strong>
                   <em>申诉理由：{item.reason}</em>
                   {item.handled_note && <span>处理说明：{item.handled_note}</span>}
-                  {item.status === 'pending' && (
-                    <div className="community-inline-form">
-                      <input value={appealNotes[item.id] ?? ''} onChange={(e) => setAppealNotes({ ...appealNotes, [item.id]: e.target.value })} placeholder="处理说明（可选）" />
-                      <button type="button" onClick={() => void submitAppealReview(item.id, 'accept')}>受理</button>
-                      <button type="button" className="is-danger" onClick={() => void submitAppealReview(item.id, 'reject')}>驳回</button>
-                    </div>
-                  )}
                 </article>
               ))}
             </div>

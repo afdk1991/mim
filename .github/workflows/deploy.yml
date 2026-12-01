@@ -64,6 +64,11 @@ jobs:
       - name: 版本号校验（铁律四）
         run: node scripts/version-check.mjs
 
+      # SEO 静态层一致性：robots / sitemap / canonical 真源 / 运行时收录口径 / 安全头。
+      # 2026-12-01 接入：此前只在本地 check:full 运行，CI 不跑，S09 等断言被破坏仍可上线。
+      - name: SEO 静态层一致性校验（verify-seo）
+        run: node scripts/verify-seo.mjs
+
       - name: 类型检查
         run: pnpm -r typecheck
 
@@ -73,6 +78,10 @@ jobs:
       # 前端测试：纯函数归一化 / 会话结构校验 + jsdom 内组件级渲染（封面 srcSet、占位兜底、深链接与购买状态机）
       - name: 前端测试（纯函数 + 组件级）
         run: pnpm --filter @mim/web test
+
+      # 后台测试：API 信封 / 凭证 / 查询串 / 审批挂起边界（零组件依赖，node 环境）
+      - name: 后台测试（API 客户端纯函数）
+        run: pnpm --filter @mim/admin test
 
       - name: 前端构建
         run: pnpm --filter @mim/web build

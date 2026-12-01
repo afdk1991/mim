@@ -33,8 +33,8 @@ import type { SiteOptions } from './site-options';
 import { FloatingActions } from './FloatingActions';
 // 全站错误边界：兜住子树渲染期异常，给「重试 / 回首页」兜底 UI，不吞接口错误
 import { ErrorBoundary } from './error-boundary';
-// SEO 规范链接：由 App 在路由变化时按真实地址写入 canonical，兑现 vite.config seoPlugin 的注释承诺
-import { canonicalUrl } from './lib/seo';
+// SEO 规范链接与可索引视图清单：App 按真实地址写 canonical，并按公开/私域口径写运行时 robots meta
+import { canonicalUrl, INDEXABLE_VIEWS } from './lib/seo';
 
 // 路由级懒加载：每个视图独立 chunk，进入对应路由时才下载执行；命名导出经 then 适配为默认导出
 const Profile = lazy(() => import('./views/Profile').then((m) => ({ default: m.Profile }))); // 个人中心（资料 / 账号与设置）
@@ -124,7 +124,7 @@ function writeLocalFrontLocale(locale: Locale): void {
 export function App() {
   // 会话状态：初始值从 localStorage 恢复（api.ts 已做结构校验），实现刷新后保持登录
   const [session, setLocalSession] = useState<Session | null>(getSession());
-  // 当前视图由地址栏路径驱动（对外路径段为模块功能名称，如 /community）：根路径与未知路径经 parseLocation 回落到社区
+  // 当前视图由地址栏路径驱动（对外路径段为模块功能名称，如 /community）：根路径落门户首页，未知路径落独立 404
   const [route, go] = useAppRoute(); // go 为统一跳转入口，所有导航按钮都改用它（pushState 写入 /<模块功能名>）；未知路径由 parseLocation 落到独立 404 视图
   // 登录提示：null 默认无提示，expired 为登录态失效后的重登说明
   const [gateNotice, setGateNotice] = useState<'expired' | null>(null);
@@ -324,17 +324,22 @@ export function App() {
       : navItems.find((item) => item.view === route.view)?.label ?? extraPageLabels[route.view];
     document.title = pageLabel ? `${pageLabel} - Mim` : tagline; // 首页 / 社区按站点全称；其余视图（含独立 404）取各自标签
     // canonical：按当前真实视图写入规范链接，避免 SPA 多路由都被静态 meta 指向首页。
-    // 404 视图写 noindex，防止搜索引擎收录错误页；其余视图恢复 index / follow。
+    // 合规页按 sub 追加 /<kind>，使四个子页各自指向自身（此前统一归一到 /legal 造成重复内容）。
     let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]'); // 复用已存在的 link，避免重复节点
     if (!link) { // 首次写入时创建
       link = document.createElement('link'); // 新建 link 元素
       link.rel = 'canonical'; // 声明为规范链接
       document.head.appendChild(link); // 挂到 head
     } // 创建结束
-    link.href = canonicalUrl(route.view, window.location.origin, baseOf()); // 写入规范地址（首页指向根，其余用真实段）
+    link.href = canonicalUrl(route.view, window.location.origin, baseOf(), route.sub); // 写入规范地址（合规子页带 sub）
     const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]'); // 复用 seoPlugin 注入的 robots meta
-    if (robots) robots.content = route.view === 'notfound' ? 'noindex,nofollow' : 'index,follow,max-image-preview:large'; // 404 不收录，其余恢复收录
-  }, [route.view, locale, navItems]); // 视图 / 语言 / 后台导航文案变化时同步标题与 canonical
+    // 运行时收录口径与静态层 INDEXABLE_VIEWS 对齐：仅公开静态页可索引，私域 / 交互页不收录，404 不收录且不跟随。
+    if (robots) { // meta 存在才写，避免空引用
+      if (route.view === 'notfound') robots.content = 'noindex,nofollow'; // 404 不收录、不跟随
+      else if (INDEXABLE_VIEWS.includes(route.view)) robots.content = 'index,follow,max-image-preview:large'; // 公开静态页恢复收录
+      else robots.content = 'noindex,follow'; // 私域 / 交互页不收录，但允许跟随站内链接
+    } // robots 分支结束
+  }, [route.view, route.sub, locale, navItems]); // 依赖含 route.sub：合规子页站内切换时 canonical 同步更新
   // 合并后的二级入口：被收进上级的页面不再占侧栏。
   // 2026-11-15 访客收敛：社区页顶部不再挂「圈子（成员制社群）」「部署汇总（N 个部署项）」，
   // 两者属于内部命名 / 运维条目数，入口改由社区页内对应板块承载；仅在二级页给一条「返回社区」。
@@ -352,7 +357,8 @@ export function App() {
   const needsSession =
     route.view === 'account' ||
     route.view === 'checkout' || // 收银台按支付意图查单，需令牌
-    route.view === 'payreturn'; // 回跳页按意图编号查单，需令牌
+    route.view === 'payreturn' || // 回跳页按意图编号查单，需令牌
+    route.view === 'chat'; // IM 会话同样需令牌：纳入门禁卡片口径，避免未登录直达瞬时空白
 
   // 登录守卫（2026-11-15）：需要身份的页面未登录时落到 /signin，登录成功后回到原目标。
   // 单点集中在此，页面自身不再各写一遍；/admin 由后台自己的管理员校验承接，必须排除。
@@ -448,8 +454,8 @@ export function App() {
         {route.view === 'checkout' && authedSession && <Checkout locale={locale} />}{/* 收银台视图 */}
         {/* 支付回跳承接：/pay-return?intent=...，成功 / 处理中 / 失败三态 */}
         {route.view === 'payreturn' && authedSession && <PaymentReturn locale={locale} />}{/* 支付回跳视图 */}
-        {/* 合规静态页：隐私政策 / 用户协议 / 退款售后 / 帮助中心，匿名可读 */}
-        {route.view === 'legal' && <Legal locale={locale} kind={route.sub ?? 'privacy'} />}{/* 合规页子类型由路由解析结果带入 */}
+        {/* 合规页：/legal 无子段渲染合规中心索引页，/legal/<kind> 渲染对应文档，均匿名可读 */}
+        {route.view === 'legal' && <Legal locale={locale} kind={route.sub} />}{/* sub 为空时由 Legal 组件渲染索引页，不再缺省兜底到隐私政策 */}
         {/* 独立 404：未知路径落点，提供回首页 / 去社区两个出口 */}
         {route.view === 'notfound' && <NotFound onNavigate={(view) => go({ view })} />}{/* 404 视图结束 */}
         {/* 未登录且该视图需要身份：守卫会把用户送到 /signin，这里只留瞬时占位，不发起建号请求 */}

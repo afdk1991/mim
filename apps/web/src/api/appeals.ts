@@ -11,6 +11,7 @@
  */
 
 import { request } from './request.js'; // 统一请求出口：鉴权 / 幂等 / 错误信封
+import { ensureApprovalEnabled } from '../lib/moderation-approval.js'; // 审批挂起闸门：写调用统一拒绝
 
 /** 申诉对象类型：帖子 / 回复（与后端 target_type 枚举一致） */
 export type AppealTargetType = 'thread' | 'reply';
@@ -116,8 +117,9 @@ export function listAdminAppeals(): Promise<{ items: AdminAppealItem[]; total: n
   return request<{ items: AdminAppealItem[]; total: number }>('/admin/appeals'); // GET 只读
 } // listAdminAppeals 结束
 
-/** 受理 / 驳回申诉：decision=accept 成立，reject 驳回；note 为随回执的处理说明 */
+/** 受理 / 驳回申诉：审批已挂起，保留端点封装但调用直接拒绝，防止绕过只读 UI */
 export function reviewAppeal(id: string, decision: 'accept' | 'reject', note: string): Promise<{ ok: boolean; id: string; status: AppealStatus }> { // 回处理结果状态
+  ensureApprovalEnabled(); // 审批挂起期直接抛错，不发写请求
   return request<{ ok: boolean; id: string; status: AppealStatus }>(`/admin/appeals/${encodeURIComponent(id)}`, { // 路径参数编码防注入
     method: 'PUT', // 写操作
     body: { decision, note }, // 决策 + 处理说明

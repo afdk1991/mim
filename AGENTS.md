@@ -1567,3 +1567,70 @@ _本文件由用户于 2026-11-01 立规，2026-11-03 增补铁律六、七，20
 2. **SEO 校验门禁**：新增 `scripts/verify-seo.mjs`（14 项零依赖断言，只读不联网）——robots/sitemap 结构与收录口径、`lib/seo.ts` 单一真源被 App 消费、404 noindex、三平台安全头四项齐全且无硬编码 CSP；注册 `verify:seo` 并接入 `check:full`。
 3. **验证**：`verify-seo` 14/14 PASS；`check:full` 全绿（含新增项）；web 构建确认 `_headers` 进 dist。
 4. **同步清单（铁律七）**：新增 `scripts/verify-seo.mjs`、`apps/web/public/_headers`；修改 `netlify.toml`、`vercel.json`、`package.json`（scripts + check:full）、`README.md`（校验命令段）、本段 §9.46。**不涉及**：版本号（未改 semver）、生产 nginx 配置（已完整，不动）、CSP hash（未重新生成，静态头不含 CSP）、数据库 schema、后端路由。
+
+---
+
+## §9.47 后台测试基建补齐 + 举报 / 申诉审批挂起（2026-12-01）
+
+> 本段按用户本轮三条指令收口：线上 robots.txt / sitemap 原样取证、admin 零测试补齐并首跑、举报与申诉审批统一挂起。未改 semver（无新功能模块，属基建与边界收口）。
+
+1. **线上 SEO 资产取证**：`curl --noproxy '*' https://zy.laal.top/robots.txt` 与 `/sitemap.xml` 均 **200**；robots 声明 Sitemap 并 Disallow `account / checkout / pay-return / signin / not-found / api/`；sitemap 收录 8 条公开 URL（首页 / 社区 / 圈子 / 合规首页 + privacy / terms / refund / help），与 `verify-seo` 14/14 一致。
+2. **admin 测试基建**：`apps/admin/package.json` 新增 `test: vitest run` 与 devDep `vitest ^4.1.12`（复用 monorepo 已锁版本，无新增第三方家族）；`pnpm-lock.yaml` importer 同步。新增 `src/api.test.ts`（10 例：错误信封 / 凭证存储 / 头注入 / 401 通知）、`src/api-ops.test.ts`（6 例：只读队列查询串 + 审批写函数缺位）、`src/theme.test.ts`（5 例：明暗偏好与存储降级）。首跑 **3 文件 / 21 例全过**；根 `package.json` 增 `test:admin`，CI `deploy.yml` 质量门禁增后台测试步骤。
+3. **审批挂起**：新增 `apps/web/src/lib/moderation-approval.ts` 单一真源（常量 + 文案 + `approvalActionsDisabled()` / `ensureApprovalEnabled()`），新增 5 例测试。`Community.tsx` 申诉队列改只读并去掉受理 / 驳回按钮与处理说明草稿；`CommunityMore.tsx` 举报队列改只读并去掉忽略 / 隐藏 / 删除按钮；`api/appeals.ts` 的 `reviewAppeal` 与 `api/community.ts` 的 `resolveReport` 在挂起期同步抛错且不发请求。后端契约端点与测试保留，供未来复用；用户侧举报 / 申诉提交与只读队列不受影响。
+4. **本地门禁**：`pnpm -r typecheck` 5/5 0 错；`@mim/api` 67/614、`@mim/web` 18/114、`@mim/admin` 3/21 全过；`check` / `check:full` / `comment-check --strict` / `verify-seo` 14/14 / `verify-deployments` 55/55 / `gap-scan` PASS；web / admin / api 三套构建 0。
+5. **同步清单（铁律七）**：新增 5 个测试 / 开关文件；修改 `apps/admin/package.json`、`apps/web/src/api/appeals.ts`、`apps/web/src/api/community.ts`、`apps/web/src/views/Community.tsx`、`apps/web/src/views/CommunityMore.tsx`、`package.json`、`pnpm-lock.yaml`、`.github/workflows/deploy.yml`、本段与 README。**不涉及**：版本号、数据库 schema、后端路由与环境变量；本轮仅本地验证，未执行远程同步或生产部署。
+
+---
+
+## §9.48 系统性页面审计 + SEO 契约修复 + CI 门禁补强（2026-12-01）
+
+> 按用户「全量重构 + 统一交互质量 + 修复发现的问题 + 部署上线 + 逐项线上验证」指令，调度两个只读审计子智能体完成全量页面盘点与独立复核。结论：项目为 V0.0.24-preview 生产成熟系统（Web 20 视图 / Admin 23 视图 / 10 条路由 / 43 个可渲染模块），**不推倒重写**，执行审计后精准修复 + 门禁补强 + 双远端同步 + 生产部署取证。§9.45–§9.47 历史原文按铁律三原样保留，本段为覆盖段。
+
+### 审计结论（14 项问题，🔴3 / 🟡8 / 🟢3）
+
+| 级别 | 编号 | 问题 | 本轮处置 |
+|---|---|---|---|
+| 🔴 | R1 | `sitemap.xml` 收录 `/legal`，但 `parseLocation` 对无子段返回 404 + noindex | ✅ 修复：新增合规中心索引页真实承接 |
+| 🔴 | R2 | 四个合规子页 canonical 全指向 `/legal`（当时的 404 页） | ✅ 修复：`canonicalUrl` 加第 4 参 `sub`，一页一 URL |
+| 🔴 | R3 | 合规页正文为「待补充」骨架，被 sitemap 主动收录 | 🟡 收敛：不编造法律条款；索引页与文档页显式声明骨架性质、占位段落 `legal-todo` 视觉弱化、保留 `body>200` e2e 断言；**正式条款待法务复核（遗留项，见待确认清单）** |
+| 🟡 | Y1 | `/chat` 未 Disallow，运行时却写 index,follow | ✅ robots 补 `/chat`；运行时按 `INDEXABLE_VIEWS` 写 `noindex,follow` |
+| 🟡 | Y2 | `Legal` 的 `locale` 入参完全未使用 | ✅ 索引页标题 / 按钮 / 目录标签 / 状态提示按语言切换 |
+| 🟡 | Y3 | 目录 `aria-label` 中英条件混用（help 中文、其余英文） | ✅ 统一按 locale：`本页目录` / `On this page` |
+| 🟡 | Y4 | `PageBuilder.tsx` 11 个 `<button>` 缺 `type` | ✅ 全部补 `type="button"` |
+| 🟡 | Y6 | `chat` 被守卫拦截却未列 `needsSession`，未登录直达瞬时空白 | ✅ 纳入门禁卡片口径 |
+| 🟡 | Y8 | `LEGAL_KINDS` 与 `LEGAL_SEGMENTS` 双真源硬编码 | ✅ `LEGAL_SEGMENTS` 派生自 `LEGAL_KINDS` |
+| 🟢 | G1 | 5 处注释漂移（「回落社区 / 四组 / 15 项 / meta 表」等） | ✅ 订正为「独立 404 / 七组 19 项 / DOCS 常量」 |
+| 🟢 | G2 | `/pay/return` 别名未 Disallow | ✅ robots 新增 `Disallow: /pay/return`（保留原 `/pay-return` 行） |
+| 🟡 | Y5 | `LEGACY_QUERY` 空表但注释承诺页签参数 | ✅ 订正注释口径（当前不强制带 tab） |
+| 🟡 | Y7 | 后台登录页「切换账号」预留占位按钮 | ⏸ 保留（显式标注为预留入口，非缺陷；移除属产品决策） |
+| 🟢 | G3 | 未知路径 canonical 恒写 `/not-found` | ⏸ 保留（已有 `noindex,nofollow` 兜底，影响极小） |
+| — | — | **复核新发现**：`verify-seo` 14 项断言 CI 质量门禁未调用 | ✅ 接入 `deploy.yml` verify 作业 |
+
+### 落地改动
+
+1. **SEO 契约自洽**：`apps/web/src/lib/seo.ts` 的 `canonicalUrl` 增第 4 参 `sub?: LegalKind`（合规子页生成 `/legal/<kind>`）、`sitemapUrls` 复用该拼法、`LEGAL_SEGMENTS` 派生 `LEGAL_KINDS`；`router.ts` 让 `/legal` 无子段落 `{ view:'legal' }`（索引页）、非法子段仍落 404；`App.tsx` 透传 `route.sub` 并把 `sub` 加进 effect 依赖数组（**修独立复核指出的阻断 1/2**）、运行时 robots 按 `INDEXABLE_VIEWS` 三分支判定（保留 404 的 `noindex,nofollow` 以满足 S09，**修阻断 3**）。
+2. **合规中心索引页**：`Legal.tsx` 新增无 `kind` 时渲染「合规中心」（中英标题 + 四篇文档入口卡片 + 骨架声明），入口用 `legalPath` + `navigatePath`（**避开 `hrefOf` 忽略 `sub` 的死循环陷阱**）；文档页补「返回合规中心」、占位段落 `legal-todo` 弱化；`Shell.tsx` 页脚补 `/legal` 入口，索引页不再是孤儿页。
+3. **门禁补强**：`scripts/verify-seo.mjs` 由 14 项扩至 **22 项**（S02 加 `/chat` `/pay/return`；新增 S15–S22 断言覆盖 sub 参数、依赖数组、单一真源、索引页落点、运行时 robots、locale 生效、占位区分）；`.github/workflows/deploy.yml` verify 作业新增 `node scripts/verify-seo.mjs` 步骤。
+4. **测试**：`seo.test.ts` 6→12 例（子页一页一 URL、子路径部署拼接、非合规视图忽略 sub、`LEGAL_SEGMENTS` 派生一致性）；新增 `Legal.test.tsx` 6 例（索引页中英、深链接形态、目录 aria-label、占位区分）；`e2e/specs/legal.spec.ts` 新增 `/legal` 索引页、逐页 canonical、站内切换后 canonical 更新 3 例。
+5. **版本口径（铁律四）**：本轮为缺陷修复 + 页面质量收口，`0.0.24` 不递增，`version-check` PASS；§9.45 已有「合规资产补齐不递增」先例。
+
+### 验证
+
+| 项 | 结果 |
+|---|---|
+| `pnpm -r typecheck` | 5/5 0 错 |
+| `@mim/api` / `@mim/web` / `@mim/admin` 测试 | 67/614、19/123、3/21 全过 |
+| `check:full` / `comment-check --strict` / `gap-scan` / `verify-env-wiring` | 全绿 |
+| `verify-seo` | **22/22**（原 14/14） |
+| `verify-deployments` | 55/55 |
+| web / admin / api 三套构建 | 0 错 |
+| **浏览器真渲染取证**（Chromium + 本地真实 API 8787 + 静态 5188，12 路由） | **12/12 通过、0 console 错误**：`/legal` 索引页 4 卡片 / h1「合规中心」/ 正文 309 字、四子页 canonical 各自独立、私域与 404 正确 noindex、地址栏子段不折叠 |
+
+### 同步清单（铁律七）
+
+修改 `apps/web/src/lib/seo.ts`、`seo.test.ts`、`router.ts`、`App.tsx`、`Shell.tsx`、`views/Legal.tsx`、`views/Legal.test.tsx`（新增）、`public/robots.txt`、`e2e/specs/legal.spec.ts`、`apps/admin/src/views/PageBuilder.tsx`、`apps/admin/src/App.tsx`、`scripts/verify-seo.mjs`、`.github/workflows/deploy.yml`、`README.md`、`docs/wiki/05-runbook.md`、`docs/wiki/07-functional-modules.md`、`site/index.html`、本段 §9.48。**不涉及**：版本号、数据库 schema、后端路由、环境变量、生产 nginx 安全头、`index.html` 内联规整脚本（故 CSP hash 不变）。
+
+### 待确认清单（不擅自决策）
+
+- **R3 正式法务条款**：隐私政策 / 用户协议 / 帮助中心正文仍含「待补充：<>」占位（共 15 处），属法务复核范畴，**不代写法律承诺**；当前已通过「骨架声明 + 视觉弱化 + 索引页提示」降低误导。是否从 sitemap 撤下四篇子页、或补写正式条款后恢复完整收录，需法务 / 产品决策。
+- **Y7 后台「切换账号」占位按钮**：显式标注预留入口、不影响功能，是否移除待产品决策。

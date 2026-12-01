@@ -176,7 +176,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'deletions', label: '账号注销', permission: 'user:read' },
     ],
   },
-]; // NAV_GROUPS 结束：七组共 15 项，加上独立概览即完整后台入口
+]; // NAV_GROUPS 结束：七组共 19 项，加上独立概览共 20 个入口
 
 /** 平铺索引：用于权限过滤与当前视图归属判断 */
 const NAV: NavItem[] = [OVERVIEW, ...NAV_GROUPS.flatMap((group) => group.items)];
@@ -396,9 +396,9 @@ function Console({ credential, onLogout }: ConsoleProps) { // 业务步骤
   const visible = NAV.filter((item) => item.permission === null || identity.permissions.includes(item.permission));
   // 当前视图若不可见（权限被回收），回落到概览，避免渲染空页面
   const activeKey: ViewKey = visible.some((item) => item.key === view) ? view : 'overview';
-  // 概览独立于四组，固定在侧栏顶部
+  // 概览独立于七组，固定在侧栏顶部
   const overviewVisible = visible.some((item) => item.key === 'overview');
-  // 四组按权限过滤：组内全部条目不可见时整组隐藏
+  // 七组按权限过滤：组内全部条目不可见时整组隐藏
   const groups = NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) => item.permission === null || identity.permissions.includes(item.permission)),
@@ -415,7 +415,7 @@ function Console({ credential, onLogout }: ConsoleProps) { // 业务步骤
       <aside className="sidebar"> {/* 左侧栏：品牌 + 导航 + 身份区 */}
         {/* 品牌区：与 web 端一致的命名 */}
         <div className="brand">Mim 管理后台</div> {/* 品牌标题 */}
-        <nav className="nav"> {/* 概览 + 四组折叠导航，组内按权限过滤 */}
+        <nav className="nav"> {/* 概览 + 七组折叠导航，组内按权限过滤 */}
           {overviewVisible && ( // 概览固定在组外顶部
             <button
               type="button"

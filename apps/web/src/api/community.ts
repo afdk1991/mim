@@ -7,6 +7,7 @@
  */
 
 import { request } from './request.js'; // 统一请求出口
+import { ensureApprovalEnabled } from '../lib/moderation-approval.js'; // 审批挂起闸门：写调用统一拒绝
 import type { CommunityPost, CommunityThread, CommunityThreadDetail, ThreadAttachmentMeta } from './types.js'; // 复用详情 / 回复 / 附件元数据既有类型（附件命名与详情返回一致）
 
 /** 详情里帖子的扩展字段：HEAD 类型未声明，读取时按可选字段解释。 */
@@ -210,8 +211,9 @@ export function boardReports(slug: string, opts: { status?: 'open' | 'resolved' 
   ); // 请求结束
 }
 
-/** 处理举报：忽略 / 隐藏帖子 / 删除回复。 */
+/** 处理举报：审批已挂起，保留端点封装但调用直接拒绝，防止绕过只读 UI */
 export function resolveReport(id: string, action: 'dismiss' | 'hide_thread' | 'delete_post') { // 处理举报
+  ensureApprovalEnabled(); // 审批挂起期直接抛错，不发写请求
   return request<{ ok: boolean; action: string }>(`/community/reports/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: { action } }); // 写操作带幂等键
 }
 

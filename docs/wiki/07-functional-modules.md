@@ -428,7 +428,7 @@ _本页为产品功能视角文档，随 PRD 草案（V0.0.14-preview）同步�
 
 ### 17.1 合规与帮助中心
 
-- **四篇静态骨架页**：`/legal/privacy`（隐私政策）、`/legal/terms`（用户协议）、`/legal/refund`（退款与售后）、`/legal/help`（帮助中心），统一由 `apps/web/src/views/Legal.tsx` 按 `meta` 表渲染章节骨架；法律条款（采集字段、保留期限、第三方共享、免责与争议解决、退款范围与条件等）标注「待法务复核，占位不构成承诺」，不写成既定承诺。
+- **四篇静态骨架页 + 索引页**：`/legal`（合规中心索引页，2026-12-01 新增，四篇文档入口）、`/legal/privacy`（隐私政策）、`/legal/terms`（用户协议）、`/legal/refund`（退款与售后）、`/legal/help`（帮助中心），统一由 `apps/web/src/views/Legal.tsx` 按 `DOCS` 常量（非 `meta` 表）渲染章节骨架；法律条款（采集字段、保留期限、第三方共享、免责与争议解决、退款范围与条件等）标注「待法务复核，占位不构成承诺」，不写成既定承诺。
 - **入口**：页脚「更多」列新增四项匿名可见链接；备案号 `beian_icp` / `beian_police` 收进站点选项注册表（`publicRead`），留空时对应链接不渲染；两项都空时备案整块不渲染。
 - **404 边界**：新增 `apps/web/src/views/NotFound.tsx`，未命中任何 `VIEW_SEGMENTS` 的路径渲染独立未找到页（标题 + 说明 + 回首页 / 去社区两个出口），不再静默回落首页；SPA 服务端仍回 index.html，404 判定由前端路由完成。
 - **根级错误边界**：`apps/web/src/error-boundary.tsx` 包裹前台与后台根视图，渲染期异常切兜底卡片（重试 / 回首页或刷新），`componentDidCatch` 留控制台日志；不吞接口错误，接口失败仍走各视图 error 通道。

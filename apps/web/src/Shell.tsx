@@ -10,8 +10,8 @@ import { t } from '@mim/i18n';
 import type { Locale } from '@mim/i18n';
 // 仅类型导入：视图标识（导航跳转入参）
 import type { AppView } from './router';
-// 合规静态页深链接：页脚四项合规链接跳 /legal/<kind>，走站内多段路径
-import { legalPath, navigatePath } from './router';
+// 合规页深链接：页脚四项跳 /legal/<kind>，合规中心入口跳 /legal；baseOf 保证子路径部署下前缀正确
+import { legalPath, navigatePath, baseOf } from './router';
 // 仅类型导入：会话结构（用户卡与登录态分支）
 import type { Session } from './api';
 // 仅类型导入：明暗模式（切换按钮展示对向文案）
@@ -264,6 +264,8 @@ export function Shell({
                   <button type="button" onClick={() => onNavigate(item.view as AppView)}>{item.label}</button>
                 </li>
               ))}
+              {/* 合规中心索引页：/legal 真实落点，与 sitemap 收录口径一致，避免索引页成为孤儿页 */}
+              <li><button type="button" onClick={() => navigatePath(baseOf() + 'legal')}>{locale === 'en-US' ? 'Compliance Center' : '合规中心'}</button></li>
               {/* 合规静态页四项：匿名态也可见，点击进对应 /legal/<kind> 骨架页 */}
               <li><button type="button" onClick={() => navigatePath(legalPath('privacy'))}>{locale === 'en-US' ? 'Privacy' : '隐私政策'}</button></li>
               <li><button type="button" onClick={() => navigatePath(legalPath('terms'))}>{locale === 'en-US' ? 'Terms' : '用户协议'}</button></li>
