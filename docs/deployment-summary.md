@@ -1,9 +1,10 @@
 # Mim 部署汇总（结构化核对表）
 
-- 生成时间：2026-11-30T13:18:58.620Z
-- 本地 HEAD：`e23db6b`
-- 采集模式：baseline（沿用契约取证快照）
+- 生成时间：2026-12-01T11:25:26.360Z
+- 本地 HEAD：`6547ae7`
+- 采集模式：--live（真实 curl 探测已覆盖 result）
 - 单一事实源：`packages/core-domain/src/deploymentRegistry.json`（schema mim.deployment-registry.v1）
+- 有意跳过 HTTP 探测 4 项：repo.github: git 通道取证，跳过 HTTP 探测；repo.gitee: git 通道取证，跳过 HTTP 探测；pages.iga: 需 iga_token 私有凭证，保持空数据；worker.mim-store: 本机 *.workers.dev DNS 污染，保持空数据
 
 ## 1. 总览
 
@@ -25,16 +26,16 @@
 |---|---|---|---|---|---|---|---|
 | `repo.github` | github:afdk1991/mim | GitHub 仓库 / source | push — | https://github.com/afdk1991/mim | ✅ OK | ✅ PASS — / —B | HTTPS_BLOCKED 等 1 项 |
 | `repo.gitee` | gitee:mallwm_admin/mim-mirror | Gitee（码云）镜像仓 / source | push — | https://gitee.com/mallwm_admin/mim-mirror | ✅ OK | ✅ PASS 200 / —B | REMOTE_TIMEOUT_RECOVERED 等 4 项 |
-| `server.tcloud` | github:afdk1991/mim | 腾讯云自建服务器 / production | ci deploy | https://zy.laal.top | ✅ OK | ✅ PASS 200 / 15B | PRODUCTION_UNREACHABLE 等 5 项 |
-| `pages.github` | github:afdk1991/mim | GitHub Pages / distribution | ci pages | https://afdk1991.github.io/mim/ | ✅ OK | ✅ PASS 200 / 5182B | SPA_FALLBACK_WORKTREE_RESTORED 等 2 项 |
+| `server.tcloud` | github:afdk1991/mim | 腾讯云自建服务器 / production | ci deploy | https://zy.laal.top | ✅ OK | ✅ PASS 200 / 6906B | PRODUCTION_UNREACHABLE 等 5 项 |
+| `pages.github` | github:afdk1991/mim | GitHub Pages / distribution | ci pages | https://afdk1991.github.io/mim/ | ✅ OK | ✅ PASS 200 / 6906B | SPA_FALLBACK_WORKTREE_RESTORED 等 2 项 |
 | `packages.ghcr` | ghcr:afdk1991/mim-api | GitHub Packages (ghcr) / distribution | ci packages | https://ghcr.io/v2/ | ✅ OK | ✅ PASS 401 / 73B | AUTH_401_BY_DESIGN 等 2 项 |
 | `pages.edgeone` | — | 腾讯云 EdgeOne Pages / distribution | manual — | https://data.mixm.top | ✅ OK | ✅ PASS 200 / 5305B | CUSTOM_DOMAIN_ARTIFACT_ALIGNED 等 4 项 |
-| `pages.cloudflare` | github:afdk1991/mim | Cloudflare Pages / Workers / distribution | ci platforms | https://mim-299.pages.dev/ | ✅ OK | ✅ PASS 200 / 5114B | DUPLICATE_MATRIX_ROW_MERGED 等 9 项 |
-| `pages.vercel` | github:afdk1991/mim | Vercel / distribution | ci platforms | https://mim-puce.vercel.app | ✅ OK | ✅ PASS 200 / 5305B | — |
+| `pages.cloudflare` | github:afdk1991/mim | Cloudflare Pages / Workers / distribution | ci platforms | https://mim-299.pages.dev/ | ✅ OK | ✅ PASS 200 / 6906B | DUPLICATE_MATRIX_ROW_MERGED 等 9 项 |
+| `pages.vercel` | github:afdk1991/mim | Vercel / distribution | ci platforms | https://mim-puce.vercel.app | ✅ OK | 🔴 FAIL 000 / 0B | — |
 | `pages.iga` | — | IGA Pages / distribution | manual platforms | https://mim-04xa6mw3hm-e1uhm452pi.preview.iga-pages.com | ✅ OK | ✅ PASS 200 / 5305B | PRIVATE_TOKEN_REQUIRED 等 3 项 |
 | `worker.mim-store` | — | Cloudflare 独立 Worker / distribution | ci platforms | https://mim-store.15726833367.workers.dev | ✅ OK | ✅ PASS 200 / 5305B | DNS_POLLUTION 等 1 项 |
-| `pages.netlify` | github:afdk1991/mim | Netlify / distribution | ci platforms | https://mim-web.netlify.app | ✅ OK | ✅ PASS 200 / 5840B | — |
-| `worker.mim-api-edge` | — | Cloudflare 独立 Worker / distribution | ci platforms | https://mim-api-edge.15726833367.workers.dev | ✅ OK | ✅ PASS 200 / 53B | LOCAL_WORKERS_DEV_BLOCKED 等 1 项 |
+| `pages.netlify` | github:afdk1991/mim | Netlify / distribution | ci platforms | https://mim-web.netlify.app | ✅ OK | ✅ PASS 200 / 7441B | — |
+| `worker.mim-api-edge` | — | Cloudflare 独立 Worker / distribution | ci platforms | https://mim-api-edge.15726833367.workers.dev | ✅ OK | 🔴 FAIL 000 / 0B | LOCAL_WORKERS_DEV_BLOCKED 等 1 项 |
 
 ## 3. 异常说明明细
 
@@ -77,8 +78,8 @@
 
 | 远端 | 地址 | 本轮 main hash | 判定 |
 |---|---|---|---|
-| `gitee` | https://gitee.com/mallwm_admin/mim-mirror.git | e23db6b4c9c465a93688bf43c9d4e109bff3dcf6 | ✅ 已取证 |
-| `origin` | https://github.com/afdk1991/mim.git | e23db6b4c9c465a93688bf43c9d4e109bff3dcf6 | ✅ 已取证 |
+| `gitee` | https://gitee.com/mallwm_admin/mim-mirror.git | 6547ae7cf464459de679f2a8b7c59057199eb2df | ✅ 已取证 |
+| `origin` | https://github.com/afdk1991/mim.git | 6547ae7cf464459de679f2a8b7c59057199eb2df | ✅ 已取证 |
 
 | 工件 | 远端 HEAD | 本地工作树 | 判定 |
 |---|---|---|---|
