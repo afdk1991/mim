@@ -460,6 +460,14 @@ jobs:
           VITE_API_ORIGIN: ${{ vars.MIM_API_ORIGIN || 'https://mim-api.pages.dev' }}
         run: pnpm --filter @mim/web build
 
+      # 管理后台并入站点：/admin/ 由独立 Vite 应用（apps/admin，相对 base）提供。
+      # 静态平台只发布 apps/web/dist 一个目录，不合并就等于后台入口消失（/admin/ 会落回 404）。
+      # 后台同样注入生产 API 源：边缘后端尚未迁移 /admin/*，登录页仍要能连上 /auth/*。
+      - name: 构建管理后台并并入站点产物
+        env:
+          VITE_API_ORIGIN: ${{ vars.MIM_API_ORIGIN || 'https://mim-api.pages.dev' }}
+        run: pnpm --filter @mim/admin build && node scripts/embed-admin.mjs
+
       - uses: actions/configure-pages@v5
         with:
           # 仓库重建后 Pages 站点会随仓库一起消失，而 configure-pages 默认只读取已有站点、不负责开通，
@@ -616,8 +624,19 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: 构建前端（同源，由各平台反代 /api）
+      - name: 构建前端（注入边缘后端 API 源）
+        env:
+          # 2026-12-04：Cloudflare Pages 静态站没有同源 Functions 反代（Functions 会旁路 _redirects），
+          # 旧写法「同源 + 各平台反代 /api」只对 Netlify / Vercel 的 rewrites 成立，
+          # 对 Cloudflare Pages 会 404。统一注入边缘后端源，跨域由 MIM_CORS_ORIGINS 白名单放行。
+          VITE_API_ORIGIN: ${{ vars.MIM_API_ORIGIN || 'https://mim-api.pages.dev' }}
         run: pnpm --filter @mim/web build
+
+      # 管理后台并入站点产物：与 GitHub Pages 作业同口径，/admin/ 才能被静态平台发布出去
+      - name: 构建管理后台并并入站点产物
+        env:
+          VITE_API_ORIGIN: ${{ vars.MIM_API_ORIGIN || 'https://mim-api.pages.dev' }}
+        run: pnpm --filter @mim/admin build && node scripts/embed-admin.mjs
 
       # 各平台步骤相互隔离：单个平台失败（凭证过期 / 平台侧故障）不得阻断其余平台同步。
       # 失败仍会在该步骤标红并输出原因，便于定位。

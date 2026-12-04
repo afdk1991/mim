@@ -16,6 +16,7 @@ import { communityWriteRouter } from './routes/community-write.js'; // 社区写
 import { commerceRouter } from './routes/commerce.js'; // 交易：购物车 / 订单 / 钱包 / 支付
 import { imRouter } from './routes/im.js'; // IM 轮询降级
 import { mediaRouter } from './routes/media.js'; // 媒体存储抽象（R2 就绪前明确不可用）
+import { adminRouter } from './routes/admin.js'; // 管理端占位：匿名 401、已认证 403（未迁移不装可用）
 import type { AppEnv } from './types.js'; // 上下文类型
 
 /** 构建应用实例；测试可直接调用 app.request 并注入临时 Bindings */
@@ -44,6 +45,7 @@ export function createApp(): Hono<AppEnv> {
   app.route('/api/v1', siteRouter); // /site/config、/site/options、/appearance、/pages/:page
   app.route('/api/v1', authRouter); // /auth/code、/auth/login、/auth/register、/auth/password、/auth/refresh、/auth/logout、/auth/channels
   app.route('/api/v1', meRouter); // /me、PATCH /me、/me/deletion、/me/cancel-deletion、/me/export
+  app.route('/api/v1', adminRouter); // /admin/*：门禁占位（匿名 401、已认证 403），真实管理路由待迁移
   app.route('/api/v1', communityWriteRouter); // 社区写操作
   app.route('/api/v1', commerceRouter); // 交易域
   app.route('/api/v1', imRouter); // IM 轮询

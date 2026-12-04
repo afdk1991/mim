@@ -1,6 +1,6 @@
 {
   "name": "@mim/web",
-  "version": "0.0.26",
+  "version": "0.0.27",
   "private": true,
   "type": "module",
   "scripts": {
@@ -32,4 +32,3 @@
     "vitest": "^4.1.12"
   }
 }
-
