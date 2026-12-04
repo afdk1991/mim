@@ -3,11 +3,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://api.laal.top/api/:path*"
+      "destination": "https://mim-api.pages.dev/api/:path*"
     },
     {
       "source": "/health",
-      "destination": "https://api.laal.top/health"
+      "destination": "https://mim-api.pages.dev/health"
     },
     {
       "source": "/(.*)",

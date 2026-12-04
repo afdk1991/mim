@@ -13,13 +13,13 @@
   NODE_VERSION = "22"
   PNPM_VERSION = "9.12.0"
 
-# API 反向代理：本站只托管前端薄壳，后端权威终点为腾讯云自建 https://api.laal.top（443）。
-# 历史口径「443 归同机 MixmAPP、Mim API 在 8443」已废弃：8443 不可达，写死它会让
-# /api/v1/healthz 以 500 返回（Netlify 反代连不上源站），切勿改回。
+# API 反向代理：本站只托管前端薄壳，后端现行终点为 Cloudflare Pages 边缘后端 https://mim-api.pages.dev。
+# 历史口径「腾讯云自建 https://api.laal.top（443）」已作废：CVM 到期下线，该域返回 000；写死它会让
+# /api/v1/healthz 以 5xx 返回，切勿改回。
 # 缺这条规则时前端请求 /api/v1/* 会落到 Netlify 的 404，页面渲染直接 TypeError。
 [[redirects]]
   from = "/api/*"
-  to = "https://api.laal.top/api/:splat"
+  to = "https://mim-api.pages.dev/api/:splat"
   status = 200
   force = true
 

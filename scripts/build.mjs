@@ -218,10 +218,10 @@ if (installCode !== 0) {
   } // 代码块结束
 } // 代码块结束
 // 构建期 API 源：托管平台（EdgeOne）无同源后端，默认直连生产 API；可用 VITE_API_ORIGIN 覆盖。
-// 端口口径与 deploy/nginx-mim.conf 的 __MIM_WEB_HTTPS_PORT__ 同源：默认 8443，可用
-// MIM_WEB_HTTPS_PORT 覆盖，避免静态站仍把 API 打到 MixmAPP 占用的 443。
-const WEB_HTTPS_PORT = process.env.MIM_WEB_HTTPS_PORT ?? '8443';
-const apiOrigin = (process.env.VITE_API_ORIGIN ?? `https://api.laal.top:${WEB_HTTPS_PORT}`).replace(/\/+$/, '');
+// 2026-12-04 起默认端点改为 Cloudflare 边缘后端（腾讯云 CVM 已到期下线，旧 api.laal.top 返回 000）；
+// 历史 8443 / 443 端口口径随之作废，pages.dev 走默认 443、URL 不带端口后缀。
+const WEB_HTTPS_PORT = process.env.MIM_WEB_HTTPS_PORT ?? '8443'; // 仅旧主机口径使用，保留兼容
+const apiOrigin = (process.env.VITE_API_ORIGIN ?? 'https://mim-api.pages.dev').replace(/\/+$/, '');
 // 执行前端构建（tsc --noEmit + vite build），产物落在 apps/web/dist
 const buildCode = run([pnpm.cmd, ...pnpm.prefix, '--filter', '@mim/web', 'build'], { VITE_API_ORIGIN: apiOrigin });
 // 构建失败直接退出，阻断后续托管平台发布
