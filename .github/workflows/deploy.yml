@@ -518,13 +518,17 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # 必须在包目录内执行：Pages 发布时 wrangler 只从「当前工作目录」读 wrangler.toml，
+        # 从仓库根目录发布会丢掉 [[d1_databases]] 绑定与 [vars]，线上所有查库接口直接 500
+        # （2026-12-04 首次实测：/community/boards 与 /site/config 500，/cart 仍 401）。
+        working-directory: services/mim-api-cf
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::warning::缺少 CLOUDFLARE_API_TOKEN，边缘后端发布 SKIP（不代表已上线）"
             exit 0
           fi
-          # 纯 Functions 项目只有 dist/_worker.js + _routes.json，"Uploaded 0 files" 属正常输出
-          npx --yes wrangler@4 pages deploy services/mim-api-cf/dist \
+          # dist 内只有 _worker.js + _routes.json + mim-csp 之外的静态清单，"Uploaded 0 files" 属正常输出
+          npx --yes wrangler@4 pages deploy dist \
             --project-name=mim-api --branch=main --commit-dirty=true
 
       - name: 部署后强断言（healthz / 只读接口 / 鉴权门禁 / CORS）
@@ -682,6 +686,10 @@ jobs:
           fi
           # 项目名统一为 mim（与项目名 Mim 对齐）；注意其域名是 mim-299.pages.dev ——
           # Pages 子域全局唯一，mim.pages.dev 已被他人占用，平台在建项时自动分配后缀。
+          # 2026-12-04 实测：不能改成「纯静态目录」发布 —— 根目录不带 functions/ 后，
+          # `_redirects` 的 `/* /index.html 200` 在 Pages 上实际未生效（/community 直接 404，
+          # 带 Accept: text/html 也是 404），深链接被打断；保留 functions/[[catchall]].js
+          # 的 SPA 回退才是已验证可用的路径（浏览器导航 200）。
           npx --yes wrangler@4 pages deploy apps/web/dist --project-name=mim --branch=main --commit-dirty=true
 
       # 独立 Worker（mim-store）：根路径曾长期 404（Worker 在边缘存活但无根路由）。

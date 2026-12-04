@@ -5,7 +5,7 @@
 
 import { Hono } from 'hono'; // 路由与请求分发
 import { authGate, cacheHeaders, cors, notFound, onError, requestId } from './middleware.js'; // 公共中间件
-import { healthRouter } from './routes/health.js'; // 健康 / 就绪探针
+import { healthRouter, healthz } from './routes/health.js'; // 健康 / 就绪探针（healthz 处理函数同时供根路径复用）
 import { siteRouter } from './routes/site.js'; // 站点配置、站点选项、外观与页面区块
 import { communityRouter } from './routes/community.js'; // 社区 / 圈子 / 付费资产的公开读
 import { contentRouter } from './routes/content.js'; // 公告、更新日志与统一内容流
@@ -28,7 +28,7 @@ export function createApp(): Hono<AppEnv> {
   app.onError(onError); // 统一错误信封
 
   app.route('/api/v1', healthRouter); // 探针先于门禁注册
-  app.get('/healthz', (c) => c.json({ status: 'ok', service: 'mim-api-cf', runtime: 'cloudflare-workers', d1: true })); // 兼容旧的根路径探针
+  app.get('/healthz', healthz); // 根路径探针复用同一处理函数（真查 D1），避免口径分叉
   app.get('/health', (c) => c.json({ status: 'ok' })); // 根路径别名
   app.get('/ready', async (c) => {
     try {

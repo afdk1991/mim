@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest'; // 测试框架
 import { call, createSqlite } from './support.js'; // 支撑
+import type { Bindings } from '../src/types.js'; // 绑定类型（用于构造「D1 绑定缺失」）
 
 describe('健康探针与门禁', () => {
   // 探针接口应回显与已上线 Pages 版本一致的服务标识，便于前端判断后端类型。
@@ -14,6 +15,25 @@ describe('健康探针与门禁', () => {
     expect(res.body.status).toBe('ok'); // 业务状态字段固定为 ok。
     expect(res.body.service).toBe('mim-api-cf'); // 服务标识与线上 Pages 版本保持同形。
     expect(res.body.d1).toBe(true); // d1 标记为 true，表示边缘数据库已绑定。
+  });
+
+  // 2026-12-04 线上事故回归：CI 从仓库根目录发布时读不到 wrangler.toml，D1 绑定缺失，
+  // 旧探针仍硬编码 d1:true 返回 200，只有查库接口 500，误判成「服务正常」。
+  // 现口径：绑定不可用必须 503 + d1:false，让探针与 CI 立即发现。
+  it('D1 绑定缺失时 /api/v1/healthz 返回 503 且 d1=false', async () => {
+    const db = createSqlite(); // 库本身不参与，仅用于构造绑定
+    const broken = { prepare: () => { throw new Error('D1 binding missing'); } } as unknown as Bindings['MIM_DB']; // 模拟绑定缺失
+    const res = await call(db, '/api/v1/healthz', {}, { MIM_DB: broken }); // 覆盖 MIM_DB
+    expect(res.status).toBe(503); // 明确降级，不再假装健康
+    expect(res.body.d1).toBe(false); // 探针如实回报绑定状态
+  });
+
+  // 根路径 /healthz 与 /api/v1/healthz 必须共用同一处理函数，避免两处口径分叉。
+  it('根路径 /healthz 与 /api/v1/healthz 同口径', async () => {
+    const db = createSqlite(); // 独立内存库
+    const res = await call(db, '/healthz'); // 兼容旧路径
+    expect(res.status).toBe(200); // 与 /api/v1 一致
+    expect(res.body.d1).toBe(true); // 同一处理函数真查库
   });
 
   // ready 探针需要真实查一次 D1 可用性，而不只是静态返回 ok。
