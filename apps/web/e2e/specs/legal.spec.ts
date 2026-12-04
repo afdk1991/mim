@@ -11,6 +11,7 @@ const LEGAL_CASES = [
 ] as const;
 
 test.describe('合规静态页', () => {
+  // 循环体：逐项处理集合元素
   for (const item of LEGAL_CASES) {
     test(`/legal/${item.kind} 渲染主标题、正文超 200 字且子段保留`, async ({ page }) => {
       const errs = watchPageErrors(page); // 先挂监听再访问

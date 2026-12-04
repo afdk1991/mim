@@ -28,10 +28,10 @@ describe('强制登录总开关', () => {
   it('默认开启：只有显式 0 / false / off 才关闭', () => {
     const saved = process.env.MIM_FORCE_LOGIN; // vitest 全局 env 里置了 0，测默认值需临时摘掉回落
     delete process.env.MIM_FORCE_LOGIN;
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       expect(isForceLoginEnabled({})).toBe(true); // 未配置 = 开启
-    } finally {
-      if (saved === undefined) delete process.env.MIM_FORCE_LOGIN;
+    } finally { // 无论成败都执行收尾清理
+      if (saved === undefined) delete process.env.MIM_FORCE_LOGIN; // 条件判断：成立时进入该分支
       else process.env.MIM_FORCE_LOGIN = saved;
     }
     expect(isForceLoginEnabled({ MIM_FORCE_LOGIN: '1' })).toBe(true);

@@ -63,6 +63,7 @@ describe('存量库升级路径', () => {
     expect(orderCols).toContain('points_deduct_cents'); // 抵扣金额
     // 被删掉的表应由域脚本重建
     const tables = (upgraded.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as Array<{ name: string }>).map((t) => t.name);
+    // 循环体：逐项处理集合元素
     for (const t of ['circles', 'circle_members', 'circle_posts', 'circle_notices', 'cdn_purge_audit', 'promotion_conversions']) {
       expect(tables).toContain(t); // 逐表确认已重建
     } // 重建表校验结束
@@ -172,6 +173,7 @@ describe('订阅制老库升级到统一交易域', () => {
     createDatabase(file).close(); // 先得到一份完整新库作底
     const partial = new Database(file); // 直接改结构，模拟更早期的半截订阅表
     partial.pragma('foreign_keys = OFF'); // 关外键，允许删父表
+    // 循环体：逐项处理集合元素
     for (const sql of ['DROP TABLE IF EXISTS order_items', 'DROP TABLE IF EXISTS fulfillments', 'DROP TABLE IF EXISTS payments', 'DROP TABLE IF EXISTS orders']) partial.exec(sql);
     // 只有 plan_id / amount_minor，没有 driver：修复前旧守卫因签名不全直接跳过，
     // 随后 50-unified-commerce.sql 在缺 source 的 orders 上建 ix_orders_source，启动崩在 no such column: source。
@@ -196,6 +198,7 @@ describe('订阅制老库升级到统一交易域', () => {
     createDatabase(file).close(); // 完整新库作底
     const mixed = new Database(file); // 直接改结构
     mixed.pragma('foreign_keys = OFF'); // 关外键，允许换表
+    // 循环体：逐项处理集合元素
     for (const sql of ['DROP TABLE IF EXISTS order_items', 'DROP TABLE IF EXISTS payments', 'DROP TABLE IF EXISTS orders']) mixed.exec(sql);
     mixed.exec(LEGACY_ORDERS_DDL); // 换回订阅制 orders
     mixed.exec('CREATE TABLE order_items (id TEXT PRIMARY KEY)'); // 保留一张有数据的明细表

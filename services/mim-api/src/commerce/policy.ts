@@ -140,7 +140,7 @@ export function evaluateCoupon(
   if (coupon.expires_at && coupon.expires_at < now) return { valid: false, invalid_reason: 'expired', discount_cents: 0 }; // 已过有效期
   if (coupon.max_uses > 0 && coupon.used_count >= coupon.max_uses) return { valid: false, invalid_reason: 'exhausted', discount_cents: 0 }; // 总次数耗尽
   if (opts.redeemedByMe) return { valid: false, invalid_reason: 'already_used', discount_cents: 0 }; // 本人已用，不重复享受
-  if (amountCents !== null && amountCents < coupon.min_amount_cents) {
+  if (amountCents !== null && amountCents < coupon.min_amount_cents) { // 条件判断：成立时进入该分支
     return { valid: false, invalid_reason: 'min_amount', discount_cents: 0 }; // 未达最低消费
   }
   const discount_cents = previewCouponDiscount(coupon.kind, coupon.value, amountCents ?? 0); // 预估实减

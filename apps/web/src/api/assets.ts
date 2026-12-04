@@ -77,6 +77,7 @@ export interface AssetPurchaseResult {
 /** 把查询对象拼成 query string：空值不参与。 */
 function toQuery(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams(); // 浏览器原生编码
+  // 循环体：逐项处理集合元素
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === '') continue; // 空值跳过
     search.set(key, String(value)); // 写入

@@ -26,7 +26,7 @@ const OPEN_ENV = { MIM_REGISTRATION_ENABLED: '1' }; // 显式开启注册（非�
 
 /** 构造一张测试券行，缺省字段给安全值，便于逐条覆盖失效原因 */
 function couponRow(overrides: Partial<CouponPolicyRow>): CouponPolicyRow {
-  return {
+  return { // 组装返回对象
     id: 'cp-x', // 主键占位
     code: 'X10', // 明文占位
     kind: 'fixed', // 券型缺省立减
@@ -74,7 +74,7 @@ function seedTransparentOrder(userId: string, opts: { status?: string; couponCod
     `INSERT INTO order_items (id, order_id, product_id, title, quantity, unit_price_cents, meta_json)
      VALUES (?, ?, 'prod-trans-1', '透明化测试商品', 1, 5000, '{}')`,
   ).run(`uoi_shop_${sourceId}`, orderId);
-  return { orderId, sourceId };
+  return { orderId, sourceId }; // 组装返回对象
 }
 
 describe('订单透明化回显', () => {

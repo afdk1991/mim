@@ -1,0 +1,21 @@
+# Cloudflare Pages 项目：mim-api
+# 已上线域名：https://mim-api.pages.dev（*.pages.dev 在国内可直连；*.workers.dev 被 DNS 污染，不要用）
+name = "mim-api"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "dist"
+
+# D1 绑定：库 mim 已灌入全量 schema（114 表 / 255 索引 / 种子数据）
+[[d1_databases]]
+binding = "MIM_DB"
+database_name = "mim"
+database_id = "b37e1422-a02f-46f9-b82c-4cf2b3d1b105"
+
+# 默认值：门禁开启、注册关闭、生产语义（决定验证码与 dev_code 分支）
+[vars]
+MIM_FORCE_LOGIN = "1"
+MIM_REGISTRATION_ENABLED = "0"
+MIM_APP_ENV = "production"
+MIM_CAPTCHA_MODE = "off"
+# 跨域白名单：各静态镜像站的前端（Pages / GitHub Pages / Netlify / Vercel / EdgeOne / IGA）
+# 只列实际会调用本 API 的前端 origin；未列入的 origin 不挂 CORS 头（同源调用不受影响）。
+MIM_CORS_ORIGINS = "https://mim-299.pages.dev,https://afdk1991.github.io,https://mim-web.netlify.app,https://mim-puce.vercel.app,https://mim-45yeiirr.edgeone.cool,https://mim-04xa6mw3hm-e1uhm452pi.preview.iga-pages.com,https://mim-api.mixm.top"

@@ -65,26 +65,26 @@ const MAX_AUDIENCE = 2000; // 单次群发硬上限
 export function resolveGrowthDmAudience(db: Db, audience: GrowthDmAudience): GrowthDmAudienceUser[] {
   const where: string[] = [`status = 'active'`]; // 只给活跃账号发信
   const params: unknown[] = []; // 占位参数
-  if (audience.user_ids?.length) {
+  if (audience.user_ids?.length) { // 条件判断：成立时进入该分支
     const ids = [...new Set(audience.user_ids)].filter(Boolean); // 去重，避免同批重复投递
-    if (!ids.length) return [];
+    if (!ids.length) return []; // 条件判断：成立时进入该分支
     where.push(`id IN (${ids.map(() => '?').join(',')})`); // 显式名单
     params.push(...ids);
   }
-  if (audience.region) {
+  if (audience.region) { // 条件判断：成立时进入该分支
     where.push('region = ?'); // 地区筛选
     params.push(audience.region);
   }
-  if (audience.created_after) {
+  if (audience.created_after) { // 条件判断：成立时进入该分支
     where.push('created_at >= ?'); // 注册时间下界
     params.push(audience.created_after);
   }
-  if (audience.created_before) {
+  if (audience.created_before) { // 条件判断：成立时进入该分支
     where.push('created_at <= ?'); // 注册时间上界
     params.push(audience.created_before);
   }
   const q = audience.query?.trim(); // 关键词
-  if (q) {
+  if (q) { // 条件判断：成立时进入该分支
     where.push('(display_name LIKE ? OR member_no LIKE ?)'); // 昵称或 Mim ID
     params.push(`%${q}%`, `%${q}%`);
   }
@@ -253,6 +253,7 @@ export function sendGrowthDm(
       now,
     );
     let skipped = 0; // 被台账挡下的重复投递数
+    // 循环体：逐项处理集合元素
     for (const target of targets) {
       const conversationId = getOrCreateSystemConversation(db, target.id); // 复用或新建系统会话
       const message: MessageView = createMessage(db, {
@@ -264,7 +265,7 @@ export function sendGrowthDm(
         linkLabel: input.linkLabel,
       });
       const inserted = insertDelivery.run(campaignId, target.id, conversationId, message.id, now);
-      if (inserted.changes === 0) {
+      if (inserted.changes === 0) { // 条件判断：成立时进入该分支
         skipped += 1; // 同一批次已投递过该用户
         continue;
       }
@@ -273,5 +274,5 @@ export function sendGrowthDm(
     finishCampaign.run(deliveries.length, skipped, new Date().toISOString(), campaignId);
   });
   tx(); // 单事务提交：要么全部发出，要么全部回滚
-  return { campaign: getCampaign(db, campaignId), duplicate: false, deliveries };
+  return { campaign: getCampaign(db, campaignId), duplicate: false, deliveries }; // 组装返回对象
 }

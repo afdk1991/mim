@@ -38,10 +38,10 @@ const IMAGE_EXT: Record<string, string> = {
 function readStored(deps: ApiDeps): Record<string, unknown> {
   const row = deps.db.prepare('SELECT value FROM site_settings WHERE key = ?').get(OPTION_KEY) as { value: string } | undefined; // 取单行
   if (!row) return {}; // 未配置：返回空对象
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const parsed: unknown = JSON.parse(row.value); // 解析 JSON
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}; // 仅接受对象
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     return {}; // 脏数据回落空对象，避免配置坏掉时公开接口 500
   }
 } // 读取结束

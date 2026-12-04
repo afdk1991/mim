@@ -104,7 +104,7 @@ export function createAssetsRouter(deps: ApiDeps): Router { // 导出函数 crea
   router.get('/assets', optionalAuth, (req, res) => { // 资产路由：解析与鉴权
     const userId = req.user?.id ?? ''; // 匿名请求无用户：付费墙按未购买处理
     const rawKind = typeof req.query.kind === 'string' && req.query.kind !== 'all' ? req.query.kind : ''; // 类型过滤原始值
-    if (rawKind && !ASSET_KINDS.includes(rawKind as (typeof ASSET_KINDS)[number])) {
+    if (rawKind && !ASSET_KINDS.includes(rawKind as (typeof ASSET_KINDS)[number])) { // 条件判断：成立时进入该分支
       throw new AppError('VALIDATION_FAILED', '资产类型非法', { param: 'kind', allowed: [...ASSET_KINDS] }); // 非法枚举 400，不落到 SQL 模糊匹配
     } // 条件分支：枚举校验收尾
     const kind = rawKind; // 合法类型或空串（不过滤）

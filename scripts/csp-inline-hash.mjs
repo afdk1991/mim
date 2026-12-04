@@ -37,6 +37,7 @@ const INLINE_SCRIPT = /<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi;
 
 // 逐个产物生成：某次只构建了其中一个时，另一个可能还没产物，跳过即可
 let generated = 0;
+// 循环体：逐项处理集合元素
 for (const target of TARGETS) {
   // 输入：vite 构建出的入口 HTML（内联脚本就写在这里）
   const entry = join(target.dist, 'index.html');

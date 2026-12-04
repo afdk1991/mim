@@ -25,7 +25,7 @@ beforeEach(() => {
 
 /** 写请求头：附带独立幂等键，避免不同用例被幂等中间件当成重复回放 */
 function writeHeaders(auth: Record<string, string>): Record<string, string> {
-  return { ...auth, 'idempotency-key': randomUUID() };
+  return { ...auth, 'idempotency-key': randomUUID() }; // 组装返回对象
 }
 
 describe('社区浏览量：真实累加 + 账号去重', () => {

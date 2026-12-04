@@ -24,8 +24,8 @@
  *   MIM_EVIDENCE_WEB_BASE=http://127.0.0.1:5188 node scripts/verify-anonymous-evidence.mjs
  *
  * 环境变量（全部可选，详见 docs/anonymous-evidence.md）：
- *   MIM_EVIDENCE_WEB_BASE      前端站点根地址，默认 https://zy.laal.top
- *   MIM_EVIDENCE_API_BASE      API 根地址，默认 https://api.laal.top/api/v1（前后端独立域名）
+ *   MIM_EVIDENCE_WEB_BASE      前端站点根地址，默认 https://mim-299.pages.dev
+ *   MIM_EVIDENCE_API_BASE      API 根地址，默认 https://mim-api.pages.dev/api/v1（Cloudflare 边缘后端）
  *   MIM_EVIDENCE_BROWSER       浏览器可执行文件路径，默认自动探测 Chrome/Edge
  *   MIM_EVIDENCE_CDP           复用已存在的 CDP 地址（如 http://127.0.0.1:9222），不自动启动浏览器
  *   MIM_EVIDENCE_AUTH_TOKEN    普通用户 Bearer 令牌，用于认证响应头检查
@@ -45,8 +45,8 @@ import { join } from 'node:path'; // 拼临时用户目录路径
 
 // ---------- 配置：全部来自环境变量，缺省值只包含公开地址与超时 ----------
 
-const WEB_BASE = (process.env.MIM_EVIDENCE_WEB_BASE || 'https://zy.laal.top').replace(/\/+$/, ''); // 前端站点根地址（生产前端），去掉尾部斜杠避免拼出双斜杠
-const API_BASE = (process.env.MIM_EVIDENCE_API_BASE || 'https://api.laal.top/api/v1').replace(/\/+$/, ''); // API 根地址（生产接口独立域名），不再默认从前端同源派生
+const WEB_BASE = (process.env.MIM_EVIDENCE_WEB_BASE || 'https://mim-299.pages.dev').replace(/\/+$/, ''); // 前端站点根地址（Cloudflare Pages 镜像），去掉尾部斜杠避免拼出双斜杠
+const API_BASE = (process.env.MIM_EVIDENCE_API_BASE || 'https://mim-api.pages.dev/api/v1').replace(/\/+$/, ''); // API 根地址（Cloudflare 边缘后端），不再默认从前端同源派生
 const AUTH_TOKEN = (process.env.MIM_EVIDENCE_AUTH_TOKEN || '').trim(); // 普通用户令牌：仅用于认证响应头检查，不打印
 const ADMIN_TOKEN = (process.env.MIM_EVIDENCE_ADMIN_TOKEN || process.env.MIM_ADMIN_TOKEN || '').trim(); // 超管引导令牌：仅用于 users 基线，不打印
 const DB_PATH = (process.env.MIM_EVIDENCE_DB_PATH || '').trim(); // 只读库路径：用于精确污染检查
@@ -75,16 +75,18 @@ function printSummary() {
   console.log(`汇总：PASS ${counters.PASS} / FAIL ${counters.FAIL} / SKIP ${counters.SKIP}`); // 打印总体计数
 
   const failures = results.filter((item) => item.status === 'FAIL'); // 收集失败项
-  if (failures.length > 0) {
+  if (failures.length > 0) { // 条件判断：成立时进入该分支
     console.log('失败明细：'); // 失败明细标题
+    // 循环体：逐项处理集合元素
     for (const item of failures) {
       console.log(` - [${item.layer}] ${item.id} ${item.name}：${item.detail}`); // 逐条打印，含实际状态码与 URL
     }
   }
 
   const skips = results.filter((item) => item.status === 'SKIP'); // 收集跳过项
-  if (skips.length > 0) {
+  if (skips.length > 0) { // 条件判断：成立时进入该分支
     console.log('跳过明细（需要补充环境变量才能完整取证）：'); // 跳过说明
+    // 循环体：逐项处理集合元素
     for (const item of skips) {
       console.log(` - [${item.layer}] ${item.id} ${item.name}：${item.detail}`); // 逐条打印原因
     }
@@ -131,16 +133,16 @@ async function apiRequest(method, path, { token = '', adminToken = '', body = nu
   if (payload !== undefined) headers['content-type'] = 'application/json'; // 有请求体才声明 JSON
   const controller = new AbortController(); // 用 AbortController 给单次请求加超时
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS); // 超时后主动中止，避免脚本挂死
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const res = await fetch(url, { method, headers, body: payload, signal: controller.signal, redirect: 'manual' }); // 不自动跟随重定向，保留真实状态码
     const text = await res.text(); // 先读文本，兼容 JSON 与 HTML
     let json = null; // 默认按非 JSON 处理
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       json = JSON.parse(text); // 尝试解析 JSON 信封
-    } catch {
+    } catch { // 捕获异常并转成本地化提示
       json = null; // 解析失败保持 null，后续用文本特征判断
     }
-    return {
+    return { // 组装返回对象
       method, // 回传方法，便于生成证据串
       url, // 回传完整 URL
       status: res.status, // 实际状态码
@@ -150,8 +152,8 @@ async function apiRequest(method, path, { token = '', adminToken = '', body = nu
       json, // 解析后的响应体
       text, // 原始文本，用于判断是否 HTML
     };
-  } catch (error) {
-    return {
+  } catch (error) { // 捕获异常并转成本地化提示
+    return { // 组装返回对象
       method, // 回传方法
       url, // 回传完整 URL
       status: 0, // 0 表示网络层不可达，区别于 HTTP 状态码
@@ -163,7 +165,7 @@ async function apiRequest(method, path, { token = '', adminToken = '', body = nu
       unreachable: true, // 标记网络不可达，供主流程归类 SKIP 而非 FAIL
       error: error instanceof Error ? error.message : String(error), // 网络错误明细
     };
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     clearTimeout(timer); // 无论成功失败都清理定时器
   }
 }
@@ -174,10 +176,10 @@ async function apiRequest(method, path, { token = '', adminToken = '', body = nu
 async function openReadonlyDb() {
   if (!DB_PATH) return null; // 未配置库路径时不启用精确污染检查
   if (!existsSync(DB_PATH)) throw new ConfigError(`MIM_EVIDENCE_DB_PATH 指向的库文件不存在：${DB_PATH}`); // 显式配置错误必须尽早中止
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const { DatabaseSync } = await import('node:sqlite'); // Node 22+ 内置 SQLite，零外网依赖
     return new DatabaseSync(DB_PATH, { readOnly: true }); // 只读打开，脚本绝不写库
-  } catch (error) {
+  } catch (error) { // 捕获异常并转成本地化提示
     throw new ConfigError(`无法以只读方式打开 SQLite（需要 Node 22+ 的 node:sqlite）：${error.message}`); // 配置问题走退出码 2
   }
 }
@@ -197,7 +199,7 @@ class ConfigError extends Error {}
 function detectBrowser() {
   if (BROWSER_BIN) return BROWSER_BIN; // 显式指定优先
   const candidates = []; // 按平台收集候选路径
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32') { // 条件判断：成立时进入该分支
     const programFiles = process.env.PROGRAMFILES || 'C:\\Program Files'; // 64 位程序目录
     const programFilesX86 = process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)'; // 32 位程序目录
     const localAppData = process.env.LOCALAPPDATA || ''; // 用户级安装目录
@@ -207,18 +209,18 @@ function detectBrowser() {
       join(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'), // Chrome 系统安装
       join(programFilesX86, 'Google', 'Chrome', 'Application', 'chrome.exe'), // Chrome 32 位目录
     );
-    if (localAppData) {
+    if (localAppData) { // 条件判断：成立时进入该分支
       candidates.push(
         join(localAppData, 'Microsoft', 'Edge', 'Application', 'msedge.exe'), // Edge 用户级安装
         join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe'), // Chrome 用户级安装
       );
     }
-  } else if (process.platform === 'darwin') {
+  } else if (process.platform === 'darwin') { // 条件不成立的备选分支
     candidates.push(
       '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', // macOS Chrome
       '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', // macOS Edge
     );
-  } else {
+  } else { // 条件不成立的备选分支
     candidates.push(
       '/usr/bin/google-chrome', // Linux Chrome
       '/usr/bin/chromium', // Linux Chromium
@@ -274,9 +276,9 @@ class CdpClient {
   handleMessage(event) {
     const raw = typeof event.data === 'string' ? event.data : Buffer.from(event.data).toString('utf8'); // 兼容文本与二进制帧
     let message; // 声明显式变量便于后续分支
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       message = JSON.parse(raw); // CDP 消息固定为 JSON
-    } catch {
+    } catch { // 捕获异常并转成本地化提示
       return; // 非法消息直接忽略，避免影响主流程
     }
     if (message.id) { // 有 id 说明是命令响应
@@ -290,7 +292,7 @@ class CdpClient {
     }
     if (message.method === 'Network.responseReceived') { // 记录主文档响应，供失败证据使用
       const params = message.params || {}; // 事件参数
-      if (params.type === 'Document' && params.response) {
+      if (params.type === 'Document' && params.response) { // 条件判断：成立时进入该分支
         this.documentResponses.push({ url: params.response.url, status: params.response.status }); // 保留 URL 与实际状态码
       }
     }
@@ -316,7 +318,7 @@ class CdpClient {
       returnByValue: true, // 直接返回值而非远程对象
       awaitPromise: true, // 支持 Promise 表达式
     });
-    if (result.exceptionDetails) {
+    if (result.exceptionDetails) { // 条件判断：成立时进入该分支
       throw new Error(result.exceptionDetails.text || '页面表达式执行失败'); // 把页面异常转成普通错误
     }
     return result.result?.value; // 取出实际值
@@ -325,11 +327,12 @@ class CdpClient {
   /** 轮询等待表达式为真，超时返回 null */
   async waitFor(expression, timeout = TIMEOUT_MS, interval = 150) {
     const deadline = Date.now() + timeout; // 计算截止时间
+    // 循环体：逐项处理集合元素
     while (Date.now() < deadline) {
-      try {
+      try { // 进入尝试块，异常在下方统一捕获
         const value = await this.evaluate(expression); // 每次尝试求值
         if (value) return value; // 真值即成功
-      } catch {
+      } catch { // 捕获异常并转成本地化提示
         // 导航切换瞬间执行上下文可能不存在，忽略后重试
       }
       await new Promise((resolve) => setTimeout(resolve, interval)); // 控制轮询频率
@@ -354,9 +357,9 @@ class CdpClient {
 
   /** 关闭 CDP 连接 */
   close() {
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       this.ws.close(); // 主动关闭 WebSocket
-    } catch {
+    } catch { // 捕获异常并转成本地化提示
       // 关闭失败不影响退出
     }
   }
@@ -365,11 +368,12 @@ class CdpClient {
 /** 轮询 CDP HTTP 端点，直到浏览器就绪 */
 async function waitForCdpHttp(endpoint, timeout = TIMEOUT_MS) {
   const deadline = Date.now() + timeout; // 计算截止时间
+  // 循环体：逐项处理集合元素
   while (Date.now() < deadline) {
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       const res = await fetch(`${endpoint}/json/list`); // 列出可调试目标
       if (res.ok) return await res.json(); // 返回目标列表
-    } catch {
+    } catch { // 捕获异常并转成本地化提示
       // 浏览器尚未监听端口时忽略
     }
     await new Promise((resolve) => setTimeout(resolve, 200)); // 稍后重试
@@ -379,7 +383,7 @@ async function waitForCdpHttp(endpoint, timeout = TIMEOUT_MS) {
 
 /** 启动无头浏览器或连接已有 CDP，返回页面级客户端与收尾函数 */
 async function startBrowser() {
-  if (CDP_ENDPOINT) {
+  if (CDP_ENDPOINT) { // 条件判断：成立时进入该分支
     const targets = await waitForCdpHttp(CDP_ENDPOINT); // 复用已有浏览器的目标列表
     const page = targets.find((target) => target.type === 'page'); // 取第一个页面目标
     if (!page?.webSocketDebuggerUrl) throw new ConfigError('CDP 端点没有可用的 page 目标'); // 没有页面目标无法继续
@@ -411,14 +415,14 @@ async function startBrowser() {
   });
   const endpoint = `http://127.0.0.1:${port}`; // CDP HTTP 入口
   let targets; // 目标列表
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     targets = await waitForCdpHttp(endpoint); // 等待浏览器暴露调试端口
-  } catch (error) {
+  } catch (error) { // 捕获异常并转成本地化提示
     child.kill(); // 启动失败时清理进程
     throw new ConfigError(`${error.message}\n浏览器 stderr 尾部：\n${stderr}`); // 附带浏览器诊断
   }
   const page = targets.find((target) => target.type === 'page'); // 取默认 about:blank 页面
-  if (!page?.webSocketDebuggerUrl) {
+  if (!page?.webSocketDebuggerUrl) { // 条件判断：成立时进入该分支
     child.kill(); // 没有页面目标则清理
     throw new ConfigError('浏览器没有创建 page 目标，无法执行页面验收'); // 环境异常
   }
@@ -426,7 +430,7 @@ async function startBrowser() {
 
   const close = async () => {
     client.close(); // 先断开 CDP
-    if (KEEP_BROWSER) {
+    if (KEEP_BROWSER) { // 条件判断：成立时进入该分支
       console.log(`[INFO] 已保留浏览器现场：profile=${profileDir} cdp=${endpoint}`); // 调试提示
       return; // 不杀进程、不删目录
     }
@@ -442,9 +446,9 @@ async function startBrowser() {
       });
       child.kill(); // 先发送默认终止信号
     });
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // Windows 文件锁需要重试
-    } catch {
+    } catch { // 捕获异常并转成本地化提示
       // 清理失败不影响验收结论
     }
   };
@@ -458,10 +462,10 @@ async function main() {
   // 前置校验：Node 能力与地址合法性
   if (typeof fetch !== 'function') throw new ConfigError('当前 Node 不支持全局 fetch，请使用 Node 18+'); // fetch 是基础依赖
   if (typeof WebSocket !== 'function') throw new ConfigError('当前 Node 不支持全局 WebSocket，请使用 Node 22+ 或加 --experimental-websocket'); // CDP 依赖原生 WebSocket
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     new URL(WEB_BASE); // 校验站点地址可解析
     new URL(API_BASE); // 校验 API 地址可解析
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     throw new ConfigError(`地址格式非法：WEB_BASE=${WEB_BASE} API_BASE=${API_BASE}`); // 配置错误
   }
 
@@ -477,7 +481,7 @@ async function main() {
 
   const health = await apiRequest('GET', '/healthz'); // 探活：健康检查是最轻量的可达性证据
   const networkDown = health.unreachable === true || health.status === 0; // 网络层失败 / 连接被拒 / 超时都算不可达
-  if (networkDown) {
+  if (networkDown) { // 条件判断：成立时进入该分支
     const reason = health.error ?? `HTTP ${health.status}`; // 取网络错误明细，缺省回落到状态码
     record('L2', 'NET-1', '目标可达性预检 GET /healthz', 'SKIP', `API 目标不可达：${reason}（${API_BASE}）；网络不可达时整轮 SKIP，不判 FAIL`);
     record('L1', 'NET-2', '清洁上下文（浏览器层）', 'SKIP', 'API 目标不可达，跳过浏览器清洁上下文验收');
@@ -497,37 +501,38 @@ async function main() {
   let targetDetail = null; // 选中帖子的匿名详情响应
   let sawDetail200 = false; // 是否至少有一条详情返回 200
 
+  // 循环体：逐项处理集合元素
   for (const item of items.slice(0, 8)) {
     if (!item?.id) continue; // 缺少 ID 的脏数据跳过
     const detail = await apiRequest('GET', `/community/threads/${encodeURIComponent(item.id)}`); // 匿名读详情：白名单第二入口
     if (detail.status === 200) sawDetail200 = true; // 记录详情白名单已通过
-    if (!target && detail.status === 200 && detail.json?.unlocked === true && typeof detail.json?.thread?.body === 'string' && detail.json.thread.body.trim()) {
+    if (!target && detail.status === 200 && detail.json?.unlocked === true && typeof detail.json?.thread?.body === 'string' && detail.json.thread.body.trim()) { // 条件判断：成立时进入该分支
       target = item; // 选中真正可读的免费帖子，保证深链正文断言可执行
       targetDetail = detail; // 保存基线响应，避免重复请求
       break; // 找到即停止
     }
   }
 
-  if (!sawDetail200) {
+  if (!sawDetail200) { // 条件判断：成立时进入该分支
     const fallback = items[0]?.id ? await apiRequest('GET', `/community/threads/${encodeURIComponent(items[0].id)}`) : null; // 兜底再试首条，确保有失败证据
     record('L2', 'L2-2', '匿名读详情白名单 GET /community/threads/:id', 'FAIL', fallback ? httpEvidence(fallback) : '列表为空，无详情可测'); // 无 200 即失败
-  } else {
+  } else { // 条件不成立的备选分支
     record('L2', 'L2-2', '匿名读详情白名单 GET /community/threads/:id', 'PASS', targetDetail ? httpEvidence(targetDetail) : '至少一条详情返回 200'); // 详情白名单通过
   }
 
   record('L2', 'L2-3', '对照组 GET 同一路径放行', list.status === 200 ? 'PASS' : 'FAIL', httpEvidence(list)); // 与下方 POST 形成同路径对照
 
   const createProbe = await apiRequest('POST', '/community/threads', { body: {} }); // 匿名创建帖子：预期在写入门禁被拦截
-  if (isUnauthorizedJson(createProbe)) {
+  if (isUnauthorizedJson(createProbe)) { // 条件判断：成立时进入该分支
     record('L2', 'L2-4', '对照组 POST 同一路径拦截', 'PASS', httpEvidence(createProbe)); // 401 + AUTH_UNAUTHORIZED 才算正确
-  } else {
+  } else { // 条件不成立的备选分支
     record('L2', 'L2-4', '对照组 POST 同一路径拦截', 'FAIL', `${httpEvidence(createProbe)}（期望 401 code=AUTH_UNAUTHORIZED）`); // 打印实际状态码与 URL
   }
 
-  if (target) {
+  if (target) { // 条件判断：成立时进入该分支
     const likeProbe = await apiRequest('POST', `/community/threads/${encodeURIComponent(target.id)}/like`, { body: {} }); // 匿名点赞：预期 401
     record('L2', 'L2-5', '匿名写动作 POST /community/threads/:id/like', isUnauthorizedJson(likeProbe) ? 'PASS' : 'FAIL', isUnauthorizedJson(likeProbe) ? httpEvidence(likeProbe) : `${httpEvidence(likeProbe)}（期望 401 code=AUTH_UNAUTHORIZED）`); // 写动作必须被拦截
-  } else {
+  } else { // 条件不成立的备选分支
     record('L2', 'L2-5', '匿名写动作 POST /community/threads/:id/like', 'SKIP', '没有可用的免费帖子 ID，无法构造点赞探测'); // 缺少前置数据
   }
 
@@ -540,7 +545,7 @@ async function main() {
   const adminProbe = await apiRequest('GET', '/admin/users?limit=1&offset=0'); // 匿名访问管理接口：预期 401 JSON
   const adminIsJson = /application\/json/i.test(adminProbe.contentType); // 必须明确是 JSON
   const adminIsNotHtml = !/text\/html/i.test(adminProbe.contentType) && !/<!doctype|<html/i.test(adminProbe.text); // 不能回落到登录页 HTML
-  if (isUnauthorizedJson(adminProbe) && adminIsJson && adminIsNotHtml) {
+  if (isUnauthorizedJson(adminProbe) && adminIsJson && adminIsNotHtml) { // 条件判断：成立时进入该分支
     record('L2', 'L2-8', '匿名 /admin/* 返回 401 JSON', 'PASS', httpEvidence(adminProbe)); // 状态码、错误码、内容类型全部正确
   } else {
     const hint = adminProbe.status === 404 ? '（实际 404，说明管理路由未注册或反代未转发）' : '（期望 401 JSON，不能是 404 或登录页 HTML）'; // 针对常见误判给出提示

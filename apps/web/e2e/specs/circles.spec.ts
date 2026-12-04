@@ -30,7 +30,7 @@ test.describe('圈子筛选', () => {
 
     // 本地链路：注册 e2e 账号并确保专用公开圈子存在；外部只读环境跳过造数
     let seeded = false;
-    if (!isExternalTarget()) {
+    if (!isExternalTarget()) { // 条件判断：成立时进入该分支
       const session = await ensureE2eSession(baseURL); // 常量 session：保存固定配置或一次性派生值
       test.skip(!session, '本地 API 未开放注册且无既有 e2e 测试账号，登录态造圈步骤跳过'); // 执行当前业务步骤
       const slug = await ensureE2eCircle(baseURL, session.access_token); // 常量 slug：保存固定配置或一次性派生值
@@ -62,7 +62,7 @@ test.describe('圈子筛选', () => {
     // 重置：关键词清空，恢复全量清单
     await page.getByRole('button', { name: '重置' }).click();
     await expect(search).toHaveValue(''); // 执行当前业务步骤
-    if (seeded) {
+    if (seeded) { // 条件判断：成立时进入该分支
       await expect(cards.first()).toBeVisible(); // 执行当前业务步骤
       await waitAtLeastOne(cards); // 执行当前业务步骤
     } // 代码块结束

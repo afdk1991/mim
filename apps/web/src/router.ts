@@ -169,7 +169,7 @@ export function parseLocation(): AppRoute {
   const segs = pathSegments(); // 全部路径段
   // 多段深链接：/pay/return 与 /pay-return 支付回跳承接
   if (segs[0] === 'pay' && segs[1] === 'return') return { view: 'payreturn' };
-  if (segs[0] === 'pay-return') return { view: 'payreturn' };
+  if (segs[0] === 'pay-return') return { view: 'payreturn' }; // 条件判断：成立时进入该分支
   // 合规页：/legal 无子段落「合规中心索引页」；/legal/<kind> 落具体文档；子类型非法时仍落独立 404。
   // 2026-12-01 修复：sitemap 收录了 /legal 却渲染 404 + noindex，补上真实可访问的索引页落点。
   if (segs[0] === 'legal') {

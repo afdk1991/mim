@@ -20,6 +20,7 @@ const HANDSHAKE_EVERY = 2000; // 每 2000 次请求刷新一次令牌
 export function flattenLeaves(roots) {
   const leaves = []; // 结果
   const walk = (nodes, trail, chain) => {
+    // 循环体：逐项处理集合元素
     for (const node of nodes || []) {
       const ctg = node.ctg || {}; // 类目元信息
       const code = ctg.code || ctg.value; // 优先用源站数字编码，缺失退 value
@@ -29,6 +30,7 @@ export function flattenLeaves(roots) {
       else leaves.push({ code: chain[0].code, c1: nextChain[0], c2: nextChain[1] || null, c3: nextChain[2], leafValue: ctg.value, path: nextTrail, chain: nextChain }); // 叶子（code 兼容旧映射的一级短码）
     }
   };
+  // 循环体：逐项处理集合元素
   for (const root of roots || []) {
     const ctg = root.ctg || {}; // 一级类目
     const code = ctg.code || ctg.value; // 一级编码
@@ -59,6 +61,7 @@ export async function fetchCategoryRows(client, c3, { pages = 0 } = {}) {
   let total = 0; // 源站总数
   let pageNo = 0; // 已翻页数
   const referer = `${client.origin}/b2b/mall/ctg_items?c3=${encodeURIComponent(c3)}`; // 来源页
+  // 循环体：逐项处理集合元素
   while (true) {
     const page = await client.getJson(
       `${client.SVR}/api/mall/ccc_items?c3=${encodeURIComponent(c3)}&offset=${offset}&limit=${PAGE_SIZE}`,
@@ -77,14 +80,14 @@ export async function fetchCategoryRows(client, c3, { pages = 0 } = {}) {
 
 /** 单件详情；缺失字段补 null，保证 buildDetail 见到稳定结构。 */
 export async function fetchItem(client, no, delayMs) {
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const json = await client.getJson(
       `${client.SVR}/api/mall/item?itemNo=${encodeURIComponent(no)}`,
       `${client.origin}/b2b/mall/item?itemNo=${no}`,
       delayMs
     );
     return { ok: true, item: Object.fromEntries(DETAIL_KEYS.map((k) => [k, json[k] === undefined ? null : json[k]])) }; // 只保留需要的键
-  } catch (e) {
+  } catch (e) { // 捕获异常并转成本地化提示
     return { ok: false, error: e instanceof Error ? e.message : String(e) }; // 单件失败不阻断
   }
 }
@@ -115,11 +118,13 @@ export async function collectGallery(client, cfg, c3, cache) {
  */
 export function applyImageFallback(items, gallery) {
   const metaByC3 = new Map(); // c3 值 → { c1, c2 }
+  // 循环体：逐项处理集合元素
   for (const item of items) {
     if (item.c3) metaByC3.set(item.c3, { c1: item.chain?.[0]?.code, c2: item.chain?.[1]?.code }); // 记录链路
   }
   const byC2 = new Map(); // 二级类目 → 首个有图画廊
   const byC1 = new Map(); // 一级类目 → 首个有图画廊
+  // 循环体：逐项处理集合元素
   for (const [c3, entries] of Object.entries(gallery || {})) {
     if (!Array.isArray(entries) || entries.length === 0) continue; // 空画廊跳过
     const meta = metaByC3.get(c3); // 该 c3 的链路
@@ -128,6 +133,7 @@ export function applyImageFallback(items, gallery) {
     if (meta.c1 && !byC1.has(meta.c1)) byC1.set(meta.c1, entries); // 记录一级画廊
   }
   let filled = 0; // 兜底计数
+  // 循环体：逐项处理集合元素
   for (const item of items) {
     if (Array.isArray(item.images) && item.images.length > 0) continue; // 已有图不动
     const meta = metaByC3.get(item.c3) || {}; // 当前链路
@@ -161,9 +167,10 @@ export async function collectCatalog(client, cfg, log, treeFromResume) {
   let maxReached = false; // 是否触发 maxItems
   let budgetStop = false; // 是否触发单轮时间预算
 
+  // 循环体：逐项处理集合元素
   for (const leaf of targets) {
     if (maxReached) break; // 已达上限
-    if (cfg.maxRuntimeMin > 0 && Date.now() - (cfg.budgetStart || startedAt) >= cfg.maxRuntimeMin * 60000) {
+    if (cfg.maxRuntimeMin > 0 && Date.now() - (cfg.budgetStart || startedAt) >= cfg.maxRuntimeMin * 60000) { // 条件判断：成立时进入该分支
       budgetStop = true; // 预算用尽
       log(`[catalog] 触发 ${cfg.maxRuntimeMin} 分钟预算，提前收尾；次日 --resume 续抓剩余类目`);
       break; // 退出类目循环
@@ -172,11 +179,11 @@ export async function collectCatalog(client, cfg, log, treeFromResume) {
     let rows = []; // 列表行
     let siteCount = 0; // 源站总数
     let failed = false; // 本类目列表是否失败
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       const page = await fetchCategoryRows(client, c3, { pages: cfg.pages }); // 翻页
       rows = page.rows; // 行
       siteCount = page.total; // 总数
-    } catch (e) {
+    } catch (e) { // 捕获异常并转成本地化提示
       failed = true; // 记失败
       listFailed += 1; // 累计
       errors.push({ c3, error: e instanceof Error ? e.message : String(e) });
@@ -185,20 +192,21 @@ export async function collectCatalog(client, cfg, log, treeFromResume) {
 
     // 画廊按 c3 复用缓存；只有开启下载且缓存不清晰时才出网
     let gallery = galleryCache[c3] && !isStaleGallery(galleryCache[c3]) ? galleryCache[c3] : [];
-    if (rows.length > 0 && cfg.downloadImages && isStaleGallery(galleryCache[c3])) {
-      try {
+    if (rows.length > 0 && cfg.downloadImages && isStaleGallery(galleryCache[c3])) { // 条件判断：成立时进入该分支
+      try { // 进入尝试块，异常在下方统一捕获
         gallery = await collectGallery(client, cfg, c3, galleryCache); // 下载封面/画廊/规格图
-      } catch (e) {
+      } catch (e) { // 捕获异常并转成本地化提示
         errors.push({ c3, error: `画廊：${e instanceof Error ? e.message : String(e)}` });
       }
     }
 
     let added = 0; // 本类目新增
+    // 循环体：逐项处理集合元素
     for (let row of rows) {
       if (cfg.perCat > 0 && added >= cfg.perCat) break; // 每类上限
       if (cfg.maxItems > 0 && items.length >= cfg.maxItems) { maxReached = true; break; } // 全局上限
       const item = buildCatalogItem(row, leaf, gallery, client.origin); // 构造目录项
-      if (item) {
+      if (item) { // 条件判断：成立时进入该分支
         items.push(item); // 收集
         added += 1; // 计数
       }
@@ -210,6 +218,7 @@ export async function collectCatalog(client, cfg, log, treeFromResume) {
   // 同一 sourceKey 只保留首条
   const seen = new Set(); // 去重集合
   const unique = []; // 去重后
+  // 循环体：逐项处理集合元素
   for (const item of items) {
     if (seen.has(item.sourceKey)) continue; // 已出现
     seen.add(item.sourceKey); // 标记
@@ -254,7 +263,7 @@ export async function collectDetails(client, cfg, items, log, only) {
 
   await mapPool(pending, cfg.concurrency, async (no) => {
     if (budgetStop) return; // 预算已用尽，快速排空
-    if (cfg.maxRuntimeMin > 0 && Date.now() - (cfg.budgetStart || startedAt) >= cfg.maxRuntimeMin * 60000) {
+    if (cfg.maxRuntimeMin > 0 && Date.now() - (cfg.budgetStart || startedAt) >= cfg.maxRuntimeMin * 60000) { // 条件判断：成立时进入该分支
       budgetStop = true; // 本轮预算用尽
       return; // 不再发请求
     }
@@ -262,21 +271,21 @@ export async function collectDetails(client, cfg, items, log, only) {
     tried += 1; // 计数
     sinceHandshake += 1; // 计数
     if (r.ok) store.items[no] = r.item; // 成功落快照
-    else {
+    else { // 条件不成立的备选分支
       failed += 1; // 失败
       store.errors.push({ no, error: r.error, at: new Date().toISOString() }); // 记错误
       if (store.errors.length > 20000) store.errors.splice(0, 5000); // 控制快照体积
     }
-    if (tried % DETAIL_PERSIST_EVERY === 0) {
+    if (tried % DETAIL_PERSIST_EVERY === 0) { // 条件判断：成立时进入该分支
       writeAtomic(file, store); // 定期落盘
       const rate = tried / Math.max(1, (Date.now() - startedAt) / 1000); // 速率
       log(`[detail] 进度 ${tried}/${pending.length} 失败 ${failed} 速率 ${rate.toFixed(2)}/s`);
     }
-    if (sinceHandshake >= HANDSHAKE_EVERY) {
+    if (sinceHandshake >= HANDSHAKE_EVERY) { // 条件判断：成立时进入该分支
       sinceHandshake = 0; // 重置
-      try {
+      try { // 进入尝试块，异常在下方统一捕获
         await client.handshake(); // 刷新令牌
-      } catch {
+      } catch { // 捕获异常并转成本地化提示
         /* 下一轮请求会再试 */
       }
     }

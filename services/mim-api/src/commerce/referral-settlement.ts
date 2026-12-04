@@ -35,7 +35,7 @@ function readDays(raw: string | undefined, fallback: number): number {
 
 /** 读取返佣配置；env 缺省取 process.env，测试可注入替身环境 */
 export function readReferralConfig(env: Record<string, string | undefined> = process.env): ReferralConfig {
-  return {
+  return { // 组装返回对象
     rate: readRate(env.MIM_REFERRAL_RATE, 0.05), // 一级缺省 5%
     l2Rate: readRate(env.MIM_REFERRAL_L2_RATE, 0), // 二级缺省关闭
     protectDays: readDays(env.MIM_REFERRAL_PROTECT_DAYS, 7), // 保护期缺省 7 天
@@ -191,12 +191,13 @@ export function reverseCommission(deps: ApiDeps, orderId: string, now: string = 
   let reversed = 0; // 冲正条数
   let clawedBackCents = 0; // 已结算扣回合计
 
+  // 循环体：逐项处理集合元素
   for (const row of rows) {
     if (row.status === 'reversed') continue; // 已冲正幂等跳过
     const tx = deps.db.transaction(() => {
       if (row.status === 'pending') { // 未结算：只翻状态
         deps.db.prepare("UPDATE referral_commissions SET status = 'reversed', reversed_at = ? WHERE id = ? AND status = 'pending'").run(now, row.id);
-        return { claw: 0 };
+        return { claw: 0 }; // 组装返回对象
       }
       // 已结算：条件抢占后扣回，避免重复冲正
       const claimed = deps.db
@@ -204,7 +205,7 @@ export function reverseCommission(deps: ApiDeps, orderId: string, now: string = 
         .run(now, row.id);
       if (claimed.changes !== 1) return { claw: 0 }; // 已被并发冲正
       postWalletTransaction(deps.db, row.inviter_id, -row.amount_cents, 'referral_reversal', row.id, `退款冲正佣金（订单 ${orderId}）`, now); // 负向流水
-      return { claw: row.amount_cents };
+      return { claw: row.amount_cents }; // 组装返回对象
     });
     const { claw } = tx();
     reversed += 1; // 计入冲正条数（两种状态都算）
@@ -241,5 +242,5 @@ export function listCommissions(db: ApiDeps['db'], inviterId: string): { items: 
        FROM referral_commissions WHERE inviter_id = ?`,
     )
     .get(inviterId) as CommissionSummary;
-  return { items, summary: summaryRow };
+  return { items, summary: summaryRow }; // 组装返回对象
 }

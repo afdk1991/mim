@@ -172,7 +172,7 @@ export function contrastRatio(a: string, b: string): number | null {
   // 两个颜色分别解析为 RGB；任一失败返回 null
   const ra = toRgb(a);
   const rb = toRgb(b);
-  if (!ra || !rb) return null;
+  if (!ra || !rb) return null; // 条件判断：成立时进入该分支
   // 计算各自相对亮度
   const la = relativeLuminance(ra);
   const lb = relativeLuminance(rb);

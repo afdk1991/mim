@@ -162,7 +162,7 @@ export function listConversations(db: Db, userId: string): ConversationListItem[
       // 系统会话（成长私信）标题固定为系统身份，不查用户表
       if (c.system_kind) {
         c.title = SYSTEM_DM_SENDER_NAME; // 展示为系统身份而非管理员个人账号
-      } else if (otherUserId) {
+      } else if (otherUserId) { // 条件不成立的备选分支
         // 私聊标题取对方显示名
         const u = db.prepare(`SELECT display_name FROM users WHERE id = ?`).get(otherUserId) as // 常量 u：保存固定配置或一次性派生值
           | { display_name: string } // 执行当前业务步骤

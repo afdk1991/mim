@@ -215,9 +215,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 async function requestBlob(path: string, credential: Credential | null = null): Promise<Blob> {
   // 组装请求头：鉴权口径与普通 request 一致，token 走自定义头，bearer 走标准 Authorization
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (credential?.kind === 'token') {
+  if (credential?.kind === 'token') { // 条件判断：成立时进入该分支
     headers['X-Admin-Token'] = credential.value;
-  } else if (credential?.kind === 'bearer') {
+  } else if (credential?.kind === 'bearer') { // 条件不成立的备选分支
     headers.Authorization = `Bearer ${credential.value}`;
   }
   // 只读 GET，天然幂等，无需补幂等键；绕过 HTTP 缓存避免拿到旧导出
@@ -226,10 +226,10 @@ async function requestBlob(path: string, credential: Credential | null = null): 
   if (!response.ok) {
     const text = await response.text();
     let envelope: { code?: string; message?: string; request_id?: string; details?: unknown } = {};
-    if (text.length > 0) {
-      try {
+    if (text.length > 0) { // 条件判断：成立时进入该分支
+      try { // 进入尝试块，异常在下方统一捕获
         envelope = JSON.parse(text) as typeof envelope;
-      } catch {
+      } catch { // 捕获异常并转成本地化提示
         envelope = {}; // 非 JSON 错误响应按空信封兜底
       }
     }
@@ -807,9 +807,9 @@ export async function listGrowthDmCampaigns(
   query: { status?: 'sending' | 'sent' | 'failed'; limit?: number; offset?: number } = {},
 ): Promise<GrowthDmCampaignPage> {
   const params = new URLSearchParams();
-  if (query.status) params.set('status', query.status);
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.status) params.set('status', query.status); // 条件判断：成立时进入该分支
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   return request<GrowthDmCampaignPage>(`/admin/growth-dm/campaigns${suffix}`, { credential });
 } // listGrowthDmCampaigns 结束
@@ -821,8 +821,8 @@ export async function listCampaignDeliveries(
   query: { limit?: number; offset?: number } = {},
 ): Promise<GrowthDmDeliveryPage> {
   const params = new URLSearchParams();
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   return request<GrowthDmDeliveryPage>(
     `/admin/growth-dm/campaigns/${encodeURIComponent(campaignId)}/deliveries${suffix}`,
@@ -935,12 +935,12 @@ export async function exportAuditLogs(
   const params = new URLSearchParams();
   // 与列表端点同一套筛选条件，逐项写入空值跳过
   if (query.action) params.set('action', query.action);
-  if (query.target_type) params.set('target_type', query.target_type);
-  if (query.target_id) params.set('target_id', query.target_id);
-  if (query.actor_id) params.set('actor_id', query.actor_id);
-  if (query.result) params.set('result', query.result);
-  if (query.from) params.set('from', query.from);
-  if (query.to) params.set('to', query.to);
+  if (query.target_type) params.set('target_type', query.target_type); // 条件判断：成立时进入该分支
+  if (query.target_id) params.set('target_id', query.target_id); // 条件判断：成立时进入该分支
+  if (query.actor_id) params.set('actor_id', query.actor_id); // 条件判断：成立时进入该分支
+  if (query.result) params.set('result', query.result); // 条件判断：成立时进入该分支
+  if (query.from) params.set('from', query.from); // 条件判断：成立时进入该分支
+  if (query.to) params.set('to', query.to); // 条件判断：成立时进入该分支
   params.set('format', format);
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   return requestBlob(`/admin/audit-logs/export${suffix}`, credential);

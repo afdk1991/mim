@@ -68,10 +68,10 @@ export interface BackfillResult {
 /** 从多语言 JSON 列取展示名：解析失败或取不到 zh-CN 时回落到业务编码，绝不抛错中断回填 */
 function titleOf(json: string | null | undefined, fallback: string): string {
   if (!json) return fallback; // 空列直接回落
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const parsed = JSON.parse(json) as Record<string, string>; // 多语言对象形如 { "zh-CN": "...", "en-US": "..." }
     return parsed['zh-CN'] || parsed['en-US'] || fallback; // 优先中文，其次英文，最后编码
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     return fallback; // 历史脏数据不阻断回填
   }
 }
@@ -231,7 +231,7 @@ export function recordCommunityPurchase(db: Db, input: CommunityPurchaseInput): 
      VALUES (?, ?, 'entitlement', ?, ?)`,
   ).run(`ful_community_${input.purchase_id}`, orderId,
     JSON.stringify({ thread_id: input.thread_id, purchase_id: input.purchase_id }), input.created_at); // 履约即阅读权
-  return { order_id: orderId, products: productRun.changes, orders: orderRun.changes, items: itemRun.changes };
+  return { order_id: orderId, products: productRun.changes, orders: orderRun.changes, items: itemRun.changes }; // 组装返回对象
 }
 
 /** 订单主体原始行：不含明细与派生展示字段，组装视图前的最小字段集 */
@@ -255,7 +255,7 @@ function shopFulfillment(db: Db, sourceId: string): {
   const afterSales = db
     .prepare('SELECT status FROM after_sales_requests WHERE order_id = ? ORDER BY created_at DESC LIMIT 1')
     .get(sourceId) as { status: string } | undefined;
-  return {
+  return { // 组装返回对象
     delivery_kind: row?.delivery_kind ?? null,
     delivered_content: row?.delivered_content ?? null,
     shipping: shipment ?? null,

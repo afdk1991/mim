@@ -18,7 +18,7 @@ export function formatTime(iso: string): string {
   try { // 异常捕获起点：包裹可能抛出错误的操作
     const d = new Date(iso); // 解析 ISO 时间
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); // 取时分
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     return ''; // 解析失败返回空
   } // 代码块结束
 }
@@ -62,6 +62,7 @@ export function isSafeLink(url: string): boolean {
 export function splitTextSegments(text: string): TextSegment[] {
   const segments: TextSegment[] = []; // 输出片段列表
   let last = 0; // 上一链接后的文本起点
+  // 循环体：逐项处理集合元素
   for (const match of text.matchAll(LINK_RE)) {
     const url = match[0]; // 命中片段
     const index = match.index ?? 0; // 命中位置

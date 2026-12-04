@@ -114,7 +114,7 @@ export function createOAuthRouter(deps: ApiDeps): Router { // 组装第三方登
   router.get('/auth/oauth/providers', (req, res) => { // 公开能力查询：前端据此渲染按钮
     if (!optionFlag(deps, 'oauth_login_switch')) { // 后台关闭第三方登录后整体下架
       res.json({ providers: [] }); // 返回空清单，前端自然不渲染入口
-      return;
+      return; // 提前返回
     } // 开关分支结束
     const region = req.query.region === 'cn' || req.query.region === 'global' ? (req.query.region as Region) : undefined; // 可选区域过滤
     res.json({ providers: publicProviders(deps.env, backendBaseOf(req), region) }); // 只返回 id/名称/区域/是否已配置

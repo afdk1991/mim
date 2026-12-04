@@ -33,7 +33,7 @@ function seoPlugin(): Plugin {
     '<meta name="twitter:title" content="Mim-内容、社区与交易一体化" />',
     '<meta name="twitter:description" content="内容、社区与交易在一处完成：匿名可读的社区内容，以及完整展示全部商品的社区商城。" />',
   ].map((tag) => `    ${tag}`).join('\n'); // 统一缩进，便于查看产物
-  return {
+  return { // 组装返回对象
     name: 'mim-seo-inject', // 插件名：仅在构建期出现
     transformIndexHtml(html) {
       return html.replace('</head>', `${tags}\n  </head>`); // 插到 head 末尾，不打断既有脚本顺序
@@ -74,7 +74,7 @@ export default defineConfig({
           if (id.includes('react-dom') || /[\\/]node_modules[\\/]react[\\/]/.test(id)) return 'vendor-react';
           // 工作区共享包：@mim/i18n 与 @mim/core-domain，同时兼容 node_modules 软链与源码目录路径
           if (/[\\/]packages[\\/]i18n[\\/]/.test(id) || /[\\/]@mim[\\/]i18n[\\/]/.test(id)) return 'vendor-i18n';
-          if (/[\\/]packages[\\/]core-domain[\\/]/.test(id) || /[\\/]@mim[\\/]core-domain[\\/]/.test(id)) return 'vendor-domain';
+          if (/[\\/]packages[\\/]core-domain[\\/]/.test(id) || /[\\/]@mim[\\/]core-domain[\\/]/.test(id)) return 'vendor-domain'; // 条件判断：成立时进入该分支
           return undefined; // 其余模块保持既有懒加载 / 视图归属
         },
       },

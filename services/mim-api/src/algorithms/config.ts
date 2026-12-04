@@ -70,7 +70,7 @@ export function mergeAlgorithmWeights(base: AlgorithmWeights, patch: unknown): A
   const rank = (p.rank && typeof p.rank === 'object' ? p.rank : {}) as Partial<AlgorithmRankWeights>; // 综合分 段
   const heat = (p.heat && typeof p.heat === 'object' ? p.heat : {}) as Partial<AlgorithmHeatWeights>; // 热度段
   const windowCfg = (p.window && typeof p.window === 'object' ? p.window : {}) as Partial<AlgorithmWindow>; // 窗口段
-  return {
+  return { // 组装返回对象
     bm25: {
       k1: clamp(bm25.k1, base.bm25.k1, 0.1, 3), // k1 区间
       b: clamp(bm25.b, base.bm25.b, 0, 1), // b 区间

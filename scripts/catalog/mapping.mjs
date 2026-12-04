@@ -120,13 +120,14 @@ export function nowIso() {
 export function normalizeBrand(rawBrand, name) {
   const cleaned = (rawBrand || '').replace(/牌\s*$/, '').trim(); // 常量 cleaned：保存固定配置或一次性派生值
   const gradeLike = /^(DIN|GB|ANSI|ISO|JIS|BS|AS|UN|UNF|UNC|S2|CR-V|ASP|ML|SCM|40Cr|35#|45#)/i; // 常量 gradeLike：保存固定配置或一次性派生值
-  if (cleaned && !gradeLike.test(cleaned)) {
+  if (cleaned && !gradeLike.test(cleaned)) { // 条件判断：成立时进入该分支
     const upper = cleaned.toUpperCase(); // 常量 upper：保存固定配置或一次性派生值
     if (upper === 'EGM') return 'EGM'; // 执行当前业务步骤
     if (upper === 'EG') return 'EG'; // 执行当前业务步骤
     return cleaned; // 返回当前函数的处理结果
   } // 代码块结束
   const prefixes = ['OSG', 'UTOOL', 'U-POWER', 'ET', 'MH', 'SKC', 'PCC', 'EGM', 'EG']; // 常量 prefixes：保存固定配置或一次性派生值
+  // 循环体：逐项处理集合元素
   for (const p of prefixes) {
     if (name && name.toUpperCase().startsWith(p)) return p; // 执行当前业务步骤
   } // 代码块结束
@@ -156,7 +157,7 @@ export function normalizePrice(detail) {
   const tejiaDiscountPct = // 常量 tejiaDiscountPct：保存固定配置或一次性派生值
     Number.isFinite(tejiaNum) && tejiaNum > 0 ? Math.round(tejiaNum * 100) / 100 : null; // 执行当前业务步骤
 
-  return {
+  return { // 组装返回对象
     priceLi,
     priceFen: priceLi != null ? Math.round(priceLi / 10) : 0, // 配置成员
     discountPct,
@@ -180,6 +181,7 @@ export function deriveStock(unitConversions, priced) {
 
 export function buildAttributes(detail) {
   const attrs = {}; // 常量 attrs：保存固定配置或一次性派生值
+  // 循环体：逐项处理集合元素
   for (const [label, key] of ATTRIBUTE_MAP) {
     const value = detail[key]; // 常量 value：保存固定配置或一次性派生值
     if (typeof value === 'string' && value.trim()) attrs[label] = value.trim(); // 执行当前业务步骤
@@ -189,8 +191,9 @@ export function buildAttributes(detail) {
 
 export function buildPromotions(detail) {
   const out = []; // 常量 out：保存固定配置或一次性派生值
+  // 循环体：逐项处理集合元素
   for (const a of Array.isArray(detail.activitys) ? detail.activitys : []) {
-    if (typeof a === 'string') {
+    if (typeof a === 'string') { // 条件判断：成立时进入该分支
       if (a.trim()) out.push({ text: a.trim(), kind: 'activity' }); // 执行当前业务步骤
       continue; // 执行当前业务步骤
     } // 代码块结束
@@ -204,10 +207,11 @@ export function buildPromotions(detail) {
     if (to) item.validTo = String(to); // 执行当前业务步骤
     out.push(item); // 执行当前业务步骤
   } // 代码块结束
+  // 循环体：逐项处理集合元素
   for (const t of Array.isArray(detail.manjianTipTexts) ? detail.manjianTipTexts : []) {
     if (typeof t === 'string' && t.trim()) out.push({ text: t.trim(), kind: 'manjian' }); // 执行当前业务步骤
   } // 代码块结束
-  if (typeof detail.tipText === 'string' && detail.tipText.trim()) {
+  if (typeof detail.tipText === 'string' && detail.tipText.trim()) { // 条件判断：成立时进入该分支
     out.push({ text: detail.tipText.trim(), kind: 'tip' }); // 执行当前业务步骤
   } // 代码块结束
   return out; // 返回当前函数的处理结果
@@ -229,6 +233,7 @@ export function buildCatalogItem(row, category, gallery, origin) {
   const subtitle = nonEmpty(spec, row.grade, row.material, row.treat, row.teeth, row.std).join(' · '); // 常量 subtitle：保存固定配置或一次性派生值
 
   const specs = {}; // 常量 specs：保存固定配置或一次性派生值
+  // 循环体：逐项处理集合元素
   for (const [label, key] of LIST_SPEC_MAP) {
     const raw = key === 'std' && row.std === '无' ? '' : row[key]; // 常量 raw：保存固定配置或一次性派生值
     if (raw !== null && raw !== undefined && String(raw).trim()) specs[label] = String(raw).trim(); // 执行当前业务步骤
@@ -237,7 +242,7 @@ export function buildCatalogItem(row, category, gallery, origin) {
 
   const listPrice = Number(row.basePrcD3N2); // 常量 listPrice：保存固定配置或一次性派生值
   if (Number.isFinite(listPrice) && listPrice > 0) specs['千支面价(元/千支)'] = String(listPrice); // 执行当前业务步骤
-  if (Number.isFinite(Number(row.disD2N2)) && Number(row.disD2N2) > 0) {
+  if (Number.isFinite(Number(row.disD2N2)) && Number(row.disD2N2) > 0) { // 条件判断：成立时进入该分支
     specs['折扣(%)'] = String(row.disD2N2); // 执行当前业务步骤
   } // 代码块结束
 
@@ -245,7 +250,7 @@ export function buildCatalogItem(row, category, gallery, origin) {
   const primaryUnit = units.find((u) => u.code === 'EA') || units[0]; // 常量 primaryUnit：保存固定配置或一次性派生值
   const unit = primaryUnit ? primaryUnit.name : ''; // 常量 unit：保存固定配置或一次性派生值
   let packQty = null; // 常量 packQty：保存固定配置或一次性派生值
-  if (primaryUnit && primaryUnit.code !== 'EA') {
+  if (primaryUnit && primaryUnit.code !== 'EA') { // 条件判断：成立时进入该分支
     const conv = Number(row.convs?.[primaryUnit.code]); // 常量 conv：保存固定配置或一次性派生值
     if (Number.isFinite(conv)) packQty = conv; // 执行当前业务步骤
   } // 代码块结束
@@ -267,11 +272,12 @@ export function buildCatalogItem(row, category, gallery, origin) {
   ).join('\n'); // 执行当前业务步骤
 
   const images = []; // 常量 images：保存固定配置或一次性派生值
+  // 循环体：逐项处理集合元素
   for (const g of gallery) {
     if (g.url && !images.includes(g.url)) images.push(g.url); // 执行当前业务步骤
   } // 代码块结束
 
-  return {
+  return { // 组装返回对象
     sourceKey: code ? `sku:${code}` : `url:${detailUrl}`, // 配置成员
     sourceId: code, // 配置成员
     sourceUrl: detailUrl, // 配置成员
@@ -305,14 +311,16 @@ export function buildDetail(detail, specImage) {
     (u) => u && u.code && u.name && detail.convs && Number.isFinite(detail.convs[u.code]) && detail.convs[u.code] > 0 // 执行当前业务步骤
   ); // 执行当前业务步骤
   const convs = {}; // 常量 convs：保存固定配置或一次性派生值
+  // 循环体：逐项处理集合元素
   for (const [k, v] of Object.entries(detail.convs || {})) {
     if (Number.isFinite(v) && v > 0) convs[k] = v; // 执行当前业务步骤
   } // 代码块结束
   const specs = {}; // 常量 specs：保存固定配置或一次性派生值
+  // 循环体：逐项处理集合元素
   for (const key of SPEC_KEYS) {
     if (attrs[key]) specs[key] = attrs[key]; // 执行当前业务步骤
   } // 代码块结束
-  return {
+  return { // 组装返回对象
     ...price,
     attributes: attrs, // 配置成员
     promotions: buildPromotions(detail), // 配置成员
@@ -331,7 +339,7 @@ export function buildDetail(detail, specImage) {
 // jsonb 在 Postgres 内会重排对象键，比较前必须做键排序归一，否则会误报全量变更。
 function canon(v) {
   if (Array.isArray(v)) return v.map(canon); // 执行当前业务步骤
-  if (v && typeof v === 'object') {
+  if (v && typeof v === 'object') { // 条件判断：成立时进入该分支
     const out = {}; // 常量 out：保存固定配置或一次性派生值
     for (const k of Object.keys(v).sort()) out[k] = canon(v[k]); // 执行当前业务步骤
     return out; // 返回当前函数的处理结果

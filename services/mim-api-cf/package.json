@@ -1,0 +1,28 @@
+{
+  "name": "@mim/api-cf",
+  "version": "0.0.26",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "description": "Mim API 的 Cloudflare Pages Functions / Workers 运行时（Hono + D1），替代已到期的腾讯云 CVM",
+  "scripts": {
+    "build": "node build.mjs",
+    "deploy": "node build.mjs && wrangler pages deploy dist --project-name=mim-api --branch=main --commit-dirty=true",
+    "dev": "wrangler pages dev dist --d1=MIM_DB=b37e1422-a02f-46f9-b82c-4cf2b3d1b105",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@mim/core-domain": "workspace:*",
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.18.0",
+    "better-sqlite3": "^13.0.3",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.3",
+    "vitest": "^4.1.12"
+  }
+}
+

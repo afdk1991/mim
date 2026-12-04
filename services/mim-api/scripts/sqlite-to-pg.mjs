@@ -35,11 +35,11 @@ const databaseUrl = process.env.DATABASE_URL; // 常量 databaseUrl：保存固�
 const fresh = args.includes('--fresh'); // 常量 fresh：保存固定配置或一次性派生值
 const dryRun = args.includes('--dry-run'); // 常量 dryRun：保存固定配置或一次性派生值
 
-if (!existsSync(sqlitePath)) {
+if (!existsSync(sqlitePath)) { // 条件判断：成立时进入该分支
   console.error(`[migrate] 源库不存在：${sqlitePath}`); // 执行当前业务步骤
   process.exit(1); // 执行当前业务步骤
 } // 代码块结束
-if (!dryRun && !databaseUrl) {
+if (!dryRun && !databaseUrl) { // 条件判断：成立时进入该分支
   console.error('[migrate] 缺少 DATABASE_URL'); // 执行当前业务步骤
   process.exit(1); // 执行当前业务步骤
 } // 代码块结束
@@ -75,7 +75,8 @@ async function main() {
   console.log(`[migrate] 源库：${sqlitePath}`); // 执行当前业务步骤
   console.log(`[migrate] 源表数量：${tables.length}`); // 执行当前业务步骤
 
-  if (dryRun) {
+  if (dryRun) { // 条件判断：成立时进入该分支
+    // 循环体：逐项处理集合元素
     for (const table of tables) {
       SUMMARY.push({ table, source: countSqlite(table).toString(), inserted: '-', target: '-' }); // 执行当前业务步骤
     } // 代码块结束
@@ -85,21 +86,22 @@ async function main() {
 
   const client = new pg.Client({ connectionString: databaseUrl }); // 常量 client：保存固定配置或一次性派生值
   await client.connect(); // 执行当前业务步骤
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     await client.query('SET session_replication_role = replica'); // 执行当前业务步骤
 
-    if (fresh) {
+    if (fresh) { // 条件判断：成立时进入该分支
       const existing = await existingTargetTables(client); // 常量 existing：保存固定配置或一次性派生值
       const toTruncate = tables.filter((t) => existing.has(t)); // 常量 toTruncate：保存固定配置或一次性派生值
-      if (toTruncate.length > 0) {
+      if (toTruncate.length > 0) { // 条件判断：成立时进入该分支
         console.log(`[migrate] TRUNCATE ${toTruncate.length} 张目标表`); // 执行当前业务步骤
         await client.query(`TRUNCATE TABLE ${toTruncate.map(quote).join(', ')} CASCADE`); // 执行当前业务步骤
       } // 代码块结束
     } // 代码块结束
 
+    // 循环体：逐项处理集合元素
     for (const table of tables) {
       const columns = await targetColumns(client, table); // 常量 columns：保存固定配置或一次性派生值
-      if (!columns) {
+      if (!columns) { // 条件判断：成立时进入该分支
         SUMMARY.push({ table, source: countSqlite(table).toString(), inserted: 0, target: '目标库无此表，跳过' }); // 执行当前业务步骤
         continue; // 执行当前业务步骤
       } // 代码块结束
@@ -107,10 +109,10 @@ async function main() {
       const sqliteColumns = listSqliteColumns(table); // 常量 sqliteColumns：保存固定配置或一次性派生值
       const usable = sqliteColumns.filter((c) => columns.has(c)); // 常量 usable：保存固定配置或一次性派生值
       const dropped = sqliteColumns.filter((c) => !columns.has(c)); // 常量 dropped：保存固定配置或一次性派生值
-      if (dropped.length > 0) {
+      if (dropped.length > 0) { // 条件判断：成立时进入该分支
         console.warn(`[migrate] ${table} 目标库缺少列，已忽略：${dropped.join(', ')}`); // 执行当前业务步骤
       } // 代码块结束
-      if (usable.length === 0) {
+      if (usable.length === 0) { // 条件判断：成立时进入该分支
         SUMMARY.push({ table, source: countSqlite(table).toString(), inserted: 0, target: '无共同列，跳过' }); // 执行当前业务步骤
         continue; // 执行当前业务步骤
       } // 代码块结束
@@ -123,10 +125,11 @@ async function main() {
 
     await client.query('SET session_replication_role = DEFAULT'); // 执行当前业务步骤
 
+    // 循环体：逐项处理集合元素
     for (const item of SUMMARY) {
       item.target = await targetCount(client, item.table); // 执行当前业务步骤
     } // 代码块结束
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     await client.end(); // 执行当前业务步骤
   } // 代码块结束
 
@@ -167,6 +170,7 @@ async function insertRows(client, table, columns, rows) {
   const batchSize = Math.max(1, Math.min(500, Math.floor(60000 / width))); // 常量 batchSize：保存固定配置或一次性派生值
   let inserted = 0; // 常量 inserted：保存固定配置或一次性派生值
 
+  // 循环体：逐项处理集合元素
   for (let start = 0; start < rows.length; start += batchSize) {
     const chunk = rows.slice(start, start + batchSize); // 常量 chunk：保存固定配置或一次性派生值
     const params = []; // 常量 params：保存固定配置或一次性派生值
@@ -190,6 +194,7 @@ async function insertRows(client, table, columns, rows) {
 
 function printSummary() {
   console.log('\n[migrate] 表 | 源行数 | 写入 | 目标行数'); // 执行当前业务步骤
+  // 循环体：逐项处理集合元素
   for (const item of SUMMARY) {
     console.log(`${item.table} | ${item.source} | ${item.inserted} | ${item.target}`); // 执行当前业务步骤
   } // 代码块结束

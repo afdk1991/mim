@@ -74,6 +74,7 @@ export function upsertCategories(db, tree, now) {
   let count = 0; // 类目数
   const walk = (nodes, level, parentId, trail, sortBase) => {
     let sort = sortBase; // 同级顺序
+    // 循环体：逐项处理集合元素
     for (const node of nodes || []) {
       const ctg = node.ctg || {}; // 类目元信息
       const code = String(ctg.code || ctg.value || ''); // 编码
@@ -123,7 +124,7 @@ export function refreshCategoryCounts(db) {
 /** JSON 规范化比较：SQLite 里 JSON 以文本保存，键顺序固定由我们控制。 */
 function canon(value) {
   if (Array.isArray(value)) return value.map(canon); // 数组递归
-  if (value && typeof value === 'object') {
+  if (value && typeof value === 'object') { // 条件判断：成立时进入该分支
     const out = {}; // 新对象
     for (const k of Object.keys(value).sort()) out[k] = canon(value[k]); // 键排序
     return out; // 返回
@@ -140,6 +141,7 @@ function sameValue(a, b, isJson) {
 /** 图片 URL → 元数据（宽高/字节），由采集阶段画廊快照提供。 */
 function buildImageMeta(gallery) {
   const map = new Map(); // url → meta
+  // 循环体：逐项处理集合元素
   for (const entries of Object.values(gallery || {})) {
     for (const e of entries || []) if (e?.url) map.set(e.url, e); // 记录
   }
@@ -149,6 +151,7 @@ function buildImageMeta(gallery) {
 /** 规格图映射：c3 → URL。 */
 function specImageMap(gallery) {
   const out = {}; // c3 → url
+  // 循环体：逐项处理集合元素
   for (const [c3, entries] of Object.entries(gallery || {})) {
     const spec = entries.find((e) => e.role === 'spec' && e.url); // 规格图
     if (spec) out[c3] = spec.url; // 记录
@@ -172,7 +175,7 @@ function buildRow(item, detail, specImageUrl, imageMeta, now) {
     return { url, file: url.split('/').pop(), role: meta.role || null, width: meta.width || 0, height: meta.height || 0, bytes: meta.bytes || 0 }; // 完整图片对象
   });
   const cover = images[0]?.url || null; // 封面
-  return {
+  return { // 组装返回对象
     id: `eg-${item.sourceId || item.itemNo}`, // 稳定主键
     source: 'egluosi',
     source_key: item.sourceKey,
@@ -227,24 +230,26 @@ function diffRow(oldRow, next) {
   ];
   const changes = []; // 变更
   const patch = {}; // 待更新列
+  // 循环体：逐项处理集合元素
   for (const [field, isJson] of fields) {
     let oldV = oldRow[field]; // 旧值
     let newV = next[field]; // 新值
-    if (isJson) {
+    if (isJson) { // 条件判断：成立时进入该分支
       try { oldV = JSON.parse(oldV || 'null'); } catch { oldV = null; } // 旧 JSON 文本
       try { newV = JSON.parse(newV || 'null'); } catch { newV = null; } // 新 JSON 文本
     }
-    if (!sameValue(oldV, newV, isJson)) {
+    if (!sameValue(oldV, newV, isJson)) { // 条件判断：成立时进入该分支
       changes.push({ field, old: oldV, new: newV }); // 记录变更
       patch[field] = next[field]; // 记录更新
     }
   }
   // 图片为空时不清空已有图片（--no-images 或缺缓存）
   const newImages = JSON.parse(next.images || '[]'); // 新图片数组
-  if (!Array.isArray(newImages) || newImages.length === 0) {
+  if (!Array.isArray(newImages) || newImages.length === 0) { // 条件判断：成立时进入该分支
     delete patch.images; // 保留旧图
     delete patch.cover_url; // 保留旧封面
     delete patch.spec_image_url; // 保留旧规格图
+    // 循环体：逐项处理集合元素
     for (let i = changes.length - 1; i >= 0; i -= 1) {
       if (['images', 'cover_url', 'spec_image_url'].includes(changes[i].field)) changes.splice(i, 1); // 同步移除变更记录
     }
@@ -283,17 +288,18 @@ export function applyProducts({ db, runId, items, details, gallery, now }) {
 
   const stats = { inserted: 0, updated: 0, unchanged: 0, images: 0 }; // 统计
   const tx = db.transaction(() => {
+    // 循环体：逐项处理集合元素
     for (const item of items) {
       const detail = details?.items?.[item.itemNo] || null; // 详情（可为空）
       const spec = specByC3[item.c3] || null; // 规格图
       const row = buildRow(item, detail, spec, meta, now); // 组装
       const old = getExisting.get(row.source_key); // 查旧行
-      if (!old) {
+      if (!old) { // 条件判断：成立时进入该分支
         insert.run({ ...row, created_at: now }); // 新插入
         stats.inserted += 1; // 计数
-      } else {
+      } else { // 条件不成立的备选分支
         const { changes, patch } = diffRow(old, row); // 比对
-        if (changes.length > 0) {
+        if (changes.length > 0) { // 条件判断：成立时进入该分支
           const sets = Object.keys(patch).map((k) => `${k} = @${k}`); // SET 片段
           db.prepare(`${updateBase}${sets.length ? ', ' + sets.join(', ') : ''} WHERE source_key = @source_key`).run({
             ...patch,
@@ -301,11 +307,12 @@ export function applyProducts({ db, runId, items, details, gallery, now }) {
             updated_at: now,
             source_key: row.source_key,
           }); // 更新
+          // 循环体：逐项处理集合元素
           for (const c of changes) {
             logChange.run(runId, row.id, row.source_key, c.field, JSON.stringify(c.old ?? null), JSON.stringify(c.new ?? null), now); // 写流水
           }
           stats.updated += 1; // 计数
-        } else {
+        } else { // 条件不成立的备选分支
           db.prepare('UPDATE catalog_products SET synced_at = ?, updated_at = ? WHERE source_key = ?').run(now, now, row.source_key); // 仅刷新时间
           stats.unchanged += 1; // 计数
         }

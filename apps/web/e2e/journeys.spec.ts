@@ -12,7 +12,7 @@ function watchErrors(page: Page): { pageErrors: string[]; consoleErrors: string[
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text()); // 只收 error 级别
   });
-  return { pageErrors, consoleErrors };
+  return { pageErrors, consoleErrors }; // 组装返回对象
 } // watchErrors 结束
 
 test.describe('桌面端点击链路', () => {
@@ -114,10 +114,10 @@ test.describe('移动端底部 Tab', () => {
     await expect(page).toHaveURL(/(\/home|\/)$/); // 地址切到 /home（或根路径）
     // 聊天入口位置随主 Tab 项数变化：有溢出面板时从面板进，无溢出时直接在主 Tab 点聊天
     const moreButton = page.getByRole('button', { name: '更多导航', exact: true }); // 溢出面板开关
-    if ((await moreButton.count()) > 0) {
+    if ((await moreButton.count()) > 0) { // 条件判断：成立时进入该分支
       await moreButton.click(); // 展开溢出导航面板
       await page.locator('#mobile-more-panel').getByRole('menuitem', { name: '聊天', exact: true }).click(); // 点击聊天（溢出项）
-    } else {
+    } else { // 条件不成立的备选分支
       await page.locator('nav.mobile-tabs').getByRole('button', { name: '聊天', exact: true }).click(); // 聊天在主 Tab 内
     }
     await expect(page).toHaveURL(/\/signin(\?|$)/); // 聊天需要身份：未登录必须被守卫带到登录页，而不是静默无反应

@@ -37,7 +37,7 @@ function readArgs(argv) {
     return !/^(0|false|no|off)$/i.test(raw); // 关闭词取反
   };
   const command = args[0] && !args[0].startsWith('--') ? args[0] : 'sync'; // 首个非开关参数为子命令
-  return { args, has, value, number, bool, command };
+  return { args, has, value, number, bool, command }; // 组装返回对象
 }
 
 /** 解析配置；cli.mjs 在每次运行开始时调用一次。 */
@@ -48,7 +48,7 @@ export function loadConfig(argv = process.argv) {
   const storageDir = path.resolve(value('--storage-dir', env.CATALOG_IMAGE_DIR || DEFAULT_IMAGE_DIR)); // 图片根目录
   const dbPath = path.resolve(value('--db', env.MIM_DB_PATH || DEFAULT_DB_PATH)); // SQLite 库路径
 
-  return {
+  return { // 组装返回对象
     command, // 子命令：sync / inspect / verify
     help: has('--help') || has('-h'), // 帮助
     site: value('--site', env.CATALOG_SITE || 'egluosi'), // 货源站（当前仅 egluosi）

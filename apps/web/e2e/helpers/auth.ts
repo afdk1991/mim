@@ -35,7 +35,7 @@ export async function ensureE2eSession(baseURL: string): Promise<E2eSession | nu
     baseURL,
     extraHTTPHeaders: { 'Content-Type': 'application/json' },
   });
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     // 先走自助注册：e2e 专用 API 由 playwright.config 注入 MIM_REGISTRATION_ENABLED=1
     const registerRes = await ctx.post('/api/v1/auth/register', {
       data: {
@@ -47,16 +47,16 @@ export async function ensureE2eSession(baseURL: string): Promise<E2eSession | nu
         device: { platform: 'web', name: 'playwright-e2e' },
       },
     });
-    if (registerRes.status() === 201) return (await registerRes.json()) as E2eSession;
+    if (registerRes.status() === 201) return (await registerRes.json()) as E2eSession; // 条件判断：成立时进入该分支
     // 409 账号已存在 / 403 注册关闭：回退口令登录既有 e2e 账号；仍失败则返回 null
     const loginRes = await ctx.post('/api/v1/auth/password', {
       data: { region: E2E_REGION, provider: E2E_PROVIDER, identifier: E2E_IDENTIFIER, password: E2E_PASSWORD },
     });
-    if (loginRes.ok()) return (await loginRes.json()) as E2eSession;
+    if (loginRes.ok()) return (await loginRes.json()) as E2eSession; // 条件判断：成立时进入该分支
     return null;
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     return null; // 网络 / 序列化异常：按拿不到登录态处理，交用例 skip
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     await ctx.dispose();
   }
 }
@@ -85,7 +85,7 @@ export async function ensureE2eCircle(baseURL: string, token: string): Promise<s
       'Idempotency-Key': 'e2e-circle-e2e-northstar',
     },
   });
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const res = await ctx.post('/api/v1/circles', {
       data: {
         slug: E2E_CIRCLE_SLUG,
@@ -96,14 +96,14 @@ export async function ensureE2eCircle(baseURL: string, token: string): Promise<s
         category: 'e2e',
       },
     });
-    if (res.status() === 201) return E2E_CIRCLE_SLUG;
+    if (res.status() === 201) return E2E_CIRCLE_SLUG; // 条件判断：成立时进入该分支
     if (res.status() === 409) return E2E_CIRCLE_SLUG; // 重复运行：圈子已存在，直接复用
     // 其他状态（400 校验 / 403 门槛 / 5xx）：打印状态与信封片段，便于复盘；返回 null 交用例跳过
     console.warn(`[e2e] 建圈未成功：HTTP ${res.status()}，响应 ${(await res.text()).slice(0, 200)}`);
     return null;
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     return null;
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     await ctx.dispose();
   }
 }

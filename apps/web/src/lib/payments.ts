@@ -21,7 +21,7 @@ export interface PaymentLaunch {
 
 /** 移动端 UA 判定：覆盖主流手机 / 平板与移动端浏览器标识 */
 export function isMobileUserAgent(ua: string): boolean {
-  if (!ua) return false;
+  if (!ua) return false; // 条件判断：成立时进入该分支
   return /Android|iPhone|iPad|iPod|HarmonyOS|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua);
 }
 
@@ -52,20 +52,20 @@ export function resolvePaymentLaunch(
   ua: string,
 ): PaymentLaunch {
   const mobile = isMobileUserAgent(ua);
-  if (provider === 'alipay') {
-    if (mobile && payUrl) {
-      return { scheme: buildAlipayWapScheme(payUrl), provider: 'alipay', note: 'app-wap' };
+  if (provider === 'alipay') { // 条件判断：成立时进入该分支
+    if (mobile && payUrl) { // 条件判断：成立时进入该分支
+      return { scheme: buildAlipayWapScheme(payUrl), provider: 'alipay', note: 'app-wap' }; // 组装返回对象
     }
-    if (mobile) {
-      return { scheme: buildAlipayScanScheme(), provider: 'alipay', note: 'app-scan' };
+    if (mobile) { // 条件判断：成立时进入该分支
+      return { scheme: buildAlipayScanScheme(), provider: 'alipay', note: 'app-scan' }; // 组装返回对象
     }
-    return { scheme: null, provider: 'alipay', note: 'desktop-qr' };
+    return { scheme: null, provider: 'alipay', note: 'desktop-qr' }; // 组装返回对象
   }
-  if (provider === 'wechat') {
+  if (provider === 'wechat') { // 条件判断：成立时进入该分支
     // 微信内 H5 支付需 JS-SDK 签名，外部浏览器无法直起；
     // 外部环境给出 weixin:// 兜底提示，微信内由后端 H5 链路处理。
     if (mobile) return { scheme: 'weixin://', provider: 'wechat', note: 'wechat-hint' };
-    return { scheme: null, provider: 'wechat', note: 'desktop-qr' };
+    return { scheme: null, provider: 'wechat', note: 'desktop-qr' }; // 组装返回对象
   }
   // manual / sandbox 及未知渠道：不直起原生 App，统一走二维码 / 链接展示
   return { scheme: null, provider, note: 'desktop-qr' };
@@ -76,8 +76,8 @@ export type IntentUiStatus = 'paid' | 'pending' | 'failed';
 
 export function classifyIntentStatus(status: string | null | undefined): IntentUiStatus {
   const s = (status ?? '').toLowerCase();
-  if (s === 'paid' || s === 'success' || s === 'completed') return 'paid';
-  if (s === 'pending' || s === 'created' || s === 'processing' || s === 'waiting' || s === '') return 'pending';
+  if (s === 'paid' || s === 'success' || s === 'completed') return 'paid'; // 条件判断：成立时进入该分支
+  if (s === 'pending' || s === 'created' || s === 'processing' || s === 'waiting' || s === '') return 'pending'; // 条件判断：成立时进入该分支
   // failed / cancelled / refunded / expired / rejected 都归入失败展示
   return 'failed';
 }
@@ -92,7 +92,7 @@ export interface IntentQuery {
 
 export function parseIntentQuery(search: string): IntentQuery {
   const params = new URLSearchParams(search);
-  return {
+  return { // 组装返回对象
     intentId: (params.get('intent') ?? params.get('intent_id') ?? '').trim(),
     provider: params.get('provider') ?? undefined,
     purpose: params.get('purpose') ?? undefined,

@@ -121,7 +121,7 @@ export function readWithdrawableSnapshot(db: Db, userId: string): WithdrawableSn
   // 历史消费可能让可提现列高于当前余额，展示与校验统一夹紧，避免口径超过真实余额
   const withdrawable = Math.max(0, Math.min(wallet?.withdrawable_cents ?? 0, balance));
   const reserved = Math.max(0, reservedRow.total); // 冻结额非负
-  return {
+  return { // 组装返回对象
     balance_cents: balance, // 回传总余额
     withdrawable_cents: withdrawable, // 回传夹紧后的可提现额度
     reserved_cents: reserved, // 回传冻结额度
@@ -137,7 +137,7 @@ export function readWithdrawableSnapshot(db: Db, userId: string): WithdrawableSn
 function ensureSettlementWallet(db: Db, userId: string, now: string): void {
   // 已存在钱包行则直接返回，避免重复发见面礼
   const existing = db.prepare('SELECT user_id FROM wallets WHERE user_id = ?').get(userId) as { user_id: string } | undefined;
-  if (existing) return;
+  if (existing) return; // 条件判断：成立时进入该分支
   // 建行：总余额 0、积分 100（新人见面礼）
   db.prepare('INSERT INTO wallets (user_id, balance_cents, points, updated_at) VALUES (?, 0, 100, ?)').run(userId, now);
   // 同步写一条积分流水留痕
@@ -179,7 +179,7 @@ export function createWithdrawal(deps: ApiDeps, userId: string, input: CreateWit
   }
 
   const db = deps.db; // 取数据库句柄
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     // 快照读取与插入放在同一事务，避免「读到可用额度后被另一笔申请抢占」
     return db.transaction(() => {
       const snapshot = readWithdrawableSnapshot(db, userId); // 读当前可提现快照
@@ -201,10 +201,10 @@ export function createWithdrawal(deps: ApiDeps, userId: string, input: CreateWit
       ).run(id, userId, amountCents, input.method, accountName, accountNo, now, now);
       return getWithdrawalRow(db, id)!; // 回读新申请行
     })();
-  } catch (error) {
+  } catch (error) { // 捕获异常并转成本地化提示
     // 部分唯一索引冲突：已有处理中的申请（并发重复提交会走到这里）
     const code = (error as { code?: string }).code ?? '';
-    if (code.startsWith('SQLITE_CONSTRAINT')) {
+    if (code.startsWith('SQLITE_CONSTRAINT')) { // 条件判断：成立时进入该分支
       throw new AppError('CONFLICT', '已有处理中的提现申请，请等待处理或先撤销');
     }
     throw error; // 其余错误原样上抛
@@ -224,7 +224,7 @@ export function cancelWithdrawal(deps: ApiDeps, userId: string, id: string, now:
     const changed = db
       .prepare("UPDATE withdrawal_requests SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'pending'")
       .run(now, id).changes;
-    if (changed !== 1) throw new AppError('CONFLICT', '该申请状态已变化，请刷新后重试');
+    if (changed !== 1) throw new AppError('CONFLICT', '该申请状态已变化，请刷新后重试'); // 条件判断：成立时进入该分支
     return getWithdrawalRow(db, id)!; // 回读撤销后申请行
   })();
 }
@@ -258,7 +258,7 @@ export function approveWithdrawal(
     const changed = db
       .prepare("UPDATE withdrawal_requests SET status = 'approved', reviewer = ?, review_note = ?, reviewed_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'")
       .run(reviewer, note.trim(), now, now, id).changes;
-    if (changed !== 1) throw new AppError('CONFLICT', '该申请已被其他审核人处理');
+    if (changed !== 1) throw new AppError('CONFLICT', '该申请已被其他审核人处理'); // 条件判断：成立时进入该分支
 
     // 扣款：同时校验余额与可提现额度，任一不足则整笔事务回滚（含上面的状态迁移）
     const debited = db
@@ -270,7 +270,7 @@ export function approveWithdrawal(
          WHERE user_id = ? AND balance_cents >= ? AND withdrawable_cents >= ?`,
       )
       .run(row.amount_cents, row.amount_cents, row.amount_cents, now, row.user_id, row.amount_cents, row.amount_cents).changes;
-    if (debited !== 1) throw new AppError('VALIDATION_FAILED', '可提现余额不足，审核未生效');
+    if (debited !== 1) throw new AppError('VALIDATION_FAILED', '可提现余额不足，审核未生效'); // 条件判断：成立时进入该分支
 
     // 出账流水：确定性主键 + INSERT OR IGNORE，数据库层兜底防重复扣款
     db.prepare(
@@ -309,9 +309,9 @@ export function rejectWithdrawal(
         "UPDATE withdrawal_requests SET status = 'rejected', reviewer = ?, review_note = ?, reviewed_at = ?, updated_at = ? WHERE id = ? AND status = ?",
       )
       .run(reviewer, trimmed, now, now, id, row.status).changes;
-    if (changed !== 1) throw new AppError('CONFLICT', '该申请状态已变化，请刷新后重试');
+    if (changed !== 1) throw new AppError('CONFLICT', '该申请状态已变化，请刷新后重试'); // 条件判断：成立时进入该分支
 
-    if (row.status === 'approved') {
+    if (row.status === 'approved') { // 条件判断：成立时进入该分支
       // 已扣过款：余额与可提现额度原路退回，保证两边口径同步恢复
       db.prepare(
         `UPDATE wallets SET
@@ -356,7 +356,7 @@ export function markWithdrawalPaid(
         "UPDATE withdrawal_requests SET status = 'paid', reviewer = ?, payout_ref = ?, paid_at = ?, updated_at = ? WHERE id = ? AND status = 'approved'",
       )
       .run(reviewer, ref, now, now, id).changes;
-    if (changed !== 1) throw new AppError('CONFLICT', '该申请状态已变化，请刷新后重试');
+    if (changed !== 1) throw new AppError('CONFLICT', '该申请状态已变化，请刷新后重试'); // 条件判断：成立时进入该分支
     return getWithdrawalRow(db, id)!; // 回读到账后申请行
   })();
 }
@@ -373,7 +373,7 @@ export function listUserWithdrawals(db: Db, userId: string, limit = 50): Withdra
 export function listAdminWithdrawals(db: Db, status: WithdrawalStatus | '', limit = 100, offset = 0): AdminWithdrawalRow[] {
   const capped = Math.min(Math.max(limit, 1), 300); // 分页上限夹在 1–300
   const start = Math.max(offset, 0); // 偏移非负
-  if (status) {
+  if (status) { // 条件判断：成立时进入该分支
     // 按状态过滤：关联 users 表带出展示名与 Mim ID
     return db
       .prepare(
@@ -447,9 +447,10 @@ export function settleCreatorEarnings(deps: ApiDeps, userId?: string, now: strin
 
   let settled = 0; // 成功结算笔数
   let totalCents = 0; // 成功结算金额合计（分）
+  // 循环体：逐项处理集合元素
   for (const row of rows) {
     const credited = settleOne(row); // 逐笔结算
-    if (credited > 0) {
+    if (credited > 0) { // 条件判断：成立时进入该分支
       settled += 1; // 累计笔数
       totalCents += credited; // 累计金额
     }

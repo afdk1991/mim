@@ -46,7 +46,7 @@ export interface AuditInput {
 /** 从请求提取操作人快照：未登录（理论上不会出现）时操作人留空 */
 export function auditActor(req: Request): AuditActor {
   const user = req.user as { id?: string; region?: string } | undefined; // 鉴权中间件挂载的用户
-  return {
+  return { // 组装返回对象
     id: req.adminBootstrap === true ? 'admin-bootstrap' : (user?.id ?? null), // 引导令牌没有真实用户主体
     region: user?.region ?? null, // 区域随用户，引导通道为空
     ip: req.ip ?? null, // trust proxy 已按配置解析
@@ -59,8 +59,9 @@ function sanitize(value: unknown, depth = 0): unknown {
   if (value === null || value === undefined) return null; // 统一空值形态，便于前端渲染
   if (depth >= MAX_DEPTH) return '[TRUNCATED]'; // 超深结构不再展开
   if (Array.isArray(value)) return value.slice(0, 20).map((item) => sanitize(item, depth + 1)); // 数组最多保留 20 项
-  if (typeof value === 'object') {
+  if (typeof value === 'object') { // 条件判断：成立时进入该分支
     const out: Record<string, unknown> = {}; // 逐键重建，避免原型污染
+    // 循环体：逐项处理集合元素
     for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
       out[key] = SENSITIVE_KEY_RE.test(key) ? '[REDACTED]' : sanitize(raw, depth + 1); // 命中敏感键直接替换
     }
@@ -107,11 +108,11 @@ export function audited<T>(
   input: Omit<AuditInput, 'result'>,
   run: () => T,
 ): T {
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const out = run(); // 执行业务动作
     writeAudit(db, actor, { ...input, result: 'success' }); // 成功留痕
     return out; // 交回业务结果
-  } catch (error) {
+  } catch (error) { // 捕获异常并转成本地化提示
     writeAudit(db, actor, {
       ...input,
       result: 'failure',
@@ -123,7 +124,7 @@ export function audited<T>(
 
 /** 从异常里取稳定错误码：AppError 自带 code，其余按异常名兜底 */
 function errorCodeOf(error: unknown): string {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
+  if (typeof error === 'object' && error !== null && 'code' in error) { // 条件判断：成立时进入该分支
     const code = (error as { code?: unknown }).code; // AppError.code
     if (typeof code === 'string' && code.length > 0) return code; // 业务错误码优先
   }

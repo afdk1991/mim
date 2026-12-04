@@ -33,7 +33,7 @@ let app: Express; // 待测应用
 
 /** 引导通道请求头 */
 function adminHeaders(): Record<string, string> {
-  return { 'x-admin-token': ADMIN_TOKEN, 'content-type': 'application/json' };
+  return { 'x-admin-token': ADMIN_TOKEN, 'content-type': 'application/json' }; // 组装返回对象
 }
 
 /** 按动作码回读审计流水 */

@@ -24,6 +24,7 @@ function readDims(db: ReturnType<typeof createDatabase>, id: string): { width: n
 describe('种子媒体宽高元数据', () => {
   it('种子图片与演示片写入本地实测分辨率', () => {
     const db = createDatabase(':memory:'); // 内存库，种子随工厂自动写入
+    // 循环体：逐项处理集合元素
     for (const [id, [width, height]] of Object.entries(expectedDims)) {
       const row = readDims(db, id); // 逐条回读
       expect(row.width).toBe(width); // 宽度与素材一致

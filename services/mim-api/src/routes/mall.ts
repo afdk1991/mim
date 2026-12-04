@@ -24,16 +24,16 @@ const IMAGE_FILE_RE = /^[a-f0-9]{40}\.(jpg|png|gif|webp)$/; // 只放行 SHA1 + 
 
 /** 把 SQLite 里的 JSON 文本安全转成对象。 */
 function parseJson(text: unknown, fallback: unknown) {
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     return typeof text === 'string' && text ? JSON.parse(text) : fallback; // 正常解析
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     return fallback; // 脏数据回落
   }
 }
 
 /** 商品行 → 对外结构（snake_case，前端零转换）。 */
 function mapProduct(row: Record<string, unknown>) {
-  return {
+  return { // 组装返回对象
     id: row.id,
     source: row.source,
     source_key: row.source_key,

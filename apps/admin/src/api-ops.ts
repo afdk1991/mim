@@ -206,9 +206,9 @@ export interface InviteListPage {
 /** 邀请码列表 + 统计：status/limit/offset 走服务端，回读真实 total */
 export function listInvites(credential: Credential, query: InviteListQuery = {}): Promise<InviteListPage> {
   const params = new URLSearchParams();
-  if (query.status) params.set('status', query.status);
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.status) params.set('status', query.status); // 条件判断：成立时进入该分支
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   // GET 管理端列表
   return request<InviteListPage>(`/admin/invites${suffix}`, { credential });
@@ -232,9 +232,9 @@ export async function listInviteRedemptions(
   query: { code?: string; limit?: number; offset?: number } = {},
 ): Promise<InviteRedemptionPage> {
   const params = new URLSearchParams();
-  if (query.code) params.set('code', query.code);
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.code) params.set('code', query.code); // 条件判断：成立时进入该分支
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   // 响应包裹 { redemptions, total, limit, offset }
   return request<InviteRedemptionPage>(`/admin/invites/redemptions${suffix}`, { credential });
@@ -305,9 +305,9 @@ export interface RealnameQueuePage {
 /** 拉取实名审核队列：status/limit/offset 走服务端，回读真实 total */
 export async function listRealnameQueue(credential: Credential, query: RealnameQueueQuery = {}): Promise<RealnameQueuePage> {
   const params = new URLSearchParams();
-  if (query.status) params.set('status', query.status);
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.status) params.set('status', query.status); // 条件判断：成立时进入该分支
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   // 响应包裹 { queue, total, offset, limit }
   return request<RealnameQueuePage>(`/admin/realname/queue${suffix}`, { credential });
@@ -389,8 +389,8 @@ export interface PageParams { // 业务步骤
 /** 拼分页查询串：只在显式传值时附加，避免改变旧调用 */
 function pageQuery(page?: PageParams): string {
   const params = new URLSearchParams();
-  if (page?.limit !== undefined) params.set('limit', String(page.limit));
-  if (page?.offset) params.set('offset', String(page.offset));
+  if (page?.limit !== undefined) params.set('limit', String(page.limit)); // 条件判断：成立时进入该分支
+  if (page?.offset) params.set('offset', String(page.offset)); // 条件判断：成立时进入该分支
   const query = params.toString();
   return query ? `?${query}` : '';
 }
@@ -402,7 +402,7 @@ export async function listAdminAnnouncements(credential: Credential, page?: Page
     `/admin/content/announcements${pageQuery(page)}`,
     { credential },
   );
-  return { items: data.items, total: data.total ?? data.items.length };
+  return { items: data.items, total: data.total ?? data.items.length }; // 组装返回对象
 } // listAdminAnnouncements 结束
 
 /** 新建公告 */
@@ -445,7 +445,7 @@ export async function listAdminChangelog(credential: Credential, page?: PagePara
     `/admin/content/changelog${pageQuery(page)}`,
     { credential },
   );
-  return { items: data.items, total: data.total ?? data.items.length };
+  return { items: data.items, total: data.total ?? data.items.length }; // 组装返回对象
 } // listAdminChangelog 结束
 
 /** 新建更新日志：changes 传字符串数组，落库由后端 JSON 化 */
@@ -488,7 +488,7 @@ export async function listAdminPromotions(credential: Credential, page?: PagePar
     `/admin/content/promotions${pageQuery(page)}`,
     { credential },
   );
-  return { items: data.items, total: data.total ?? data.items.length };
+  return { items: data.items, total: data.total ?? data.items.length }; // 组装返回对象
 } // listAdminPromotions 结束
 
 /** 新建推广计划 */
@@ -763,8 +763,8 @@ export async function listAdminReports(
   const params = new URLSearchParams();
   // 缺省由后端按 pending 处理；显式 all 表示全量
   if (query.status) params.set('status', query.status);
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   return request<AdminReportPage>(`/reports/admin${suffix}`, { credential });
 } // listAdminReports 结束
@@ -817,9 +817,9 @@ export async function listAdminAppeals(
   query: { status?: 'pending' | 'accepted' | 'rejected'; limit?: number; offset?: number } = {},
 ): Promise<AdminAppealPage> {
   const params = new URLSearchParams();
-  if (query.status) params.set('status', query.status);
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.status) params.set('status', query.status); // 条件判断：成立时进入该分支
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   return request<AdminAppealPage>(`/admin/appeals${suffix}`, { credential });
 } // listAdminAppeals 结束

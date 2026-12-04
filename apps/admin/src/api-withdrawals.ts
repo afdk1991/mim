@@ -48,8 +48,8 @@ export async function listAdminWithdrawals(
 ): Promise<WithdrawalQueue> {
   const params = new URLSearchParams(); // 统一拼参，避免手工拼串漏编码
   if (status) params.set('status', status); // 空状态不拼查询串
-  if (page?.limit !== undefined) params.set('limit', String(page.limit));
-  if (page?.offset) params.set('offset', String(page.offset));
+  if (page?.limit !== undefined) params.set('limit', String(page.limit)); // 条件判断：成立时进入该分支
+  if (page?.offset) params.set('offset', String(page.offset)); // 条件判断：成立时进入该分支
   const query = params.toString();
   const data = await request<WithdrawalQueue>(`/admin/withdrawals${query ? `?${query}` : ''}`, { credential });
   return { ...data, total: data.total ?? data.items.length }; // 旧服务缺 total 时按本页条数兜底

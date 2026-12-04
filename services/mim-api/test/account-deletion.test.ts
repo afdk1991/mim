@@ -35,7 +35,7 @@ let app: Express; // 待测应用
 
 /** 引导通道请求头 */
 function adminHeaders(): Record<string, string> {
-  return { 'x-admin-token': ADMIN_TOKEN, 'content-type': 'application/json' };
+  return { 'x-admin-token': ADMIN_TOKEN, 'content-type': 'application/json' }; // 组装返回对象
 }
 
 /** 普通用户鉴权头：Bearer + 随机幂等键（写操作强制幂等，缺键 400） */

@@ -163,6 +163,7 @@ function collectStorageKeys(db: Db, userId: string): string[] { // 对象键收�
   const assetRows = db.prepare(
     'SELECT file_url, cover_url, media_json FROM paid_assets WHERE author_id = ?',
   ).all(userId) as Array<Record<string, unknown>>; // 资产行集合
+  // 循环体：逐项处理集合元素
   for (const row of assetRows) {
     push(row.file_url); push(row.cover_url); // 单文件 / 封面键收集
     const media = jsonParse<Array<{ url?: string; poster_url?: string }>>(row.media_json as string | null); // 解析内联媒体数组
@@ -241,7 +242,7 @@ export function purgeDueAccountsDetailed(db: Db, storage: StorageAdapter | undef
   const result: PurgeResult = { scanned: due.length, purged: 0, deletedRows: {} }; // 聚合结果初值
   const purgedIds: string[] = []; // 本轮已删用户 id（仅用于生成 sha256 摘要，不回传原值）
   for (const account of due) { // 逐账号清理，单账号失败不阻断同批其余账号
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       const deletedRows = purgeOneAccount(db, storage, account.id); // 事务内完成单账号清理
       result.purged += 1; // 回收计数 +1
       purgedIds.push(account.id); // 记入本轮已删集合
@@ -299,7 +300,7 @@ export function startPrivacyScheduler(deps: ApiDeps): () => void {
   if (!JOBS_ENABLED) return () => undefined; // 总开关关闭：不跑首轮也不注册定时器
   /** 执行一轮清理并写 privacy.account_purge 审计；source 标记触发来源 */
   const runOnce = (source: 'startup' | 'interval'): void => { // 单轮执行封装
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       const { result, purgedIds } = purgeDueAccountsDetailed(deps.db, deps.storage, {}); // 跑一轮到期清理
       const idsSha256 = purgedIds.map((id) => sha256(id).slice(0, 8)); // id 只存 sha256 前 8 位摘要
       writeAudit(deps.db, SYSTEM_ACTOR, { // 批次留痕：审计链可追溯本轮扫描 / 回收规模

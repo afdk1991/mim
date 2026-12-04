@@ -26,10 +26,10 @@ export interface ResolvedTheme {
 
 /** 读取访客手动选择的明暗；无记录或存储不可用返回 null。 */
 export function readStoredMode(): ThemeMode | null {
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const raw = localStorage.getItem(MODE_KEY); // 仅认 light / dark 两个字面量
     return raw === 'dark' || raw === 'light' ? raw : null; // 脏值当作未选择
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     return null; // 隐私模式下读取失败不阻断
   }
 } // readStoredMode 结束
@@ -49,9 +49,9 @@ export function currentThemeMode(): ThemeMode {
 /** 访客手动切换明暗：立即生效并写入本地，刷新后保持。 */
 export function setThemeMode(mode: ThemeMode): void {
   applyThemeMode(mode); // 先切页面，避免存储异常时无反馈
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     localStorage.setItem(MODE_KEY, mode); // 持久化偏好
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     /* 存储不可用时仅本次生效，不阻断切换 */
   }
 } // setThemeMode 结束
@@ -108,12 +108,12 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   let r = 0; // 红分量
   let g = 0; // 绿分量
   let b = 0; // 蓝分量
-  if (hp < 1) { r = c; g = x; }
+  if (hp < 1) { r = c; g = x; } // 条件判断：成立时进入该分支
   else if (hp < 2) { r = x; g = c; }
   else if (hp < 3) { g = c; b = x; }
   else if (hp < 4) { g = x; b = c; }
   else if (hp < 5) { r = x; b = c; }
-  else { r = c; b = x; }
+  else { r = c; b = x; } // 条件不成立的备选分支
   return [(r + m) * 255, (g + m) * 255, (b + m) * 255]; // 补偏移并放大到 0–255
 } // 代码块结束
 
@@ -225,6 +225,7 @@ export function applyThemeVars(theme: ResolvedTheme): void {
     ['--theme-primary-ring', lightRing],
     ['--theme-primary-ring-dark', darkRing],
   ]; // 待写入的派生变量
+  // 循环体：逐项处理集合元素
   for (const [name, value] of derived) {
     if (value) root.style.setProperty(name, value); // 有派生值时写入
     else root.style.removeProperty(name); // 默认主色则移除，回落到 tokens.css

@@ -2149,7 +2149,7 @@ export function createCommunityRouter(deps: ApiDeps): Router { // 定义函数 c
   router.get('/shop/orders', (req, res) => { // 路由 GET /shop/orders：注册入口并绑定鉴权与处理逻辑
     const userId = req.user!.id; // 保存 userId：承载本步骤的计算结果供后续使用
     const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : ''; // 状态过滤原始值
-    if (rawStatus && !SHOP_ORDER_STATUSES.includes(rawStatus as (typeof SHOP_ORDER_STATUSES)[number])) {
+    if (rawStatus && !SHOP_ORDER_STATUSES.includes(rawStatus as (typeof SHOP_ORDER_STATUSES)[number])) { // 条件判断：成立时进入该分支
       throw new AppError('VALIDATION_FAILED', '订单状态非法', { param: 'status', allowed: [...SHOP_ORDER_STATUSES] }); // 非法枚举 400，不落到 SQL 模糊匹配
     } // 条件分支：枚举校验收尾
     const status = rawStatus || undefined; // 合法状态或 undefined（不过滤）
@@ -2235,7 +2235,7 @@ export function createCommunityRouter(deps: ApiDeps): Router { // 定义函数 c
   router.get('/after-sales', (req, res) => { // 路由 GET /after-sales：注册入口并绑定鉴权与处理逻辑
     const userId = req.user!.id; // 只读当前登录用户自己的申请
     const rawStatus = typeof req.query.status === 'string' ? req.query.status.trim() : ''; // 状态过滤原始值
-    if (rawStatus && !AFTER_SALES_STATUSES.includes(rawStatus as (typeof AFTER_SALES_STATUSES)[number])) {
+    if (rawStatus && !AFTER_SALES_STATUSES.includes(rawStatus as (typeof AFTER_SALES_STATUSES)[number])) { // 条件判断：成立时进入该分支
       throw new AppError('VALIDATION_FAILED', '售后状态非法', { param: 'status', allowed: [...AFTER_SALES_STATUSES] }); // 非法枚举 400，不落到 SQL 模糊匹配
     } // 条件分支：枚举校验收尾
     const status = rawStatus || undefined; // 合法状态或 undefined（不过滤）

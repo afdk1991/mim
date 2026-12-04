@@ -402,7 +402,7 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
     }); // 事务定义结束
     if (body.price_cents !== undefined && body.price_cents !== existing.price_cents) { // 仅售价实际变化时才记改价审计，避免普通编辑刷屏
       audited(db, auditActor(req), { action: 'product.price_change', targetType: 'product', targetId: code, detail: { from_cents: existing.price_cents, to_cents: body.price_cents } }, updateProduct); // 改价成功 / 失败都留痕
-    } else {
+    } else { // 条件不成立的备选分支
       updateProduct(); // 非改价编辑保持原路径
     } // 审计分支结束
     const updated = db.prepare('SELECT * FROM shop_products WHERE id = ?').get(existing.id) as ProductRow; // 回读
@@ -469,7 +469,7 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
     const code = pathParam(req, 'code'); // 取路径参数
     const existing = requireCoupon(db, code); // 存在性 + 取行
     const body = parse(couponUpdateSchema, req.body); // 校验可改字段
-    if (body.value !== undefined && existing.kind === 'percent' && (body.value < 1 || body.value > 100)) {
+    if (body.value !== undefined && existing.kind === 'percent' && (body.value < 1 || body.value > 100)) { // 条件判断：成立时进入该分支
       throw new AppError('VALIDATION_FAILED', '折扣优惠券比例必须在 1 到 100 之间', { field: 'value' }); // 比例类型区间守卫
     } // percent 区间校验结束
     const sets: string[] = []; // SET 列清单
@@ -685,10 +685,10 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
     const order = db.prepare('SELECT id, status, delivery_kind FROM shop_orders WHERE id = ?').get(pathParam(req, 'id')) as
       | { id: string; status: string; delivery_kind: string }
       | undefined;
-    if (!order) throw new AppError('NOT_FOUND', '订单不存在');
-    if (order.delivery_kind !== 'physical') throw new AppError('VALIDATION_FAILED', '仅实物订单需要发货');
-    if (order.status !== 'paid' && order.status !== 'delivered') throw new AppError('CONFLICT', '订单当前状态不可发货', { status: order.status });
-    if (db.prepare('SELECT 1 AS ok FROM shipments WHERE order_id = ?').get(order.id)) throw new AppError('CONFLICT', '该订单已存在发货记录');
+    if (!order) throw new AppError('NOT_FOUND', '订单不存在'); // 条件判断：成立时进入该分支
+    if (order.delivery_kind !== 'physical') throw new AppError('VALIDATION_FAILED', '仅实物订单需要发货'); // 条件判断：成立时进入该分支
+    if (order.status !== 'paid' && order.status !== 'delivered') throw new AppError('CONFLICT', '订单当前状态不可发货', { status: order.status }); // 条件判断：成立时进入该分支
+    if (db.prepare('SELECT 1 AS ok FROM shipments WHERE order_id = ?').get(order.id)) throw new AppError('CONFLICT', '该订单已存在发货记录'); // 条件判断：成立时进入该分支
     const now = clockOf(deps);
     const id = uuidv7();
     const status = body.status ?? 'transit';
@@ -736,7 +736,7 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
     const shipment = db.prepare('SELECT * FROM shipments WHERE id = ?').get(pathParam(req, 'id')) as
       | { id: string; order_id: string; status: string; events_json: string }
       | undefined;
-    if (!shipment) throw new AppError('NOT_FOUND', '发货记录不存在');
+    if (!shipment) throw new AppError('NOT_FOUND', '发货记录不存在'); // 条件判断：成立时进入该分支
     const now = clockOf(deps);
     const events = jsonParse<Array<Record<string, unknown>>>(shipment.events_json) ?? []; // 容错解析历史轨迹
     events.push({ status: body.status, at: now, note: body.note ?? '' });
@@ -791,8 +791,8 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
     const request = db.prepare('SELECT * FROM after_sales_requests WHERE id = ?').get(pathParam(req, 'id')) as
       | { id: string; order_id: string; user_id: string; status: string }
       | undefined;
-    if (!request) throw new AppError('NOT_FOUND', '未找到售后申请');
-    if (request.status !== 'pending') throw new AppError('CONFLICT', '售后申请已处理', { status: request.status });
+    if (!request) throw new AppError('NOT_FOUND', '未找到售后申请'); // 条件判断：成立时进入该分支
+    if (request.status !== 'pending') throw new AppError('CONFLICT', '售后申请已处理', { status: request.status }); // 条件判断：成立时进入该分支
     const now = clockOf(deps);
     db.transaction(() => {
       db.prepare('UPDATE after_sales_requests SET status = ?, admin_note = ?, handled_by = ?, handled_at = ?, updated_at = ? WHERE id = ? AND status = \'pending\'')
@@ -801,8 +801,8 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
         const order = db.prepare('SELECT status, payable_cents FROM shop_orders WHERE id = ?').get(request.order_id) as
           | { status: string; payable_cents: number }
           | undefined;
-        if (!order) throw new AppError('NOT_FOUND', '订单不存在');
-        if (order.status === 'refunded') throw new AppError('CONFLICT', '订单已退款');
+        if (!order) throw new AppError('NOT_FOUND', '订单不存在'); // 条件判断：成立时进入该分支
+        if (order.status === 'refunded') throw new AppError('CONFLICT', '订单已退款'); // 条件判断：成立时进入该分支
         db.prepare('INSERT OR IGNORE INTO wallets (user_id, balance_cents, points, updated_at) VALUES (?, 0, 0, ?)').run(request.user_id, now);
         db.prepare('UPDATE wallets SET balance_cents = balance_cents + ?, updated_at = ? WHERE user_id = ?').run(order.payable_cents, now, request.user_id);
         db.prepare(
@@ -820,7 +820,7 @@ export function createShopAdminRouter(deps: ApiDeps): Router { // 导出工厂�
 
 /** 后台订单视图：把 shipping_json 与物流字段摊平，前端无需二次解析 */
 function orderView(row: Record<string, unknown>) {
-  return {
+  return { // 组装返回对象
     ...row,
     shipping: row.shipping_json ? jsonParse<Record<string, unknown>>(String(row.shipping_json)) : null,
   };

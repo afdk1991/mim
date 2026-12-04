@@ -37,7 +37,7 @@ const OIDC_SPEC = { id: OIDC_PROVIDER } as unknown as OAuthProviderSpec;
 
 /** 校验回跳路径：只接受同源相对路径，挡住 //evil.com 开放重定向 */
 function safeReturnTo(value: string | undefined): string | null {
-  if (!value) return null;
+  if (!value) return null; // 条件判断：成立时进入该分支
   if (!value.startsWith('/') || value.startsWith('//')) return null;
   return value.slice(0, 200);
 }
@@ -85,20 +85,20 @@ export function createFederationRouter(deps: ApiDeps): Router {
   router.get('/auth/oidc/callback', async (req, res, _next) => { // IdP 回调
     const webBase = webBaseOf(deps, req);
     const rawReturnTo = safeReturnTo(typeof req.query.return_to === 'string' ? req.query.return_to : undefined);
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       const state = typeof req.query.state === 'string' ? req.query.state : '';
       const code = typeof req.query.code === 'string' ? req.query.code : '';
-      if (!state) throw new AppError('AUTH_OAUTH_STATE_INVALID', '缺少授权状态（state）');
+      if (!state) throw new AppError('AUTH_OAUTH_STATE_INVALID', '缺少授权状态（state）'); // 条件判断：成立时进入该分支
       const now = clockOf(deps);
       const record = consumeOidcState(deps, state, now); // 一次性消费，防重放
-      if (!code) throw new AppError('AUTH_OAUTH_EXCHANGE_FAILED', '缺少授权码');
+      if (!code) throw new AppError('AUTH_OAUTH_EXCHANGE_FAILED', '缺少授权码'); // 条件判断：成立时进入该分支
       const { profile } = await exchangeOidcCode(deps, code, record, record.nonce, now); // 换令牌 + claims 校验
 
       const existing = findOAuthAccount(deps.db, OIDC_PROVIDER, profile.providerUserId); // 主键身份绑定
       let user: UserRow | undefined;
       if (existing) { // 已绑定：直接登录并刷新资料
         user = readUser(deps.db, existing.user_id);
-        if (!user || user.status === 'deleted') throw new AppError('AUTH_UNAUTHORIZED', '账号不可用');
+        if (!user || user.status === 'deleted') throw new AppError('AUTH_UNAUTHORIZED', '账号不可用'); // 条件判断：成立时进入该分支
         upsertOAuthAccount(deps.db, user.id, OIDC_SPEC, profile, now);
       } else { // 首次联邦登录：建号 + 绑定同事务
         user = deps.db.transaction(() => {
@@ -111,14 +111,14 @@ export function createFederationRouter(deps: ApiDeps): Router {
       const ticket = issueLoginTicket(deps.db, user.id, now); // 一次性票据，正式令牌不在地址栏
       const targetUrl = new URL(`${webBase}/signin`);
       targetUrl.searchParams.set('oauth_ticket', ticket);
-      if (record.returnTo) targetUrl.searchParams.set('return_to', record.returnTo);
-      if (rawReturnTo) targetUrl.searchParams.set('return_to', rawReturnTo);
+      if (record.returnTo) targetUrl.searchParams.set('return_to', record.returnTo); // 条件判断：成立时进入该分支
+      if (rawReturnTo) targetUrl.searchParams.set('return_to', rawReturnTo); // 条件判断：成立时进入该分支
       res.redirect(302, targetUrl.toString());
     } catch (error) { // 任意失败回登录页带错误码，避免浏览器停在 JSON 信封
       const code = error instanceof AppError ? error.code : 'AUTH_OAUTH_EXCHANGE_FAILED';
       const url = new URL(`${webBase}/signin`);
       url.searchParams.set('oauth_error', code);
-      if (rawReturnTo) url.searchParams.set('return_to', rawReturnTo);
+      if (rawReturnTo) url.searchParams.set('return_to', rawReturnTo); // 条件判断：成立时进入该分支
       res.redirect(302, url.toString());
     }
   });

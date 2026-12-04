@@ -98,11 +98,11 @@ export interface AdminProductPage {
 /** 商品列表：q/status/kind/limit/offset 走服务端，回读真实 total */
 export async function listAdminProducts(credential: Credential, query: AdminProductQuery = {}): Promise<AdminProductPage> {
   const params = new URLSearchParams();
-  if (query.q) params.set('q', query.q);
-  if (query.status) params.set('status', query.status);
-  if (query.kind) params.set('kind', query.kind);
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.q) params.set('q', query.q); // 条件判断：成立时进入该分支
+  if (query.status) params.set('status', query.status); // 条件判断：成立时进入该分支
+  if (query.kind) params.set('kind', query.kind); // 条件判断：成立时进入该分支
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   return request<AdminProductPage>(`/admin/shop/products${suffix}`, { credential });
 } // listAdminProducts 结束
@@ -208,11 +208,11 @@ export interface AdminCouponPage {
 /** 优惠码列表：code/active/limit/offset 走服务端，回读真实 total */
 export async function listAdminCoupons(credential: Credential, query: AdminCouponQuery = {}): Promise<AdminCouponPage> {
   const params = new URLSearchParams();
-  if (query.code) params.set('code', query.code);
+  if (query.code) params.set('code', query.code); // 条件判断：成立时进入该分支
   // 启停：true 传 1，false 传 0；不传 undefined 时后端不过滤
   if (query.active !== undefined) params.set('active', query.active ? '1' : '0');
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   return request<AdminCouponPage>(`/admin/coupons${suffix}`, { credential });
 } // listAdminCoupons 结束
@@ -316,9 +316,9 @@ export interface AdminCardQuery {
 /** 卡密列表与用量统计：status/limit/offset 走服务端，stats 仍为全量口径 */
 export async function listAdminCards(credential: Credential, query: AdminCardQuery = {}): Promise<CardListResult> {
   const params = new URLSearchParams();
-  if (query.status) params.set('status', query.status);
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.status) params.set('status', query.status); // 条件判断：成立时进入该分支
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   const suffix = params.toString().length > 0 ? `?${params.toString()}` : '';
   return request<CardListResult>(`/admin/cards${suffix}`, { credential });
 } // listAdminCards 结束
@@ -489,8 +489,8 @@ export async function listShipmentOrders(
 ): Promise<ShipmentOrderPage> {
   const params = new URLSearchParams();
   params.set('status', status);
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   return request<ShipmentOrderPage>(`/admin/shop/orders?${params.toString()}`, { credential });
 } // listShipmentOrders 结束
 
@@ -603,8 +603,8 @@ export async function listAfterSales(
 ): Promise<AfterSalesPage> {
   const params = new URLSearchParams();
   params.set('status', status);
-  if (query.limit !== undefined) params.set('limit', String(query.limit));
-  if (query.offset !== undefined) params.set('offset', String(query.offset));
+  if (query.limit !== undefined) params.set('limit', String(query.limit)); // 条件判断：成立时进入该分支
+  if (query.offset !== undefined) params.set('offset', String(query.offset)); // 条件判断：成立时进入该分支
   return request<AfterSalesPage>(`/admin/after-sales?${params.toString()}`, { credential });
 } // listAfterSales 结束
 

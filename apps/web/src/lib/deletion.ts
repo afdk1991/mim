@@ -24,7 +24,7 @@ function pad2(n: number): string {
 export function formatRemaining(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return '已到期'; // 非有限值或零负时长直接按到期处理
   const days = Math.floor(ms / DAY_MS); // 整天数
-  if (days > 0) {
+  if (days > 0) { // 条件判断：成立时进入该分支
     const hours = Math.floor((ms % DAY_MS) / HOUR_MS); // 扣除整天后剩余的整小时
     return `剩余 ${days} 天 ${hours} 小时`; // 超过一天：天 + 小时两档展示
   }

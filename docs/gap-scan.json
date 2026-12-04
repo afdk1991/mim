@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T13:12:05.244Z",
+  "generatedAt": "2026-12-04T10:32:15.844Z",
   "root": "F:\\合并项目\\Mim",
   "overall": "PASS",
   "assertions": {
@@ -31,8 +31,8 @@
       "status": "PASS",
       "stats": {
         "sourceVars": 206,
-        "templateVars": 178,
-        "inventoryVars": 174,
+        "templateVars": 179,
+        "inventoryVars": 175,
         "wildcardStems": 39,
         "unregistered": 0,
         "unregisteredAdapter": 0,

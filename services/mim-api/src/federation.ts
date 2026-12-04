@@ -39,7 +39,7 @@ export function readOidcConfig(env: Record<string, string | undefined> = process
   const clientSecret = (env.MIM_OIDC_CLIENT_SECRET ?? '').trim(); // 客户端密钥
   const redirectUri = (env.MIM_OIDC_REDIRECT_URI ?? '').trim(); // 回调地址
   const configured = Boolean(issuer && clientId && clientSecret && redirectUri); // 缺一即视为未配置
-  return { configured, issuer, clientId, clientSecret, redirectUri };
+  return { configured, issuer, clientId, clientSecret, redirectUri }; // 组装返回对象
 }
 
 /** 拼接授权页地址（标准 OIDC /authorize） */
@@ -95,11 +95,11 @@ export function consumeOidcState(deps: ApiDeps, state: string, now: string = clo
     .get(sha256(state), 'oidc') as
     | { region: Region; code_verifier: string | null; redirect_uri: string; return_to: string | null; expires_at: string }
     | undefined;
-  if (!record || Date.parse(record.expires_at) <= Date.parse(now)) {
+  if (!record || Date.parse(record.expires_at) <= Date.parse(now)) { // 条件判断：成立时进入该分支
     throw new AppError('AUTH_OAUTH_STATE_INVALID', '授权状态已失效或过期'); // 400，防重放
   }
   deps.db.prepare('DELETE FROM oauth_states WHERE state_hash = ?').run(sha256(state)); // 一次性：无论后续成败都删除
-  return { region: record.region, nonce: record.code_verifier ?? '', returnTo: record.return_to, redirectUri: record.redirect_uri };
+  return { region: record.region, nonce: record.code_verifier ?? '', returnTo: record.return_to, redirectUri: record.redirect_uri }; // 组装返回对象
 }
 
 /** ID Token 载荷的最小视图（claims 校验只取必需字段） */
@@ -121,9 +121,9 @@ function decodeIdTokenPayload(idToken: string): OidcClaims {
   const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/'); // base64url → base64
   const padded = payload.padEnd(payload.length + ((4 - (payload.length % 4)) % 4), '='); // 补全填充
   let claims: unknown;
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     claims = JSON.parse(Buffer.from(padded, 'base64').toString('utf8')); // 解码 payload
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     throw new AppError('AUTH_OAUTH_EXCHANGE_FAILED', 'id_token 载荷不是合法 JSON'); // 解析失败
   }
   return claims as OidcClaims;
@@ -134,7 +134,7 @@ function validateClaims(claims: OidcClaims, config: OidcConfig, nonce: string, n
   if (claims.iss !== config.issuer) throw new AppError('AUTH_OAUTH_EXCHANGE_FAILED', 'id_token 签发方不在白名单内', { iss: claims.iss }); // issuer 白名单
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud]; // aud 可能是数组
   if (!aud.includes(config.clientId)) throw new AppError('AUTH_OAUTH_EXCHANGE_FAILED', 'id_token 受众不匹配'); // 受众必须含本客户端
-  if (typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.parse(now)) {
+  if (typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.parse(now)) { // 条件判断：成立时进入该分支
     throw new AppError('AUTH_OAUTH_EXCHANGE_FAILED', 'id_token 已过期'); // 过期拒绝
   }
   if (nonce && claims.nonce !== nonce) throw new AppError('AUTH_OAUTH_EXCHANGE_FAILED', 'id_token 随机串不匹配'); // 绑定防重放
@@ -169,7 +169,7 @@ export async function exchangeOidcCode(
   });
   const controller = new AbortController(); // 超时控制器
   const timer = setTimeout(() => controller.abort(), OAUTH_HTTP_TIMEOUT_MS); // 超时中止
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const response = await fetch(`${config.issuer}/token`, { // 标准 OIDC token 端点
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
@@ -188,8 +188,8 @@ export async function exchangeOidcCode(
       avatarUrl: claims.picture, // 头像
       raw: { iss: claims.iss, aud: claims.aud, sub: claims.sub, email: claims.email, name: claims.name }, // 快照
     };
-    return { claims, profile };
-  } finally {
+    return { claims, profile }; // 组装返回对象
+  } finally { // 无论成败都执行收尾清理
     clearTimeout(timer); // 释放定时器
   }
 }

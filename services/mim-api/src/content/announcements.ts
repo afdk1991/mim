@@ -103,7 +103,7 @@ export function countPublicAnnouncements(db: Db, now: string): number {
  */
 export function getPublicAnnouncement(db: Db, id: string, now: string): PublicAnnouncementDetail {
   const row = getAnnouncement(db, id); // 复用内部 getter：主键缺失已抛 NOT_FOUND
-  if (row.status !== 'published' || !isWithinWindow(row.starts_at, row.ends_at, now)) {
+  if (row.status !== 'published' || !isWithinWindow(row.starts_at, row.ends_at, now)) { // 条件判断：成立时进入该分支
     throw new AppError('NOT_FOUND', '公告不存在'); // 条件分支：非公开可见与不存在同响应
   } // 代码块结束
   return { // 返回当前函数的处理结果

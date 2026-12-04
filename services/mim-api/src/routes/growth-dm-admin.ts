@@ -84,7 +84,7 @@ export function createGrowthDmAdminRouter(deps: ApiDeps): Router {
   // 发送系统私信：dedupe_key 相同视为同一请求，命中即回执既有批次
   router.post('/admin/growth-dm/send', requirePermission('messaging:write'), (req, res) => {
     const input = parse(sendSchema, req.body); // 校验请求
-    if (!input.audience.user_ids?.length && !input.audience.region && !input.audience.created_after && !input.audience.created_before && !input.audience.query) {
+    if (!input.audience.user_ids?.length && !input.audience.region && !input.audience.created_after && !input.audience.created_before && !input.audience.query) { // 条件判断：成立时进入该分支
       return res.status(400).json({ code: 'VALIDATION_FAILED', message: '至少提供一个受众条件，避免误发全量用户' }); // 全量群发需显式条件
     }
     const detail: Record<string, unknown> = {}; // 受众摘要 / 发送人数在业务跑完后回填，审计落库时序列化

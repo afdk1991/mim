@@ -98,7 +98,7 @@ interface CouponRow {
 
 /** 取统一订单的履约时间：shop 产线回源 shop_orders，其余产线读统一履约表最早一条 */
 function fulfillmentTime(db: Db, orderId: string, source: string, sourceId: string): string | null {
-  if (source === 'shop') {
+  if (source === 'shop') { // 条件判断：成立时进入该分支
     const shop = db.prepare('SELECT delivered_at FROM shop_orders WHERE id = ?').get(sourceId) as { delivered_at: string | null } | undefined; // 实物线回源
     return shop?.delivered_at ?? null; // 未发货为 null
   }
@@ -111,7 +111,7 @@ function couponForOrder(db: Db, orderId: string, couponCode: string): OrderCoupo
   const coupon = db.prepare('SELECT id, code, kind, value FROM coupons WHERE code = ?').get(couponCode.toUpperCase()) as CouponRow | undefined; // 明文大写匹配唯一键
   if (!coupon) return null; // 券已删除：不展示券信息
   const redemption = db.prepare('SELECT discount_cents FROM coupon_redemptions WHERE order_id = ? ORDER BY created_at DESC LIMIT 1').get(orderId) as { discount_cents: number } | undefined; // 本单核销记录
-  return {
+  return { // 组装返回对象
     code: coupon.code, // 券明文
     kind: coupon.kind, // 券型
     value: coupon.value, // 面值
@@ -129,10 +129,10 @@ function enrichOrder(db: Db, order: UnifiedOrder): TransparentOrder {
   // 商城产线：回源 shop_orders 取退款状态与券码；其余产线无商城订单退款记录
   if (order.source === 'shop') {
     const shop = db.prepare('SELECT coupon_code, delivered_at, status, payable_cents FROM shop_orders WHERE id = ?').get(order.source_id) as ShopOrderRow | undefined; // 旧表只读回源
-    if (shop) {
+    if (shop) { // 条件判断：成立时进入该分支
       deliveredAt = shop.delivered_at; // 以商城订单交付时间为准
       if (shop.coupon_code) coupon = couponForOrder(db, order.source_id, shop.coupon_code); // 券信息回查
-      if (shop.status === 'refunded') {
+      if (shop.status === 'refunded') { // 条件判断：成立时进入该分支
         refunds.push({ // 商城订单退款：金额取实付，时间无独立列标 null
           amount_cents: shop.payable_cents, // 退款金额（分）
           status: 'refunded', // 已退款
@@ -152,6 +152,7 @@ function enrichOrder(db: Db, order: UnifiedOrder): TransparentOrder {
         WHERE i.ref_id = ? ORDER BY r.created_at ASC`,
     )
     .all(order.source_id) as ExtRefundRow[]; // 退款明细列表
+  // 循环体：逐项处理集合元素
   for (const row of extRefunds) {
     refunds.push({
       amount_cents: row.amount_cents, // 退款金额（分）
@@ -171,7 +172,7 @@ function enrichOrder(db: Db, order: UnifiedOrder): TransparentOrder {
     cancelled_at: null, // 取消时刻无独立列，标 null 不编造
   });
 
-  return {
+  return { // 组装返回对象
     ...order, // 统一视图原字段原样带出
     amount_cents: order.total_cents, // 原价合计（分）
     status_timeline, // 状态时间线
@@ -233,7 +234,7 @@ export function createOrdersRouter(deps: ApiDeps): Router {
     const rows = deps.db.prepare('SELECT * FROM coupons ORDER BY code').all() as CouponPolicyRow[]; // 全量券（含停用 / 已用完），失效原因逐条标注
     const items: MyCouponItem[] = rows.map((coupon) => {
       const evaluation = evaluateCoupon(coupon, null, { redeemedByMe: redeemedByMe.has(coupon.id) }); // 无订单金额，跳过门槛判定
-      return {
+      return { // 组装返回对象
         code: coupon.code, // 券明文
         kind: coupon.kind, // 券型
         value: coupon.value, // 面值

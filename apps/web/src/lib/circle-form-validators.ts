@@ -23,7 +23,7 @@ const SLUG_RE = /^[a-z0-9-]{2,40}$/;
  */
 export function validateCircleSlug(value: string, locale: Locale): string | undefined {
   const v = value.trim(); // 去首尾空白后判定
-  if (!v) return locale === 'en-US' ? 'Please enter a slug.' : '请填写圈子标识';
+  if (!v) return locale === 'en-US' ? 'Please enter a slug.' : '请填写圈子标识'; // 条件判断：成立时进入该分支
   if (!SLUG_RE.test(v)) { // 格式不合法：长度或字符集不满足
     return locale === 'en-US'
       ? 'Slug: 2–40 lowercase letters, digits or hyphens.'
@@ -40,7 +40,7 @@ export function validateCircleSlug(value: string, locale: Locale): string | unde
  */
 export function validateCircleName(value: string, locale: Locale): string | undefined {
   const v = value.trim(); // 去首尾空白后判定
-  if (!v) return locale === 'en-US' ? 'Please enter a circle name.' : '请填写圈子名称';
+  if (!v) return locale === 'en-US' ? 'Please enter a circle name.' : '请填写圈子名称'; // 条件判断：成立时进入该分支
   if (v.length < 2 || v.length > 40) { // 长度越界
     return locale === 'en-US' ? 'Name must be 2–40 characters.' : '名称需为 2–40 个字';
   }

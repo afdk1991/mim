@@ -309,6 +309,7 @@ PRD §3「明确排除（P0 不做）」含「硬件设备接入与 IoT `Assumpt
 | 微信支付平台凭证扩展 | 平台证书序列号 / 平台公钥 / 通知地址 / 应用 ID（既有商户号 / V3 密钥 / 序列号 / 私钥见 §15） | `MIM_WECHAT_*`（APP_ID / NOTIFY_URL / PLATFORM_SERIAL / PLATFORM_PUBLIC_KEY） | P0 |
 | 注册总开关 | 默认关闭；仅 `MIM_REGISTRATION_ENABLED=1` 才允许自助注册、验证码首登、OAuth 首登与免登录访客建号 | `MIM_REGISTRATION_ENABLED`（精确项） | P0 |
 | 全站门禁总开关 | 默认开启：除登录链路、第三方支付回调、健康检查与公开读白名单外，其余接口要求有效凭证（Bearer JWT 或超管引导令牌）；仅显式 `0` / `false` / `off` 关闭，供排障与测试使用 | `MIM_FORCE_LOGIN`（精确项）；`services/mim-api/src/config.ts` 读取，`createForceLoginMiddleware` 统一判定 | P0 |
+| 边缘运行时语义 | Cloudflare Pages Functions 的环境标记：仅 MIM_APP_ENV=production 时 /auth/code 拒绝下发验证码明文、生产分支生效；Node 侧仍读 NODE_ENV | `MIM_APP_ENV`（精确项）；services/mim-api-cf/src/routes/auth.ts 与 src/routes/site.ts 读取 | P0 |
 | 注册邀请门槛 | `MIM_REGISTER_INVITE_REQUIRED=1` 时新账号必须凭有效邀请码注册 | `MIM_REGISTER_INVITE_REQUIRED`（精确项） | P1 |
 | 圈子模块配置 | 圈子创建门槛（最小用户等级 / 每用户可创建数量），缺省 0 / 1 | `MIM_CIRCLE_CREATE_*`（`MIM_CIRCLE_CREATE_MIN_LEVEL` / `MIM_CIRCLE_CREATE_MAX_PER_USER`） | P1 |
 | OIDC 联邦身份 | 标准授权码模式联邦登录（state / nonce 一次性、claims 校验；ID Token 签名验签与 SAML 2.0 未落地，见 `federation.ts` 文件头）；四项缺一即 `configured=false`、端点返回 503 | `MIM_OIDC_*`（`MIM_OIDC_ISSUER` / `MIM_OIDC_CLIENT_ID` / `MIM_OIDC_CLIENT_SECRET` / `MIM_OIDC_REDIRECT_URI`） | P1 |
@@ -352,3 +353,4 @@ _登记日期：2026-11-03；2026-11-04 增补漫剧生成（文生图 / 图生�
 | E2E 截图 | 聊天流程校验截图落盘路径 | `MIM_E2E_PNG*` | 仅内部测试 |
 | 部署编排 | `deploy/deploy.sh` 环境文件路径；演练早退开关（取值 data / sync），生产勿设 | `MIM_ENV_FILE*` / `MIM_DEPLOY_STOP_AFTER*` | 部署编排 |
 | 离线遗留模块 | AI 编排 worker、成本告警上限、AI baseUrl http 放行、成片审核 SLA、导航站兜底起源、备份定时器、版本回显覆盖、蓝图 DB 路径；对应模块已下线或仅蓝图示例，`src/` 零读取，保留登记仅为历史命令行与文档可追溯 | `MIM_AI_WORKER*` / `MIM_AI_HOURLY_COST_LIMIT_MINOR*` / `MIM_AI_ALLOW_INSECURE_BASE*` / `MIM_FILM_REVIEW_SLA_HOURS*` / `MIM_PUBLIC_ORIGIN*` / `MIM_ENABLE_BACKUP_TIMER*` / `MIM_SERVICE_VERSION*` / `MIM_DB_PATH*` | 离线遗留 |
+

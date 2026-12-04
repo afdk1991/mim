@@ -52,13 +52,13 @@ async function runSync(cfg, logger) {
   const db = openDb(cfg.dbPath); // 打开库（会幂等建表）
   const client = createClient(cfg, logger.log); // 源站客户端
   let stats = {}; // 汇总
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     markRunStarted(db, runId, startedAt); // 批次开始
     logger.log(`[run] ${runId} 开始，库 ${cfg.dbPath}，图片 ${cfg.imageDir}，dryRun=${cfg.dryRun}`);
 
     let catalog = null; // 目录阶段结果
     const snapshot = path.join(cfg.stateDir, 'catalog.json'); // 列表快照
-    if (cfg.resume && fs.existsSync(snapshot)) {
+    if (cfg.resume && fs.existsSync(snapshot)) { // 条件判断：成立时进入该分支
       const cached = JSON.parse(fs.readFileSync(snapshot, 'utf8')); // 复用上次列表
       catalog = {
         tree: cached.tree || [],
@@ -72,7 +72,7 @@ async function runSync(cfg, logger) {
         durationSec: 0,
       };
       logger.log(`[resume] 复用列表快照 ${catalog.items.length} 条`);
-    } else {
+    } else { // 条件不成立的备选分支
       await client.handshake(); // 首次握手
       catalog = await collectCatalog(client, cfg, logger.log); // 目录 + 列表 + 画廊
     }
@@ -82,7 +82,7 @@ async function runSync(cfg, logger) {
     if (fallbackFilled > 0) logger.log(`[image] 无图商品兜底 ${fallbackFilled} 件`);
 
     let catalogFirst = { inserted: 0, updated: 0, unchanged: 0, images: 0 }; // 列表阶段入库统计
-    if (!cfg.dryRun) {
+    if (!cfg.dryRun) { // 条件判断：成立时进入该分支
       const catCount = upsertCategories(db, catalog.tree, new Date().toISOString()); // 类目树
       logger.log(`[db] 类目 upsert ${catCount} 个`);
       catalogFirst = applyProducts({ db, runId, items: catalog.items, details: null, gallery: catalog.gallery, now: new Date().toISOString() }); // 列表项先保底入库
@@ -91,20 +91,20 @@ async function runSync(cfg, logger) {
 
     let detailStats = { targets: 0, fetched: 0, errors: 0, durationSec: 0 }; // 详情统计
     let second = { inserted: 0, updated: 0, unchanged: 0, images: 0 }; // 详情入库统计
-    if (catalog.items.length > 0) {
+    if (catalog.items.length > 0) { // 条件判断：成立时进入该分支
       markRunPhase(db, runId, 'detail'); // 阶段推进
       const details = await collectDetails(client, cfg, catalog.items, logger.log); // 抓详情（断点续跑）
       detailStats = details.stats; // 统计
-      if (!cfg.dryRun) {
+      if (!cfg.dryRun) { // 条件判断：成立时进入该分支
         second = applyProducts({ db, runId, items: catalog.items, details: details.store, gallery: catalog.gallery, now: new Date().toISOString() }); // 详情覆盖
         logger.log(`[db] 详情入库 新增 ${second.inserted} / 更新 ${second.updated} / 未变 ${second.unchanged}`);
       }
     }
 
-    if (isFullRun(cfg) && catalog.listFailed === 0 && !catalog.budgetStop && !detailStats.partial) {
+    if (isFullRun(cfg) && catalog.listFailed === 0 && !catalog.budgetStop && !detailStats.partial) { // 条件判断：成立时进入该分支
       delistMissing(db, catalog.items.map((i) => i.sourceKey), new Date().toISOString()); // 全量下架判定
       logger.log('[db] 已执行源站下架标记（未抓到的商品只置 listed=0）');
-    } else if (catalog.budgetStop || detailStats.partial) {
+    } else if (catalog.budgetStop || detailStats.partial) { // 条件不成立的备选分支
       logger.log('[db] 本轮触发时间预算，跳过下架判定；次日 --resume 续跑');
     }
 
@@ -135,16 +135,16 @@ async function runSync(cfg, logger) {
     markRunFinished(db, runId, 'done', stats, reportPath, null); // 批次完成
     logger.log(`[run] ${runId} 完成：${JSON.stringify(stats.products)}`);
     return stats; // 返回
-  } catch (e) {
+  } catch (e) { // 捕获异常并转成本地化提示
     const message = e instanceof Error ? e.stack || e.message : String(e); // 错误
     logger.log(`[run] 失败：${message}`);
-    try {
+    try { // 进入尝试块，异常在下方统一捕获
       markRunFinished(db, runId, 'failed', stats, null, message); // 记录失败摘要
-    } catch {
+    } catch { // 捕获异常并转成本地化提示
       /* 数据库不可用时只保留日志 */
     }
     throw e; // 交给进程退出码
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     db.close(); // 关闭库
     release(); // 释放锁
     pruneRunLogs(cfg.reportDir, 30); // 只保留最近 30 份日志
@@ -164,7 +164,7 @@ function runRepair(cfg, logger) {
   const gallery = read('gallery.json', {}); // 画廊快照
   const filled = applyImageFallback(catalog.items || [], gallery); // 图片兜底
   const db = openDb(cfg.dbPath); // 打开库
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const runId = newRunId(); // 批次号
     const now = new Date().toISOString(); // 当前时间
     markRunStarted(db, runId, now); // 记录批次
@@ -173,7 +173,7 @@ function runRepair(cfg, logger) {
     markRunFinished(db, runId, 'done', { repair: true, fallbackFilled: filled, ...stats }, null, null); // 完成
     logger.log(`[repair] 兜底 ${filled} 件，入库 新增 ${stats.inserted} / 更新 ${stats.updated} / 未变 ${stats.unchanged}，图片 ${stats.images}`);
     return { filled, ...stats }; // 返回
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     db.close(); // 关闭
   }
 }
@@ -181,7 +181,7 @@ function runRepair(cfg, logger) {
 /** verify 子命令：输出可核对的覆盖情况与图片清晰度。 */
 function runVerify(cfg) {
   const db = openDb(cfg.dbPath); // 打开库
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const total = db.prepare("SELECT COUNT(*) AS n FROM catalog_products WHERE source = 'egluosi'").get().n; // 商品总数
     const listed = db.prepare("SELECT COUNT(*) AS n FROM catalog_products WHERE source = 'egluosi' AND listed = 1").get().n; // 可售数
     const l1 = db.prepare(
@@ -199,22 +199,24 @@ function runVerify(cfg) {
     let sd = 0; // <800 的图片数
     const byRole = { cover: { n: 0, hd: 0 }, gallery: { n: 0, hd: 0 }, spec: { n: 0, hd: 0 } }; // 按角色分组的清晰度
     const perCatImages = new Map(); // 一级类目图片统计
+    // 循环体：逐项处理集合元素
     for (const row of rows) {
       let images = []; // 图片数组
       try { images = JSON.parse(row.images || '[]'); } catch { images = []; } // 容错
       const stat = perCatImages.get(row.c1_id) || { products: 0, images: 0, hd: 0 }; // 类目统计
       stat.products += 1; // 商品数
+      // 循环体：逐项处理集合元素
       for (const img of images) {
         imgTotal += 1; // 图片总数
         stat.images += 1; // 类目图片数
         const longSide = Math.max(Number(img.width) || 0, Number(img.height) || 0); // 最大边
         const role = img.role === 'cover' ? 'cover' : img.role === 'spec' ? 'spec' : 'gallery'; // 角色归一
         byRole[role].n += 1; // 角色计数
-        if (longSide >= 800) {
+        if (longSide >= 800) { // 条件判断：成立时进入该分支
           hd += 1; // 高清
           stat.hd += 1; // 类目高清数
           byRole[role].hd += 1; // 角色高清数
-        } else {
+        } else { // 条件不成立的备选分支
           sd += 1; // 低清
         }
       }
@@ -250,7 +252,7 @@ function runVerify(cfg) {
     console.log(`同步批次 ${runs} 次，最近 ${run ? `${run.run_id} ${run.status}` : '无'}`);
     console.log(`定时配置：systemd=${result.schedule.timer || '未安装'}，cron=${result.schedule.cron || '未安装'}，PowerShell=${result.schedule.ps1 ? '已提供' : '未提供'}`);
     return result; // 返回
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     db.close(); // 关闭
   }
 }
@@ -260,8 +262,8 @@ async function runInspect(cfg, logger) {
   ensureDirs(cfg); // 目录
   const db = openDb(cfg.dbPath); // 库
   const client = createClient(cfg, logger.log); // 客户端
-  try {
-    if (cfg.itemNo) {
+  try { // 进入尝试块，异常在下方统一捕获
+    if (cfg.itemNo) { // 条件判断：成立时进入该分支
       await client.handshake(); // 握手
       const r = await client.getJson(`${client.SVR}/api/mall/item?itemNo=${encodeURIComponent(cfg.itemNo)}`, `${client.origin}/b2b/mall/item?itemNo=${cfg.itemNo}`); // 源站详情
       const row = readProduct(db, r.code ? `sku:${r.code}` : `url:${client.origin}/b2b/mall/item?itemNo=${cfg.itemNo}`); // 本地行
@@ -269,7 +271,7 @@ async function runInspect(cfg, logger) {
       return; // 结束
     }
     console.log('inspect 需要 --item-no <货号>'); // 提示
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     db.close(); // 关闭
   }
 }
@@ -277,20 +279,20 @@ async function runInspect(cfg, logger) {
 /** 入口。 */
 async function main() {
   const cfg = loadConfig(process.argv); // 解析参数
-  if (cfg.help) {
+  if (cfg.help) { // 条件判断：成立时进入该分支
     console.log(usage()); // 帮助
-    return;
+    return; // 提前返回
   }
   if (cfg.site !== 'egluosi') throw new Error(`不支持的货源站：${cfg.site}（当前仅 egluosi）`); // 单源守卫
   ensureDirs(cfg); // 所有子命令都先建目录：日志流与报告不能依赖后续步骤
   const logger = createLogger(cfg.reportDir, newRunId()); // 控制台 + 批次日志
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     if (cfg.command === 'sync') await runSync(cfg, logger); // 同步
     else if (cfg.command === 'repair') runRepair(cfg, logger); // 用快照重算图片/字段
     else if (cfg.command === 'verify') runVerify(cfg); // 核对
     else if (cfg.command === 'inspect') await runInspect(cfg, logger); // 对账
     else console.log(usage()); // 未知命令
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     logger.close(); // 关闭日志
   }
 }

@@ -1,6 +1,6 @@
 # Mim
 
-> **项目名称：Mim**（用户 2026-11-09 18:50 统一定名）。仓库目录、npm scope `@mim/*`、仓库名 `mim` 均与项目名称一致；现役生产入口为 `https://zy.laal.top`（API `https://api.laal.top`，后台 `https://zy.laal.top/admin/`），旧域名 `mim.mixm.top` 已无 Mim 部署、仅 301 → `zy.laal.top`。协作铁律见 [AGENTS.md](./AGENTS.md)。
+> **项目名称：Mim**（用户 2026-11-09 18:50 统一定名）。仓库目录、npm scope `@mim/*`、仓库名 `mim` 均与项目名称一致；现役生产入口为边缘后端 `https://mim-api.pages.dev/api/v1`（前端镜像 `https://mim-299.pages.dev`），原腾讯云 CVM（`zy.laal.top` / `api.laal.top`）已到期下线、不再应答。协作铁律见 [AGENTS.md](./AGENTS.md)。
 
 ## 项目主题
 
@@ -26,7 +26,7 @@
 ## 版本
 
 - **2026-12-01 基建与边界收口（版本不变）**：admin 从零补齐 21 例测试（API 信封 / 凭证 / 查询串 / 明暗偏好）并接入 CI；举报与申诉审批统一挂起——前台队列只读、写调用前置闸门拒绝，后端契约端点保留供未来复用；线上 robots.txt / sitemap 原样取证并与 `verify-seo` 14/14 对齐。详见 [AGENTS.md §9.47](./AGENTS.md)。
-- 当前版本：**V0.0.24-preview**（2026-11-30 三轮收口：后端只读扩展——单条内容 GET、列表分页/筛选/真实 total、后台概览聚合、审计日志时间范围筛选与只读导出、角色/队列参数对齐；前端深链直取与分页筛选接线；RELEASE_CHANNEL=preview 由展示后缀体现）
+- 当前版本：**V0.0.26-preview**（2026-12-04 迁移收口轮：CI 新增 `cf-api` 作业自动发布边缘后端到 Pages 项目 `mim-api` 并做强断言（healthz / 只读 200 / 鉴权 401 / CORS 回显），`wrangler.toml` 补 `MIM_CORS_ORIGINS`，各静态镜像的 `VITE_API_ORIGIN` 与 Netlify `/api` 反代统一改指 `https://mim-api.pages.dev`，旧 `zy.laal.top` / `api.laal.top` 取证条目全部移除；原腾讯云 CVM 已到期下线。RELEASE_CHANNEL=preview 由展示后缀体现）
 - **2026-11-30 功能变更（V0.0.24-preview：三轮后端只读扩展与前端接线）**：① **单条内容只读直取** —— `GET /announcements/:id`、`/changelog/:id`、`/content/items/:id`、`/admin/shipments/:id`，复用既有内部 getter 与公开可见性过滤，未发布/过期/不存在 404，不发明付费预览规则。② **列表分页 / 筛选 / 真实 total** —— 公开与个人侧（公告、日志、内容流、资产、个人商城订单、售后、统一订单、我的资产）与后台队列（商城订单、售后、商品、券、卡密、邀请码与核销、成长私信批次、受众明细、举报、申诉、实名队列、用户角色筛选）补齐 `limit/offset` 与同 WHERE 真实 `COUNT(*)`；修正四处既有 `total=items.length` 假计数。③ **后台概览聚合** —— `GET /admin/overview`（`rbac:read`，纯 COUNT/SUM：用户/订单/成交额/各待办队列）；GMV 暂按统一 `orders` paid/delivered 口径，取数表与退款范围待产品/财务确认（B-25）。④ **审计日志增强** —— `from/to` 时间范围筛选与 `GET /admin/audit-logs/export`（JSON/CSV 只读导出，封顶 5000 行，复用既有脱敏口径）。⑤ **前端配套** —— `ContentDetail` 三分支按 id 直取并分流 404/失败重试；公告/日志/内容流/资产/我的资产/统一订单接入分页与 `total`；后台概览统计面板、审计筛选与导出、各队列分页/筛选与物流轨迹只读区块接线。⑥ **边界** —— 写操作、缺 schema 项、协议方案类与 C 级法务/资损/安全口径全部挂起；零新增第三方依赖、零新增表/列/索引、零备份。逐项门禁与测试口径见 [docs/三轮全量收口-20261130.md](./docs/三轮全量收口-20261130.md)。
 - **2026-11-29 功能变更（V0.0.23-preview：二轮收口与按页体验补齐）**：① **令牌回收与死代码清理** —— 回收未接线的主题令牌与裸样式旁路，清理无引用死文件（组件 / 工具 / 视图），孤儿视图下线并归入 404 / 别名改写，不改后端路由与鉴权口径。② **本地偏好持久化** —— `local-prefs` 提供社区 / 图库偏好、搜索历史、最近浏览的白名单读写与 LRU 淘汰，脏值 / 隐私模式静默回落默认，不上云、不随账号走。③ **表单与链路稳健性** —— 圈子 / 实名 / 收银台 / 登录字段就地校验抽纯函数并配单测；IM 会话补 WS 重连与消息失败重发，支付 / 发货 pending 状态补轮询；后台删除 / 作废 / 群发统一走共享确认弹窗替代原生 confirm。④ **门禁与测试口径** —— 前端纯函数 + 组件级测试补齐，verify-auth-gate / deployments / custom-domains / env-wiring / indexes / contrast 等门禁口径对齐本轮实现；本轮无新增第三方依赖、无后端 schema / 资金规则变更。逐项门禁实测与取证见 [reports/收口C1-门禁与提交-20261129.md](./reports/收口C1-门禁与提交-20261129.md)；线上全量复测（API 公开读 / 匿名 401 / 前端壳与退役 404 / SSH 回读 / 浏览器三态）与待决策清单见 [docs/二轮全量收口-20261129.md](./docs/二轮全量收口-20261129.md)。
 - **2026-11-29 功能变更（V0.0.22-preview：主题令牌对齐与 A 级体验补齐）**：① **Web 令牌地基** —— 令牌阶梯补全（间距 `--sp-7/10/12`、显示档 `--fs-3xl/4xl`、字距 `--ls-overline`、正圆 `--radius-full`、悬停表面 `--surface-hover`、四档断点 `--bp-sm/md/lg/xl`）；D1 主色 / D2 圆角派生链路解除 polish 字面量旁路，D5 三处同名令牌覆盖对账归并，对比度 AA 取值并入明暗分支；排名徽章 / 琥珀色 / 深底浅字令牌化，视图级 CSS 裸 px 迁入令牌。② **Admin 主题对齐** —— 补齐差集语义令牌；polish 主色 / 状态 / 焦点环 / 徽章令牌化；colorful 层 hex 清零并补暗色分支；新增共享展示组件 `AdminEmptyState` / `AdminErrorBar` / `AdminSkeleton` / `AdminFieldError`，24 视图接入三态与字段错误。③ **Web A 级体验** —— 13 处错误态补局部重试；骨架 / 空态推广到列表 / 详情 / 首页精选；`ContentDetail` 手写骨架复用 `DetailSkeleton`；复制反馈去 `window.alert`；`Login` 字段级就地校验抽纯函数模块（6 例测试）；图片 `decoding="async"`、重试按钮触控热区补足。④ **验证** —— `@mim/api` 64 文件 580 例、`@mim/web` 8 文件 56 例全过；Playwright 双端 30 通过 / 8 跳过 / 0 失败，console.error / pageerror 零容忍；三套构建 0；verify-* 全套 0。实现与取证见 [docs/主题重研发与标杆补齐-20261129.md](./docs/主题重研发与标杆补齐-20261129.md)。
@@ -39,7 +39,8 @@
 
 > **现行状态覆盖（2026-11-25 晚，错误码治理 + gap-scan 收口 + 前端视图拆分）**：版本仍 **V0.0.18-preview**（HEAD `32b7f79`，无新业务模块、semver 未递增）。`VIEW_SEGMENTS` **10** 段；`apps/web/src/views/` 顶层 **18** 个 `.tsx` 视图 + `chat/`、`community/` 子模块目录 **5** 个拆分产物；`apps/admin/src/views/` **23** 个视图；后端 `routes/` **29** 个路由模块；数据库 **113** 张表。错误码注册表 **41** 码逐一 grep 取证全部存活、零删除，仅订正两处脱节注释（取证表 [docs/错误码治理-20261125.md](./docs/错误码治理-20261125.md)）；gap-scan 嵌套子组件不再误报 WARN、子目录不参与视图注册扫描；`Chat.tsx` / `Community.tsx` 拆出纯函数 / 文案映射 / 气泡 / 骨架屏子模块，对外路径与导出符号不变。门禁复测：`@mim/api` **62 文件 / 571 例**、`@mim/web` **3 文件 / 28 例**、三套构建 0、`verify-deployments` 55/55、`verify-auth-gate` 149/149、`verify-custom-domains` 20/20、`gap-scan` PASS。后端 `routes/community.ts`（67 端点）本轮未拆，方案见交付报告。
 
-- **生产入口**：前端 `https://zy.laal.top`，API `https://api.laal.top/api/v1`，后台 `https://zy.laal.top/admin/`；裸域 `laal.top` 是独立 WordPress（zibll）社区站，与本项目无关。
+- **生产入口（2026-12-04 现行）**：API 为 Cloudflare 边缘后端 `https://mim-api.pages.dev/api/v1`（Pages Functions + D1，`@mim/api-cf`）；前端镜像 `https://mim-299.pages.dev`（另有 GitHub Pages `/mim/`、Netlify、Vercel、EdgeOne、IGA 同源镜像）；原腾讯云 CVM 已到期下线，`zy.laal.top` / `api.laal.top` 不再应答；`laal.top` 是同机独立 WordPress（zibll）社区站，与本项目无关。
+- **现行状态覆盖（2026-12-04）**：本段覆盖下方所有历史段落中「生产唯一权威终点 `https://zy.laal.top`」「API `https://api.laal.top`」「后台 `https://zy.laal.top/admin/`」以及「CVM 上 nginx + systemd + SQLite」等已失效口径（原文按铁律三保留）。现行口径：后端运行在 Cloudflare 免费层（Pages Functions + D1 库 `mim`，binding `MIM_DB`），CI 作业 `cf-api` 负责构建与发布并做线上强断言；媒体层 `StorageAdapter` 因 R2 未授权返回 `503 STORAGE_NOT_CONFIGURED`，IM 降级为游标轮询；后台管理端当前仅在本地产物 / 镜像中可用，尚无对外后台入口。迁移全过程、阶段划分与逐项线上取证见 [docs/Cloudflare-全量迁移-实施与取证-20261203.md](./docs/Cloudflare-全量迁移-实施与取证-20261203.md)。
 - **现行前端视图段**（唯一真源 `apps/web/src/router.ts` 的 `VIEW_SEGMENTS`，共 10 个）：`/home`、`/community`、`/circles`、`/chat`、`/account`、`/checkout`、`/pay-return`、`/signin`、`/legal`（合规中心索引页，2026-12-01 新增）+ `/legal/<privacy|terms|refund|help>`（四类合规静态页）、独立 404 视图（未知路径落点，不对外挂导航）；无 `/cart` 视图；商城 / 入口清单 / 漫剧 / 导航站 / 统一搜索 / 云存储 / 图床 / 下载分发等旧段已随模块下线，仅作历史别名；未命中任何段的路径渲染独立 404，不再静默回落首页。
 - **门禁**：匿名默认可读（公开内容 200），个人与资金路径要求登录，写操作一律 401 `AUTH_UNAUTHORIZED`；自助注册由 `MIM_REGISTRATION_ENABLED` 控制且默认关闭（403 `AUTH_REGISTER_DISABLED`）；`POST /auth/guest` 已删除；口令只认库内 `credentials`，环境变量超管口令已不生效。
 - **圈子**：`GET /circles` 匿名 200，前端匿名渲染清单与空态，加入 / 发帖 / 审核等写操作引导登录。
@@ -362,3 +363,5 @@ npm run verify:deployments                 # 部署汇总 55 项零依赖校验
 ## V0.0.10 管理端六入口（2026-11-13）
 
 在既有后台视图上新增批量改价、邀请码、实名审核、内容运营、自研工具、社区运营六个可操作入口；接口全部复用 `/api/v1/admin/*` 与运营域 API 拆分文件 `apps/admin/src/api-ops.ts`。CI run 43411850989 五作业全绿，生产 `/health` 返回 `0.0.10`。
+
+

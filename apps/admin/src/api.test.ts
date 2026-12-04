@@ -12,7 +12,7 @@ interface Store {
 /** 构造可注入的 localStorage 桩 */
 function makeStore(): Store & { data: Map<string, string> } {
   const data = new Map<string, string>(); // 内存表
-  return {
+  return { // 组装返回对象
     data, // 暴露给断言
     getItem: (key) => data.get(key) ?? null, // 读取内存表
     setItem: (key, value) => { data.set(key, value); }, // 写入内存表

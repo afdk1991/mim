@@ -541,7 +541,7 @@ export function createAdminRouter(deps: ApiDeps): Router { // 导出函数 creat
 
   /** 口令强度与自助注册保持一致：8-128 位且同时含字母与数字 */
   function assertPasswordStrength(password: string): void {
-    if (password.length < 8 || password.length > 128 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    if (password.length < 8 || password.length > 128 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) { // 条件判断：成立时进入该分支
       throw new AppError('VALIDATION_FAILED', '密码长度需为 8-128 位，且同时包含字母和数字', { field: 'password' });
     } // 强度不足即 400，不落任何写操作
   } // assertPasswordStrength 结束

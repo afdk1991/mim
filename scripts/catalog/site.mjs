@@ -36,7 +36,7 @@ export function magicExt(buffer) {
 /** 1×1 占位图直接丢弃，不落盘也不入库。 */
 export function isPlaceholder(buffer) {
   if (buffer.length < 200) return true; // 小于 200 字节基本是占位/错误图
-  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) { // 条件判断：成立时进入该分支
     return buffer.readUInt32BE(16) <= 1 && buffer.readUInt32BE(20) <= 1; // PNG 头里的宽高
   }
   return false; // 其余格式按大小判断
@@ -44,30 +44,31 @@ export function isPlaceholder(buffer) {
 
 /** 从图片字节里读出宽高：用于验证「确实高清」并写进商品图片元数据。 */
 export function imageSize(buffer) {
-  try {
-    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+  try { // 进入尝试块，异常在下方统一捕获
+    if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) { // 条件判断：成立时进入该分支
       return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) }; // PNG：IHDR 宽高
     }
-    if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46) {
+    if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46) { // 条件判断：成立时进入该分支
       return { width: buffer.readUInt16LE(6), height: buffer.readUInt16LE(8) }; // GIF：逻辑屏幕宽高
     }
-    if (buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46) {
+    if (buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46) { // 条件判断：成立时进入该分支
       return { width: buffer.readUInt16LE(26), height: buffer.readUInt16LE(28) }; // WebP：VP8X 宽高
     }
-    if (buffer[0] === 0xff && buffer[1] === 0xd8) {
+    if (buffer[0] === 0xff && buffer[1] === 0xd8) { // 条件判断：成立时进入该分支
       let i = 2; // 跳过 SOI
+      // 循环体：逐项处理集合元素
       while (i < buffer.length - 9) {
         if (buffer[i] !== 0xff) { i += 1; continue; } // 找下一个标记
         const marker = buffer[i + 1]; // 标记字节
         if (marker === 0xd8 || marker === 0xd9) { i += 2; continue; } // 无长度字段
         const len = buffer.readUInt16BE(i + 2); // 段长度
-        if (marker >= 0xc0 && marker <= 0xc3) {
+        if (marker >= 0xc0 && marker <= 0xc3) { // 条件判断：成立时进入该分支
           return { width: buffer.readUInt16BE(i + 7), height: buffer.readUInt16BE(i + 5) }; // SOF：高在前宽在后
         }
         i += 2 + len; // 跳到下一段
       }
     }
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     /* 解析失败按未知尺寸处理 */
   }
   return { width: 0, height: 0 }; // 未知
@@ -114,6 +115,7 @@ export function createClient(cfg, log) {
     const list = res.headers['set-cookie']; // 响应 Set-Cookie
     if (!list) return; // 无 Cookie
     const jar = new Map((cookie || '').split('; ').filter(Boolean).map((c) => [c.split('=')[0], c])); // 现有 jar
+    // 循环体：逐项处理集合元素
     for (const c of list) {
       const kv = c.split(';')[0]; // 只取 name=value
       jar.set(kv.split('=')[0], kv); // 覆盖同名
@@ -150,11 +152,12 @@ export function createClient(cfg, log) {
   /** GET JSON：401/403/404 视为令牌过期，重新握手后重试。 */
   async function getJson(requestPath, referer, delayMs = cfg.listDelayMs) {
     let lastErr = ''; // 最近一次错误
+    // 循环体：逐项处理集合元素
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt += 1) {
       await paced(delayMs); // 限频
-      try {
+      try { // 进入尝试块，异常在下方统一捕获
         const res = await request('GET', requestPath, headers(referer)); // 发请求
-        if (res.status === 200) {
+        if (res.status === 200) { // 条件判断：成立时进入该分支
           const text = res.body.toString('utf8'); // 文本体
           return text ? JSON.parse(text) : {}; // 空体按空对象
         }
@@ -162,7 +165,7 @@ export function createClient(cfg, log) {
         if (res.status === 401 || res.status === 403 || res.status === 404) await handshake(); // 令牌失效
         else if (res.status === 429 || res.status >= 500) await sleep(1500 * (attempt + 1)); // 退避
         else break; // 其它 4xx 不重试
-      } catch (e) {
+      } catch (e) { // 捕获异常并转成本地化提示
         lastErr = e instanceof Error ? e.message : String(e); // 记录异常
         await sleep(800 * (attempt + 1)); // 网络退避
       }
@@ -173,17 +176,18 @@ export function createClient(cfg, log) {
   /** 下载图片：按内容 SHA1 命名落盘，返回文件、尺寸与字节数；不可达/占位图返回 null。 */
   async function downloadImage(remotePath, role) {
     if (!cfg.downloadImages) return null; // 关闭下载
+    // 循环体：逐项处理集合元素
     for (let attempt = 0; attempt <= cfg.maxRetries; attempt += 1) {
       await paced(cfg.listDelayMs); // 限频
-      try {
+      try { // 进入尝试块，异常在下方统一捕获
         const res = await request('GET', remotePath, headers(`${origin.origin}/b2b/`)); // 下载
-        if (res.status === 200 && res.body.length > 0) {
-          if (isPlaceholder(res.body)) {
+        if (res.status === 200 && res.body.length > 0) { // 条件判断：成立时进入该分支
+          if (isPlaceholder(res.body)) { // 条件判断：成立时进入该分支
             log(`[image] 占位图丢弃 ${remotePath}`); // 占位图不落盘
             return null;
           }
           const ext = magicExt(res.body); // 真实格式
-          if (!ext) {
+          if (!ext) { // 条件判断：成立时进入该分支
             log(`[image] 魔数无法识别 ${remotePath}`); // 非图片
             return null;
           }
@@ -195,7 +199,7 @@ export function createClient(cfg, log) {
         }
         if (res.status === 404) return null; // 该档不存在
         await sleep(1000 * (attempt + 1)); // 其它状态退避
-      } catch {
+      } catch { // 捕获异常并转成本地化提示
         await sleep(800 * (attempt + 1)); // 网络异常退避
       }
     }
@@ -206,10 +210,12 @@ export function createClient(cfg, log) {
   async function galleryForC3(c3) {
     if (!cfg.downloadImages) return []; // 关闭下载
     const entries = []; // 收集结果
+    // 循环体：逐项处理集合元素
     for (const item of IMAGE_VARIANTS) {
+      // 循环体：逐项处理集合元素
       for (const name of item.candidates) {
         const got = await downloadImage(`${UPLOAD}/item/c3/${c3}/${name}`, item.role); // 尝试该档
-        if (got) {
+        if (got) { // 条件判断：成立时进入该分支
           entries.push(got); // 命中即止
           break;
         }
@@ -226,6 +232,7 @@ export async function mapPool(list, concurrency, fn) {
   const width = Math.max(1, Math.min(concurrency, list.length || 1)); // 实际并发
   let cursor = 0; // 共享游标
   const workers = Array.from({ length: width }, async () => {
+    // 循环体：逐项处理集合元素
     while (true) {
       const idx = cursor; // 领取任务
       cursor += 1; // 推进游标

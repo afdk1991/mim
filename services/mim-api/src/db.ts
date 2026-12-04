@@ -152,7 +152,7 @@ export function ensureOrderSourceCommunity(db: Db): boolean {
   const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'orders'").get() as { sql: string } | undefined; // 读建表原文
   if (!row || row.sql.includes("'community'")) return false; // 表不存在（未启用域脚本）或已扩容：无需处理
   db.pragma('foreign_keys = OFF'); // 重建期间关外键，避免删父表时级联清掉明细 / 支付 / 履约
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     db.transaction(() => { // 建表 → 拷数据 → 删旧表 → 改名，全程原子
       db.exec(`CREATE TABLE orders_source_migrate (
         id             TEXT PRIMARY KEY,
@@ -178,7 +178,7 @@ export function ensureOrderSourceCommunity(db: Db): boolean {
       db.exec('CREATE INDEX IF NOT EXISTS ix_orders_user_created ON orders (user_id, created_at DESC)'); // 重建索引
       db.exec('CREATE INDEX IF NOT EXISTS ix_orders_source ON orders (source, source_id)'); // 重建索引
     })();
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     db.pragma('foreign_keys = ON'); // 无论成败都恢复外键约束
   }
   return true;
@@ -194,7 +194,7 @@ export function ensureIdentityUsernameProvider(db: Db): boolean {
   const row = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'identities'").get() as { sql: string } | undefined; // 读建表原文
   if (!row || row.sql.includes("'username'")) return false; // 表不存在或已扩容：无需处理
   db.pragma('foreign_keys = OFF'); // 重建期间关外键，避免删父表触发级联
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     db.transaction(() => { // 建表 → 拷数据 → 删旧表 → 改名，全程原子
       db.exec(`CREATE TABLE identities_username_migrate (
         id          TEXT PRIMARY KEY,
@@ -210,7 +210,7 @@ export function ensureIdentityUsernameProvider(db: Db): boolean {
       db.exec('DROP TABLE identities'); // 旧约束随表一起消失
       db.exec('ALTER TABLE identities_username_migrate RENAME TO identities'); // 改回原名，恢复外键与唯一索引
     })();
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     db.pragma('foreign_keys = ON'); // 无论成败都恢复外键约束
   }
   return true;
@@ -230,7 +230,7 @@ export function ensureGrowthUserBadges(db: Db): boolean {
   if (columns.some((item) => item.name === 'id')) return false; // 已是新结构（含 id 主键），幂等跳过
   const legacyName = `user_badges_legacy_${Date.now()}`; // 带时间戳，避免重复启动时二次改名撞名
   db.pragma('foreign_keys = OFF'); // 改名与重建期间关外键，避免旧表引用关系阻断
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     db.transaction(() => { // 归档旧表 → 建新表 → 建索引，全程原子
       db.exec('DROP INDEX IF EXISTS idx_user_badges_user'); // 域脚本可能已在旧表上建过同名索引，先释放名字
       db.exec(`ALTER TABLE user_badges RENAME TO ${legacyName}`); // 旧结构整表归档，保留历史授予记录
@@ -244,7 +244,7 @@ export function ensureGrowthUserBadges(db: Db): boolean {
       )`); // 与 85-growth-chain.sql 的 user_badges 完全同构
       db.exec('CREATE INDEX IF NOT EXISTS idx_user_badges_user ON user_badges(user_id, awarded_at DESC)'); // 补回用户维度索引
     })();
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     db.pragma('foreign_keys = ON'); // 无论成败都恢复外键约束
   }
   console.log(`[db] user_badges rebuilt for growth chain, legacy archived as ${legacyName}`); // 结构变更必须留痕
@@ -286,12 +286,12 @@ export function alignLegacyCommerceTables(db: Db): boolean {
   const unifiedOrders = orderCols.has('source') && orderCols.has('source_id'); // 统一交易域的判定只看这两列，避免旧表换一副面孔就绕过守卫
   const legacyPayments = hasPayments && !paymentCols.has('provider') && !paymentCols.has('amount_cents') && LEGACY_PAYMENT_COLUMNS.every((col) => paymentCols.has(col)); // 严格旧签名
   if (unifiedOrders) { // 已是统一表（生产库走这条）
-    if (legacyPayments) {
+    if (legacyPayments) { // 条件判断：成立时进入该分支
       throw new Error('[db] orders 已是统一结构但 payments 仍是订阅结构：结构混合，已中止升级，请归档本地库后重建'); // 混合结构不动手
     }
     return false; // 已是统一结构：幂等返回，不对生产库做任何 DDL
   }
-  if (hasPayments && !legacyPayments) {
+  if (hasPayments && !legacyPayments) { // 条件判断：成立时进入该分支
     throw new Error('[db] orders 不是统一结构但 payments 也不是订阅结构：结构混合，已中止升级，请归档本地库后重建'); // 两侧结构不一致时不猜测性删除
   }
   const tableHasRows = (table: 'order_items' | 'fulfillments'): boolean => { // 统一子表若有数据，重建父表会级联清掉
@@ -299,7 +299,7 @@ export function alignLegacyCommerceTables(db: Db): boolean {
     if (!exists) return false; // 不存在即无数据
     return (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n > 0; // 只判断是否有行
   }; // tableHasRows 结束
-  if (tableHasRows('order_items') || tableHasRows('fulfillments')) {
+  if (tableHasRows('order_items') || tableHasRows('fulfillments')) { // 条件判断：成立时进入该分支
     throw new Error('[db] orders 不是统一结构但 order_items/fulfillments 仍有数据：结构混合，已中止升级，请归档本地库后重建'); // 拒绝静默丢明细
   }
   const archivedAt = new Date().toISOString(); // 归档时间统一取一次，便于对照
@@ -315,13 +315,13 @@ export function alignLegacyCommerceTables(db: Db): boolean {
   const archivedPayments = hasPayments ? archiveAll('payments') : 0; // 支付表不存在时无需归档
   const unifiedSql = readFileSync(join(SCHEMA_DIR, '50-unified-commerce.sql'), 'utf8'); // 重建 DDL 直接复用域脚本，避免两处维护
   db.pragma('foreign_keys = OFF'); // 关外键：DROP 旧表不能级联清掉 order_items / fulfillments
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     db.transaction(() => { // 删旧表 + 建统一表必须原子完成
       if (hasPayments) db.exec('DROP TABLE payments'); // 先删引用 orders 的子表
       db.exec('DROP TABLE orders'); // 再删父表
       db.exec(unifiedSql); // 按当前统一交易域 DDL 重建 orders / payments / order_items / fulfillments / products 与索引
     })();
-  } finally {
+  } finally { // 无论成败都执行收尾清理
     db.pragma('foreign_keys = ON'); // 无论成败都恢复外键约束
   }
   console.log(`[db] legacy subscription commerce rebuilt: archived ${archivedOrders} orders / ${archivedPayments} payments -> legacy_archive_orders/payments`); // 重建与归档必须留痕
@@ -531,6 +531,7 @@ export function seedCommunity(db: Db): void {
       ['board-help', 'help', '求助答疑', '部署、支付、短信、CDN 与伪静态问题', '🆘', 5, 0],
       ['board-announce', 'announce', '公告', '产品公告、更新日志与推广计划', '📣', 6, 0],
     ];
+    // 循环体：逐项处理集合元素
     for (const [id, slug, name, description, icon, sort, price] of boards) {
       insertBoard.run(id, slug, name, description, icon, sort, price, now);
     }
@@ -560,6 +561,7 @@ export function seedCommunity(db: Db): void {
       ['thread-demo-gallery', 'board-guides', '【示例】图库演示：三张站点视觉素材', '示例内容：用三张现有站点封面演示图库瀑布流、灯箱与原帖跳转。', '这是图库功能的示例内容，用于演示瀑布流、灯箱与原帖跳转，不代表真实作品发布。\n\n三张图来自站内已有的分类封面素材，仅作为演示数据挂在图库中。\n\n你可以点开任意一张查看灯箱，再点标题回到本帖。\n\n当前为灰度测试版；示例内容统一以【示例】前缀标注，后续可被运营替换为真实作品。', 'gallery', '/catalog/frontier.jpg', 0, 0, 1],
       ['thread-demo-video', 'board-guides', '【示例】视频演示：两段演示短片', '示例内容：用站内已有演示片验证视频卡片、封面、时长与播放。', '这是视频功能的示例内容，用于验证视频卡片、封面、时长与灯箱播放，不代表正式剧集上线。\n\n两段演示片均为站内已有的功能演示素材，仅作为示例数据挂载。\n\n点开卡片可播放；移动端为内联播放。\n\n当前为灰度测试版；示例内容统一以【示例】前缀标注，后续可被运营替换为正式作品。', 'video', '/catalog/ai.jpg', 0, 0, 1],
     ];
+    // 循环体：逐项处理集合元素
     for (const [id, boardId, title, summary, body, kind, cover, price, views, daysAgo] of threads) {
       const created = new Date(Date.now() - daysAgo * 86400000).toISOString();
       insertThread.run(id, boardId, title, summary, body, kind, cover, price, views, created, created, created);
@@ -580,6 +582,7 @@ export function seedCommunity(db: Db): void {
       ['media-fix-cover-design-2', 'thread-cover-design', 'image', '/catalog/store.jpg', '', 'image/jpeg', 0, 768, 512, 2],
       ['media-fix-cover-design-3', 'thread-cover-design', 'image', '/catalog/tools.jpg', '', 'image/jpeg', 0, 768, 512, 3],
     ];
+    // 循环体：逐项处理集合元素
     for (const [id, threadId, kind, url, poster, mime, duration, width, height, sort] of demoMedia) {
       insertMedia.run(id, threadId, kind, url, poster, mime, duration, width, height, sort, now);
       backfillMediaDims.run(width, height, id); // 存量库既有种子行只在宽高缺失时补齐，幂等可重复启动
@@ -624,6 +627,7 @@ export function seedCommunity(db: Db): void {
       ['vip-yearly', 'vip-yearly', 'VIP 年卡', 2, 29800, 365, JSON.stringify(['付费帖 8 折', '每月 200 积分', '专属徽章', '优先答疑']), 2],
       ['vip-lifetime', 'vip-lifetime', 'VIP 终身', 3, 198000, 3650, JSON.stringify(['付费帖 7 折', '每月 500 积分', '终身徽章', '创作分成 +5%']), 3],
     ];
+    // 循环体：逐项处理集合元素
     for (const [id, code, name, level, price, days, perks, sort] of vips) {
       insertVip.run(id, code, name, level, price, days, perks, sort);
     }
@@ -632,9 +636,11 @@ export function seedCommunity(db: Db): void {
       ['prod-pixi', 'pixi-pack', 'Pixi 素材包（自动发卡密）', '500+ 游戏 UI 切片与音效，购买后立即显示下载卡密。', 'virtual_auto', 1900, '/catalog/game.jpg', 20, '支付成功立即发放卡密', 2],
       ['prod-deploy', 'deploy-service', '远程部署指导（人工发货）', '1 对 1 远程协助：域名、HTTPS、Nginx、systemd 与日志排查。', 'virtual_manual', 19900, '/catalog/server.jpg', 10, '下单后 24 小时内联系排期', 3],
     ];
+    // 循环体：逐项处理集合元素
     for (const [id, code, name, summary, kind, price, cover, stock, note, sort] of products) {
       insertProduct.run(id, code, name, summary, kind, price, cover, stock, note, sort, now);
     }
+    // 循环体：逐项处理集合元素
     for (let i = 1; i <= 3; i += 1) {
       insertShopKey.run(`shop-key-pixi-${i}`, 'prod-pixi', `PIXI-MIM-${String(i).padStart(2, '0')}-2026`, now);
     }
@@ -737,6 +743,7 @@ export function seedCommerce(db: Db): void {
         64,
       ],
     ];
+    // 循环体：逐项处理集合元素
     for (const [id, code, kind, title, summary, body, cover, file, price, vipFree, views, sales] of assets) {
       insertAsset.run(id, code, kind, title, summary, body, cover, file, price, vipFree, views, sales, now, now);
     }
@@ -762,22 +769,22 @@ export function seedCommerce(db: Db): void {
     // 存量库外观对齐：旧种子为 teal #0f766e / #f8fafc / 14px，只有这三个键仍是旧默认值时才同步到新令牌口径；
     // 运营手动改过的颜色、圆角以及 nav_layout / list_style / font 等其他外观项一律保持原样，重复启动无副作用。
     const themeRow = db.prepare("SELECT value FROM site_settings WHERE key = 'theme'").get() as { value: string } | undefined;
-    if (themeRow) {
-      try {
+    if (themeRow) { // 条件判断：成立时进入该分支
+      try { // 进入尝试块，异常在下方统一捕获
         const parsed: unknown = JSON.parse(themeRow.value);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) { // 条件判断：成立时进入该分支
           const theme = parsed as Record<string, unknown>;
           let changed = false;
-          if (theme.accent === '#0f766e') { theme.accent = '#3b6ef5'; changed = true; }
+          if (theme.accent === '#0f766e') { theme.accent = '#3b6ef5'; changed = true; } // 条件判断：成立时进入该分支
           // 粉色主色 #f53dbb 压暗后配白字仅 3.76:1，不达 AA；回到品牌蓝保证浅色主按钮 ≥4.5:1
           if (theme.accent === '#f53dbb') { theme.accent = '#3b6ef5'; changed = true; }
-          if (theme.background === '#f8fafc') { theme.background = '#f5f6f7'; changed = true; }
-          if (theme.radius === 14) { theme.radius = 12; changed = true; }
-          if (changed) {
+          if (theme.background === '#f8fafc') { theme.background = '#f5f6f7'; changed = true; } // 条件判断：成立时进入该分支
+          if (theme.radius === 14) { theme.radius = 12; changed = true; } // 条件判断：成立时进入该分支
+          if (changed) { // 条件判断：成立时进入该分支
             db.prepare('UPDATE site_settings SET value = ?, updated_at = ? WHERE key = ?').run(JSON.stringify(theme), now, 'theme');
           }
         }
-      } catch {
+      } catch { // 捕获异常并转成本地化提示
         // 脏 JSON 不处理：保持原值，避免把运营配置清空
       }
     }
@@ -786,17 +793,17 @@ export function seedCommerce(db: Db): void {
     // 站点副标题对齐：旧种子写的是「跨平台商业级项目」，INSERT OR IGNORE 对线上存量库不生效，
     // 因此这里只在存量副标题仍是旧默认值时替换；运营手动改过的名称与副标题一律保持原样，重复启动无副作用。
     const siteRow = db.prepare("SELECT value FROM site_settings WHERE key = 'site'").get() as { value: string } | undefined;
-    if (siteRow) {
-      try {
+    if (siteRow) { // 条件判断：成立时进入该分支
+      try { // 进入尝试块，异常在下方统一捕获
         const parsed: unknown = JSON.parse(siteRow.value);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) { // 条件判断：成立时进入该分支
           const site = parsed as Record<string, unknown>;
-          if (site.subtitle === '跨平台商业级项目') {
+          if (site.subtitle === '跨平台商业级项目') { // 条件判断：成立时进入该分支
             site.subtitle = 'Mim-内容、社区与交易一体化';
             db.prepare('UPDATE site_settings SET value = ?, updated_at = ? WHERE key = ?').run(JSON.stringify(site), now, 'site');
           }
         }
-      } catch {
+      } catch { // 捕获异常并转成本地化提示
         // 脏 JSON 不处理：保持原值，避免把运营配置清空
       }
     }

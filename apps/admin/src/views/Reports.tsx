@@ -13,7 +13,7 @@ interface Props {
 }
 
 /** 每页条数：举报队列分页口径 */
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 20; // 与后端 limit 上限一致
 
 /** 举报状态中文口径 */
 const STATUS_LABEL: Record<string, string> = {
@@ -27,81 +27,80 @@ const STATUS_LABEL: Record<string, string> = {
 export function Reports({ credential, permissions }: Props) {
   // 读权限：与后端 requirePermission('commerce:write') 对齐
   const canRead = permissions.includes('commerce:write');
-  // 状态筛选：默认待处理，all 为全量；分页偏移
-  const [status, setStatus] = useState<'pending' | 'all'>('pending');
-  const [offset, setOffset] = useState(0);
+  // 状态筛选：默认待处理，all 为全量
+  const [status, setStatus] = useState<'pending' | 'all'>('pending'); // 当前筛选项
+  const [offset, setOffset] = useState(0); // 当前页偏移
 
   // 队列：状态 / 分页变化时重新请求，回读真实 total
   const state = useAsync(
-    () => (canRead ? listAdminReports(credential, { status, limit: PAGE_SIZE, offset }) : Promise.resolve({ items: [], total: 0, offset: 0, limit: PAGE_SIZE })),
-    [credential, canRead, status, offset],
+    () => (canRead ? listAdminReports(credential, { status, limit: PAGE_SIZE, offset }) : Promise.resolve({ items: [], total: 0, offset: 0, limit: PAGE_SIZE })), // 无权限给空集，不发请求
+    [credential, canRead, status, offset], // 依赖：凭证、权限、筛选、分页
   );
 
   const rows = state.data?.items ?? []; // 当前页举报单
   const total = state.data?.total ?? 0; // 同条件总数
 
-  return (
+  return ( // 渲染入口
     <div className="page">
-      <header className="page-head">
-        <h1>举报队列</h1>
-        <p className="page-desc">查看用户提交的内容举报与当前处置状态；本页只读，举报的采纳 / 驳回与内容处置动作不在本轮接线范围。</p>
+      <header className="page-head"> {/* 页头：标题 + 只读说明 */}
+        <h1>举报队列</h1> {/* 页面标题 */}
+        <p className="page-desc">查看用户提交的内容举报与当前处置状态；本页只读，举报的采纳 / 驳回与内容处置动作不在本轮接线范围。</p> {/* 只读口径说明 */}
       </header>
 
-      {!canRead ? <div className="panel hint">当前身份缺少 commerce:write 权限，无法查看举报队列。</div> : null}
+      {!canRead ? <div className="panel hint">当前身份缺少 commerce:write 权限，无法查看举报队列。</div> : null} {/* 无权限时只给说明 */}
 
-      <section className="panel">
-        <div className="panel-head">
-          <h3>举报单</h3>
-          <span className="muted">共 {total} 条</span>
-          <button type="button" className="btn ghost" onClick={state.reload}>刷新</button>
+      <section className="panel"> {/* 主体面板 */}
+        <div className="panel-head"> {/* 面板头：标题 / 总数 / 刷新 */}
+          <h3>举报单</h3> {/* 面板标题 */}
+          <span className="muted">共 {total} 条</span> {/* 同条件总数 */}
+          <button type="button" className="btn ghost" onClick={state.reload}>刷新</button> {/* 手动重跑请求 */}
         </div>
 
-        {/* 状态筛选：待处理默认，all 看全量；切换回到第一页 */}
-        <div className="form inline">
-          <label>状态
-            <select value={status} onChange={(event) => { setStatus(event.target.value as 'pending' | 'all'); setOffset(0); }}>
-              <option value="pending">待处理</option>
-              <option value="all">全部</option>
+        <div className="form inline"> {/* 状态筛选行 */}
+          <label>状态 {/* 筛选标签 */}
+            <select value={status} onChange={(event) => { setStatus(event.target.value as 'pending' | 'all'); setOffset(0); }}> {/* 变更即写状态并回第一页 */}
+              <option value="pending">待处理</option> {/* 待处理 */}
+              <option value="all">全部</option> {/* 全量 */}
             </select>
           </label>
         </div>
 
-        {state.loading ? <AdminSkeleton variant="row" count={3} /> : null}
-        {state.error ? <AdminErrorBar message={describeError(state.error)} onRetry={state.reload} /> : null}
-        {!state.loading && !state.error && rows.length === 0 ? (
+        {state.loading ? <AdminSkeleton variant="row" count={3} /> : null} {/* 加载骨架 */}
+        {state.error ? <AdminErrorBar message={describeError(state.error)} onRetry={state.reload} /> : null} {/* 错误条 + 重试 */}
+        {!state.loading && !state.error && rows.length === 0 ? ( // 空态仅在既非加载又非错误时出现
           <AdminEmptyState kind="data" title="暂无举报单" hint="用户举报内容后，待处理记录会出现在这里。" />
         ) : null}
 
-        {rows.length > 0 ? (
-          <div className="table-wrap">
-            <table className="table">
+        {rows.length > 0 ? ( // 有数据才渲染表格，避免空表白框
+          <div className="table-wrap"> {/* 横向滚动容器 */}
+            <table className="table"> {/* 举报单表格 */}
               <thead>
                 <tr>
-                  <th>举报单</th>
-                  <th>被举报对象</th>
-                  <th>理由</th>
-                  <th>状态</th>
-                  <th>提交时间</th>
+                  <th>举报单</th> {/* 列：举报单 */}
+                  <th>被举报对象</th> {/* 列：被举报对象 */}
+                  <th>理由</th> {/* 列：理由 */}
+                  <th>状态</th> {/* 列：状态 */}
+                  <th>提交时间</th> {/* 列：提交时间 */}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {rows.map((row) => ( // 逐行渲染举报单
                   <tr key={row.id}>
                     <td>
-                      <code>{row.id.slice(0, 12)}</code>
-                      <div className="muted">举报人 {row.reporter_id}</div>
+                      <code>{row.id.slice(0, 12)}</code> {/* 单号只展示前 12 位 */}
+                      <div className="muted">举报人 {row.reporter_id}</div> {/* 举报人 ID */}
                     </td>
                     <td>
-                      {row.target_type}
-                      <div className="muted"><code>{row.target_id}</code></div>
+                      {row.target_type} {/* 目标类型原文 */}
+                      <div className="muted"><code>{row.target_id}</code></div> {/* 目标 ID 用等宽字体 */}
                     </td>
                     <td>
-                      {row.reason || '—'}
-                      {row.detail ? <div className="muted">{row.detail}</div> : null}
-                      {row.admin_note ? <div className="muted">备注：{row.admin_note}</div> : null}
+                      {row.reason || '—'} {/* 未填理由给破折号 */}
+                      {row.detail ? <div className="muted">{row.detail}</div> : null} {/* 补充说明 */}
+                      {row.admin_note ? <div className="muted">备注：{row.admin_note}</div> : null} {/* 后台备注 */}
                     </td>
-                    <td><span className="badge draft">{STATUS_LABEL[row.status] ?? row.status}</span></td>
-                    <td className="muted">{row.created_at.slice(0, 16)}</td>
+                    <td><span className="badge draft">{STATUS_LABEL[row.status] ?? row.status}</span></td> {/* 状态徽章 */}
+                    <td className="muted">{row.created_at.slice(0, 16)}</td> {/* 时间截到分钟 */}
                   </tr>
                 ))}
               </tbody>
@@ -109,11 +108,10 @@ export function Reports({ credential, permissions }: Props) {
           </div>
         ) : null}
 
-        {/* 分页条：上一页 / 当前区间 / 下一页 */}
-        <div className="pager">
-          <button className="btn ghost" type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</button>
-          <span className="muted">{total === 0 ? '0 / 0' : `${offset + 1}-${Math.min(offset + PAGE_SIZE, total)} / ${total}`}</span>
-          <button className="btn ghost" type="button" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>下一页</button>
+        <div className="pager"> {/* 分页条 */}
+          <button className="btn ghost" type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>上一页</button> {/* 首页禁用，偏移不进负数 */}
+          <span className="muted">{total === 0 ? '0 / 0' : `${offset + 1}-${Math.min(offset + PAGE_SIZE, total)} / ${total}`}</span> {/* 当前区间文案 */}
+          <button className="btn ghost" type="button" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>下一页</button> {/* 末页禁用 */}
         </div>
       </section>
     </div>

@@ -23,7 +23,7 @@ export function createContentUnifiedRouter(deps: ApiDeps): Router {
 
   router.get('/content/items', (req, res) => {
     const rawKind = typeof req.query.kind === 'string' ? req.query.kind.trim() : ''; // 形态过滤原始值（text / video / notice …）
-    if (rawKind && !CONTENT_KINDS.includes(rawKind as (typeof CONTENT_KINDS)[number])) {
+    if (rawKind && !CONTENT_KINDS.includes(rawKind as (typeof CONTENT_KINDS)[number])) { // 条件判断：成立时进入该分支
       throw new AppError('VALIDATION_FAILED', '内容形态非法', { param: 'kind', allowed: [...CONTENT_KINDS] }); // 非法枚举 400，不落到 SQL 模糊匹配
     } // 条件分支：枚举校验收尾
     const kind = rawKind || undefined; // 空串回落不过滤

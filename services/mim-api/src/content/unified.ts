@@ -237,9 +237,9 @@ export function listConversations(db: Db, userId: string, limit = 50): UnifiedCo
     .all() as Array<Omit<UnifiedConversation, 'members'> & { members_json: string }>; // 取全量再过滤：会话量级远小于消息量级
   return rows
     .filter((row) => { // 成员过滤
-      try {
+      try { // 进入尝试块，异常在下方统一捕获
         return (JSON.parse(row.members_json) as string[]).includes(userId); // 在成员数组里
-      } catch {
+      } catch { // 捕获异常并转成本地化提示
         return false; // 脏数据不让接口 500
       }
     })

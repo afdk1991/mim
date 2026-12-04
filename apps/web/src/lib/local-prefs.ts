@@ -43,19 +43,19 @@ const HISTORY_LIMIT = 10; // 历史上限
 
 /** 读取并解析本地原始值：空值 / 损坏 JSON / 存储异常统一回落 null。 */
 function readRaw(key: string): unknown {
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     const raw = localStorage.getItem(key); // 读取本地记录
     return raw == null ? null : JSON.parse(raw); // 解析失败抛错由外层兜住
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     return null; // 脏数据或隐私模式按无记录处理
   } // try/catch 结束
 } // readRaw 结束
 
 /** 写入本地原始值：存储不可用时静默放弃持久化，不影响本次交互。 */
 function writeRaw(key: string, value: unknown): void {
-  try {
+  try { // 进入尝试块，异常在下方统一捕获
     localStorage.setItem(key, JSON.stringify(value)); // 落盘
-  } catch {
+  } catch { // 捕获异常并转成本地化提示
     /* 存储被禁用时仅本次会话有效，不抛错 */
   } // try/catch 结束
 } // writeRaw 结束
@@ -117,9 +117,10 @@ function normalizeSearchHistory(raw: unknown): string[] {
   if (!Array.isArray(raw)) return []; // 非数组按空历史处理
   const seen = new Set<string>(); // 去重索引
   const out: string[] = []; // 清洗结果
+  // 循环体：逐项处理集合元素
   for (const item of raw) {
     const text = strField(item); // 逐条清洗
-    if (text && !seen.has(text)) {
+    if (text && !seen.has(text)) { // 条件判断：成立时进入该分支
       seen.add(text); // 登记已见
       out.push(text); // 保留合法词
     } // 条件结束
@@ -151,6 +152,7 @@ function normalizeRecentThreads(raw: unknown): RecentThread[] {
   if (!Array.isArray(raw)) return []; // 非数组按空记录处理
   const seen = new Set<string>(); // 主键去重索引
   const out: RecentThread[] = []; // 清洗结果
+  // 循环体：逐项处理集合元素
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue; // 跳过非对象条目
     const source = item as Record<string, unknown>; // 仅用于逐字段读取

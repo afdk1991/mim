@@ -286,7 +286,7 @@ check(
 // 若本地产物存在，再核对 404.html 与 index.html 同内容（刷新深链接拿到的就是首屏）
 const distIndex = join(ROOT, 'apps/web/dist/index.html');
 const dist404 = join(ROOT, 'apps/web/dist/404.html');
-if (existsSync(distIndex)) {
+if (existsSync(distIndex)) { // 条件判断：成立时进入该分支
   check(
     '本地产物 404.html 与 index.html 一致',
     existsSync(dist404) && readFileSync(dist404, 'utf8') === readFileSync(distIndex, 'utf8'),

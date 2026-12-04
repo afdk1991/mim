@@ -75,6 +75,10 @@ jobs:
       - name: 后端契约测试
         run: pnpm --filter @mim/api test
 
+      # 边缘运行时（Cloudflare Pages Functions + D1）契约测试：与 Node 版同口径的内存库替身
+      - name: 边缘运行时契约测试（@mim/api-cf）
+        run: pnpm --filter @mim/api-cf test
+
       # 前端测试：纯函数归一化 / 会话结构校验 + jsdom 内组件级渲染（封面 srcSet、占位兜底、深链接与购买状态机）
       - name: 前端测试（纯函数 + 组件级）
         run: pnpm --filter @mim/web test
@@ -170,17 +174,25 @@ jobs:
       # main 连续 3 个提交的 Deploy 作业均失败，红信号与「代码真有 bug」无法区分。
       # 现在：凭据缺失 → 后续远程步骤全部 SKIP 并输出 ::warning::（明确「不等于已上线」）；
       # 凭据齐备 → 照原流程真实发布，失败依旧红。
+      # 2026-12-03：腾讯云 CVM 已到期下线（zy.laal.top / api.laal.top 返回 000），生产终点迁至 Cloudflare Pages。
+      # 本作业默认短路：只有显式设置仓库变量 MIM_LEGACY_CVM_ENABLED=1（旧主机恢复）才会真正 SSH 发布。
       - name: 检查生产主机凭据
         id: creds
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          LEGACY_CVM: ${{ vars.MIM_LEGACY_CVM_ENABLED }}
         run: |
-          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ]; then
-            echo "has_creds=0" >> "$GITHUB_OUTPUT"
+          if [ "${LEGACY_CVM}" != "1" ]; then
+            echo "::warning::旧生产主机（腾讯云 CVM）已到期下线，本作业短路；现行生产终点为 Cloudflare Pages（https://mim-api.pages.dev）"
+            echo "has_creds=0" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if [ -z "${DEPLOY_HOST}" ] || [ -z "${DEPLOY_USER}" ] || [ -z "${DEPLOY_SSH_KEY}" ]; then
+            echo "has_creds=0" >> "${GITHUB_OUTPUT}"
           else
-            echo "has_creds=1" >> "$GITHUB_OUTPUT"
+            echo "has_creds=1" >> "${GITHUB_OUTPUT}"
           fi
 
       - name: 配置 SSH
@@ -442,10 +454,10 @@ jobs:
 
       - name: 构建前端（注入生产 API 源）
         env:
-          # API 子域与主站同在 443（与同机 MixmAPP 共享，靠 server_name/SNI 区分）。
-          # 443 是 https 默认端口，URL 必须省略端口后缀：浏览器发出的 Origin 不带 :443，
-          # 带后缀会与 MIM_CORS_ORIGINS 的精确匹配对不上。仅当仓库变量覆盖为非 443（历史 8443）时才补后缀。
-          VITE_API_ORIGIN: ${{ (vars.MIM_WEB_HTTPS_PORT || '443') == '443' && 'https://api.laal.top' || format('https://api.laal.top:{0}', vars.MIM_WEB_HTTPS_PORT || '443') }}
+          # API 源：Cloudflare Pages 边缘后端（腾讯云 CVM 已到期下线，旧 api.laal.top 返回 000）。
+          # *.pages.dev 在国内可直连；*.workers.dev 被 DNS 污染，不可作为源。
+          # 跨域由边缘后端的 MIM_CORS_ORIGINS 白名单放行（见 services/mim-api-cf/wrangler.toml）。
+          VITE_API_ORIGIN: ${{ vars.MIM_API_ORIGIN || 'https://mim-api.pages.dev' }}
         run: pnpm --filter @mim/web build
 
       - uses: actions/configure-pages@v5
@@ -468,6 +480,89 @@ jobs:
       - name: 发布到 GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # ---------- Cloudflare Pages：边缘后端（Hono + D1，services/mim-api-cf） ----------
+  # 2026-12-03 起腾讯云 CVM 到期下线，生产 API 改由本作业发布到 Pages 项目 mim-api。
+  # 只用 *.pages.dev 做取证：*.workers.dev 在国内被 DNS 污染（解析到 face:b00c:: 黑洞）。
+  cf-api:
+    name: 边缘后端（Cloudflare Pages + D1）
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建边缘产物（esbuild → dist/_worker.js）
+        run: pnpm --filter @mim/api-cf build
+
+      - name: 发布到 Pages 项目 mim-api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::缺少 CLOUDFLARE_API_TOKEN，边缘后端发布 SKIP（不代表已上线）"
+            exit 0
+          fi
+          # 纯 Functions 项目只有 dist/_worker.js + _routes.json，"Uploaded 0 files" 属正常输出
+          npx --yes wrangler@4 pages deploy services/mim-api-cf/dist \
+            --project-name=mim-api --branch=main --commit-dirty=true
+
+      - name: 部署后强断言（healthz / 只读接口 / 鉴权门禁 / CORS）
+        run: |
+          set -uo pipefail
+          BASE="https://mim-api.pages.dev"
+
+          # Pages 发布存在秒级传播延迟：逐个断言带 6 次 × 10s 重试
+          expect_code() {
+            name="$1"
+            url="$2"
+            want="$3"
+            attempt=1
+            code=""
+            while [ "$attempt" -le 6 ]; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo "000")
+              if [ "$code" = "$want" ]; then
+                echo "PASS ${name} ${url} => ${code}"
+                return 0
+              fi
+              echo "RETRY ${name} ${url} => ${code}（第 ${attempt}/6 次，期望 ${want}）"
+              attempt=$((attempt + 1))
+              sleep 10
+            done
+            echo "::error::${name} 的 ${url} 连续 6 次未返回 ${want}（最后一次 ${code}）"
+            return 1
+          }
+
+          failed=0
+          expect_code "健康探针" "${BASE}/api/v1/healthz" 200 || failed=1
+          expect_code "板块列表" "${BASE}/api/v1/community/boards" 200 || failed=1
+          expect_code "站点配置" "${BASE}/api/v1/site/config" 200 || failed=1
+          # 鉴权门禁：个人 / 交易路径匿名必须 401，不得退化成 200
+          expect_code "购物车门禁" "${BASE}/api/v1/cart" 401 || failed=1
+
+          # CORS：命中白名单的 origin 必须回显 access-control-allow-origin
+          acao=$(curl -s -D- -o /dev/null --max-time 20 -H 'Origin: https://mim-299.pages.dev' "${BASE}/api/v1/community/boards" | tr -d '\r' | awk 'tolower($1)=="access-control-allow-origin:" {print $2}')
+          if [ -z "$acao" ]; then
+            echo "::error::CORS 未回显 Access-Control-Allow-Origin（检查 wrangler.toml 的 MIM_CORS_ORIGINS 是否已生效）"
+            failed=1
+          else
+            echo "PASS CORS 回显：${acao}"
+          fi
+
+          if [ "$failed" -ne 0 ]; then exit 1; fi
+          echo "边缘后端线上断言全部通过"
 
   # ---------- GitHub Packages：ghcr 容器镜像（npm registry 受 scope==owner 限制，故走容器分发） ----------
   packages:
@@ -622,12 +717,9 @@ jobs:
           # Netlify 的 404，渲染阶段读 undefined.length 抛 TypeError（本轮实测）。
           # 规则写在发布目录、随本次部署生效，不改动 apps/web/public/_redirects 本体，
           # 避免影响 EdgeOne 等其它解析该文件的平台。
-          # 端口后缀只在非 443 时拼接：443 是 https 默认端口，写 :443 会让代理目标与
-          # 浏览器实际访问形态不一致（且与 MIM_CORS_ORIGINS 的精确匹配对不上）。
+          # 反代上游改为 Cloudflare 边缘后端（*.pages.dev 无端口后缀，443 是默认端口）。
           ( cd apps/web/dist
-            api_port_suffix=""
-            if [ "$MIM_WEB_HTTPS_PORT" != "443" ]; then api_port_suffix=":$MIM_WEB_HTTPS_PORT"; fi
-            printf '/api/*  https://api.laal.top%s/api/:splat  200\n' "$api_port_suffix" > _redirects.netlify
+            printf '/api/*  %s/api/:splat  200\n' "${{ vars.MIM_API_ORIGIN || 'https://mim-api.pages.dev' }}" > _redirects.netlify
             cat _redirects.netlify _redirects > _redirects.tmp
             mv _redirects.tmp _redirects
             rm -f _redirects.netlify
@@ -664,17 +756,13 @@ jobs:
           set -uo pipefail
 
           echo "===== 根路径可访问性（仅取证，不作判据）====="
-          # Mim 自有域名一律带端口探测；第三方平台（pages.dev / vercel / netlify 等）
-          # 仍按其自身默认 443/80 口径，不套用本机端口。
+          # 2026-12-03 起腾讯云 CVM 到期下线（zy.laal.top / api.laal.top / data.laal.top 均 000），
+          # 旧域名已从取证清单移除，改为 Cloudflare 边缘后端与各静态镜像。
           for url in \
-            "https://zy.laal.top:${MIM_WEB_HTTPS_PORT}/health" \
-            "https://zy.laal.top:${MIM_WEB_HTTPS_PORT}/" \
-            "https://api.laal.top:${MIM_WEB_HTTPS_PORT}/api/v1/shop/products" \
             https://mim-299.pages.dev/ \
+            https://mim-api.pages.dev/healthz \
             https://mim-puce.vercel.app/ \
-            https://data.laal.top/ \
             https://afdk1991.github.io/mim/ \
-            https://mim-api-edge.15726833367.workers.dev/health \
             https://ghcr.io/v2/ \
             https://gitee.com/mallwm_admin/mim-mirror \
             https://github.com/afdk1991/mim \
@@ -687,7 +775,7 @@ jobs:
           done
 
           echo "===== /api/v1/healthz 断言（必须 200，失败即作业变红）====="
-          # 断言：生产权威终点 + 三个镜像站 + 两个 Worker 入口。
+          # 断言：Cloudflare 边缘后端（现行生产 API 终局）+ 两个镜像站反代。
           # GitHub Pages / EdgeOne / IGA 没有 /api 反代能力，不纳入强断言（仅在上方打印根路径）。
           assert_healthz() {
             name="$1"
@@ -710,12 +798,10 @@ jobs:
 
           failed=0
           for pair in \
-            "生产权威终点|https://api.laal.top/api/v1/healthz" \
+            "生产边缘后端|https://mim-api.pages.dev/api/v1/healthz" \
             "Cloudflare-Pages|https://mim-299.pages.dev/api/v1/healthz" \
             "Netlify|https://mim-web.netlify.app/api/v1/healthz" \
-            "Vercel|https://mim-puce.vercel.app/api/v1/healthz" \
-            "Worker-mim-api-edge|https://mim-api-edge.15726833367.workers.dev/api/v1/healthz" \
-            "Worker-mim-store|https://mim-store.15726833367.workers.dev/api/v1/healthz" ; do
+            "Vercel|https://mim-puce.vercel.app/api/v1/healthz" ; do
             assert_healthz "${pair%%|*}" "${pair#*|}" || failed=1
           done
 
@@ -755,3 +841,4 @@ jobs:
           fi
           echo "::error::Gitee ${BRANCH} 已与本次提交分叉且不含 ${SHA}，需人工确认后处理（未强推）"
           exit 1
+
